@@ -4,6 +4,7 @@ import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import appCss from "../styles.css?url";
 
 const APP_NAME = "AI-аудит конверсии — где сайт теряет заявки";
+const appBase = import.meta.env.BASE_URL;
 
 export const Route = createRootRoute({
   head: () => ({
@@ -14,21 +15,15 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Проверьте лендинг за 10 секунд и увидьте, где сайт теряет заявки. Оценка по исследованию 600+ воронок Digital Applied. Без привязки карты.",
+          "Проверьте первый экран лендинга, сравните прогноз конверсии с медианой вашей ниши и узнайте, что мешает посетителям оставить заявку. Бесплатно, без привязки карты.",
       },
-      { name: "theme-color", content: "#f8fafc" },
+      { name: "theme-color", content: "#fafaf6" },
     ],
     links: [
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "icon", type: "image/svg+xml", href: `${appBase}favicon.svg` },
       { rel: "stylesheet", href: appCss },
-      { rel: "manifest", href: "/__grok/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/__grok/icon-180.png" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800&display=swap",
-      },
+      { rel: "manifest", href: `${appBase}__grok/manifest.webmanifest` },
+      { rel: "apple-touch-icon", href: `${appBase}__grok/icon-180.png` },
     ],
   }),
   component: () => (
