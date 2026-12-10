@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "AI-аудит конверсии — где сайт теряет заявки",
+      "hasCanvas": false,
+      "bodyTextLen": 546,
+      "bodyTextHash": "c8114c8f1bf0c376f3ad21ae210d251b777101e3961d3fec1bd3e4a34fa6ccdd",
+      "bodyTextPrefix": "AI-аудит бета 0.0.2 Первый экран Узнайте реальный потенциал конв",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/copy-dev.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "AI-аудит конверсии — где сайт теряет заявки",
+      "hasCanvas": false,
+      "bodyTextLen": 546,
+      "bodyTextHash": "c8114c8f1bf0c376f3ad21ae210d251b777101e3961d3fec1bd3e4a34fa6ccdd",
+      "bodyTextPrefix": "AI-аудит бета 0.0.2 Первый экран Узнайте реальный потенциал конв",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/copy-dev-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/copy-dev.json"
+}

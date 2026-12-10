@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Сгиб — AI-оценка потенциальной конверсии сайта",
+      "hasCanvas": false,
+      "bodyTextLen": 361,
+      "bodyTextHash": "f56c25a039400fe6c1e01ae2ab597737aca2b7758e84797c23a8b9d06b796ef5",
+      "bodyTextPrefix": "Сгиб бета 0.0.2 первичный CR Оцените базовый CR Вставьте URL лен",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Сгиб — AI-оценка потенциальной конверсии сайта",
+      "hasCanvas": false,
+      "bodyTextLen": 361,
+      "bodyTextHash": "f56c25a039400fe6c1e01ae2ab597737aca2b7758e84797c23a8b9d06b796ef5",
+      "bodyTextPrefix": "Сгиб бета 0.0.2 первичный CR Оцените базовый CR Вставьте URL лен",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-preview.json"
+}

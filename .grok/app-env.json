@@ -1,0 +1,7 @@
+{
+  "VITE_AUTH_ENABLED": "false",
+  "VITE_PUBLIC_HOSTNAME": "cro2www.netlify.app",
+  "deploy": {
+    "database": false
+  }
+}

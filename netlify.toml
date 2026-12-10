@@ -1,0 +1,15 @@
+[build]
+  command = "npm run build:netlify"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NITRO_PRESET = "netlify"
+  VITE_PUBLIC_HOSTNAME = "cro2www.netlify.app"
+  PST_WEBHOOK_URL = "https://cro2www.netlify.app/api/v1/payments/webhook"
+
+[[headers]]
+  for = "/pst-verify-Wi3Tk2ZRWoLOnCtT.txt"
+  [headers.values]
+    Content-Type = "text/plain; charset=utf-8"
+    Cache-Control = "no-cache"
