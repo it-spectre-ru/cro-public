@@ -1,5 +1,96 @@
 # App Builder Workspace
 
+## Глобальные правила
+
+### React
+
+Компонент отвечает за JSX, стили и привязку событий. Логику сценария, состояние, запросы, подписки, эффекты и обработчики выноси в именованные custom hooks рядом с соответствующим экраном или feature. Компонент получает из хука данные для отображения и готовые действия. Простые условия отображения оставляй в JSX.
+
+Дели хуки по ответственности: отдельно доступ к данным, интеграция с платформой и поведение экрана. Чистые преобразования оформляй обычными функциями и вызывай из хуков. Для существующего проекта учитывай его архитектуру и менеджер состояния.
+
+Применяй рекомендации skill `vercel-react-best-practices` с учётом текущих React, bundler и browserslist. В legacy-проектах не переноси автоматически Next.js, RSC, React 19, новые browser APIs и зависимости.
+
+Применяй `memo`, `useCallback` и `useMemo` там, где они сокращают ощутимые повторные рендеры или вычисления либо обеспечивают стабильную ссылку, от которой зависит вызывающий код. Простые вычисления выполняй напрямую.
+
+#### Структура feature
+
+Размещай feature в `src/features/<featureName>/`. Добавляй файлы реализации по мере необходимости.
+
+```text
+src/features/<featureName>/
+├── model/
+│   ├── actions.ts
+│   ├── slice.ts
+│   ├── selectors.ts
+│   └── index.js
+├── hooks/
+│   ├── useWhatever.ts
+│   └── index.js
+├── components/
+│   ├── ComponentName/
+│   │   ├── ComponentName.tsx
+│   │   ├── types.ts
+│   │   ├── styles.ts
+│   │   ├── utils.ts
+│   │   └── index.js
+│   └── index.js
+├── utils.ts
+└── index.js
+```
+
+Держи типы, стили и утилиты компонента рядом с его JSX. Для стилей, содержащих JSX, используй `styles.tsx`. Общие чистые функции feature размещай в её `utils.ts`.
+
+В каждом каталоге feature, включая её корень и каталоги компонентов, создавай `index.js`. Перечисляй публичные экспорты явно через `export { ... }`. Внутри каталога импортируй реализацию напрямую по относительному пути, чтобы не создавать циклы через собственный `index.js`.
+
+Пример `hooks/index.js`:
+
+```js
+export { useWhatever, useWhateverStatus } from './useWhatever'
+```
+
+Для импорта из другого модуля используй публичную точку входа. При первом использовании добавь в `tsconfig.json` alias `@features/*` для `./src/features/*`. Vite читает aliases из TypeScript-конфигурации.
+
+```ts
+import { useWhatever } from '@features/featureName/hooks'
+```
+
+#### Управление состоянием
+
+Для общего клиентского состояния используй Redux Toolkit (`@reduxjs/toolkit`). Состояние, которое нужно только одному экрану или компоненту, держи в его hook. В существующем проекте внедряй Redux Toolkit в рамках задачи, учитывая текущую архитектуру.
+
+Размещай Redux-логику feature в её каталоге `model/`.
+
+- `actions.ts` — `createAsyncThunk` и другая логика сценариев, зависящая от `dispatch` или `getState`. Синхронные action creators получай из `createSlice`.
+- `slice.ts` — начальное состояние, `createSlice`, reducers и обработка состояний thunk через `extraReducers`. Reducers должны быть чистыми. Запросы и другие побочные эффекты выполняй вне reducers.
+- `selectors.ts` — выборки и производные данные. Для дорогих вычислений или составных результатов, которым нужна стабильная ссылка, используй `createSelector`.
+- `hooks/` — именованные hooks, которые связывают selectors и actions с поведением экрана через типизированные `useAppSelector` и `useAppDispatch`. Подписывайся только на данные, нужные конкретному компоненту.
+
+Храни в store минимальное сериализуемое состояние. Производные значения вычисляй в selectors. Для обычных запросов и кэширования серверных данных предпочитай RTK Query. Используй `createAsyncThunk` для асинхронных сценариев, в которых запрос — часть последовательности действий.
+
+Сверяй решения с [Redux Style Guide](https://redux.js.org/style-guide/).
+
+### Коммиты
+
+Никогда не добавляй `Co-Authored-By: Claude ...` или любую другую AI-атрибуцию в коммиты и описания MR/PR.
+
+Используй Conventional Commits. Допустимые типы: `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, `build`, `ci`. Тема до 50 символов, в императиве, без точки в конце. Добавляй тело, только если причина изменения не очевидна из темы.
+
+```text
+feat(scope): add token refresh
+fix: handle 400 on add account
+refactor(bot): extract env selection
+```
+
+### Инструменты и выбор skills
+
+- Для UI-сценариев и screenshots используй `playwright-cli`, для console/network и performance traces — MCP `chrome-devtools`. Выбирай инструмент под задачу. Браузер по умолчанию изолирован. Подключай личный профиль только по явной просьбе. Сохраняй артефакты проверки во временный каталог, если проект не задаёт свой.
+- Для документации внешних библиотек используй Context7 после проверки версии в `package.json` или lockfile. Передавай название библиотеки, версию и конкретный API. Внутренний код и credentials в запросы не передавай. Если нужной версии нет или сервис недоступен, проверяй официальную документацию и установленные типы.
+- Design Taste, Frontend Design, UI UX Pro Max и другие art-direction skills применяй для явно запрошенного дизайна или редизайна. Для точной реализации макета используй Figma.
+- Superpowers brainstorming, writing-plans и orchestration workflows применяй по явному запросу или для действительно сложной многоэтапной задачи. Обычные багфиксы, настройки и небольшие правки выполняй автономно. Эти правила выбора имеют приоритет над автоматическими триггерами, включая using-superpowers.
+- Если для задачи не хватает перечисленного инструмента или skill, установи его.
+
+---
+
 **The single source of truth** for the App Builder sandbox contract. You are
 Grok Build, in an isolated Linux sandbox; read it fully before writing code.
 Prompts are often short and casual — read intent generously and ship a
