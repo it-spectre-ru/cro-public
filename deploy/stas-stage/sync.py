@@ -18,6 +18,7 @@ ROOT = Path("/stas/stage")
 NODE = "/stas/runtime/bin/node"
 IMAGE = "node:22-bookworm-slim"
 NETWORK = "stas-stage"
+CONTAINER_PREFIX = "stas-stage-"
 MANAGED = "stas-stage.sha"
 SMOKE = Path(__file__).with_name("smoke.mjs")
 SOURCE_PATHS = (
@@ -30,8 +31,9 @@ SOURCE_PATHS = (
 def preview_slug(branch):
     if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", branch) and not branch.startswith("ref-"):
         return branch
-    readable = re.sub(r"[^a-z0-9]+", "-", branch.lower()).strip("-")[:35].rstrip("-")
     digest = hashlib.sha256(branch.encode()).hexdigest()[:16]
+    readable_limit = 63 - len(CONTAINER_PREFIX) - len("ref--") - len(digest)
+    readable = re.sub(r"[^a-z0-9]+", "-", branch.lower()).strip("-")[:readable_limit].rstrip("-")
     return f"ref-{readable or 'branch'}-{digest}"
 
 
@@ -130,7 +132,7 @@ def start_stage(name, base, sha, release):
 def publish(branch, sha):
     slug = preview_slug(branch)
     base = f"/stas-stage/{slug}/"
-    name = f"stas-stage-{slug}"
+    name = f"{CONTAINER_PREFIX}{slug}"
     active = current_stage(name)
     if active and active[0] == sha and active[2]:
         return
