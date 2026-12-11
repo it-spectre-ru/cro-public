@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AuditApp } from "@/components/audit-app";
+import { AuditScreen } from "@features/audit";
 
 export const Route = createFileRoute("/")({
-  component: AuditApp,
+  component: AuditScreen,
 });
