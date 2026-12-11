@@ -12,11 +12,34 @@
 
 Применяй `memo`, `useCallback` и `useMemo` там, где они сокращают ощутимые повторные рендеры или вычисления либо обеспечивают стабильную ссылку, от которой зависит вызывающий код. Простые вычисления выполняй напрямую.
 
+#### Структура feature
+
+Размещай feature в `src/features/<featureName>/`. Добавляй файлы реализации по мере необходимости.
+
+```text
+src/features/<featureName>/
+├── model/
+│   ├── actions.ts
+│   ├── slice.ts
+│   └── selectors.ts
+├── hooks/
+│   └── useWhatever.ts
+├── components/
+│   └── ComponentName/
+│       ├── ComponentName.tsx
+│       ├── types.ts
+│       ├── styles.ts
+│       └── utils.ts
+└── utils.ts
+```
+
+Держи типы, стили и утилиты компонента рядом с его JSX. Для стилей, содержащих JSX, используй `styles.tsx`. Общие чистые функции feature размещай в её `utils.ts`.
+
 #### Управление состоянием
 
 Для общего клиентского состояния используй Redux Toolkit (`@reduxjs/toolkit`). Состояние, которое нужно только одному экрану или компоненту, держи в его hook. В существующем проекте внедряй Redux Toolkit в рамках задачи, учитывая текущую архитектуру.
 
-Организуй Redux-модули по feature. Используй следующие файлы по мере необходимости.
+Размещай Redux-логику feature в её каталоге `model/`.
 
 - `actions.ts` — `createAsyncThunk` и другая логика сценариев, зависящая от `dispatch` или `getState`. Синхронные action creators получай из `createSlice`.
 - `slice.ts` — начальное состояние, `createSlice`, reducers и обработка состояний thunk через `extraReducers`. Reducers должны быть чистыми. Запросы и другие побочные эффекты выполняй вне reducers.
