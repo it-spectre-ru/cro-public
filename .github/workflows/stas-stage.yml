@@ -1,0 +1,31 @@
+name: STAS branch preview
+
+on:
+  push:
+    branches:
+      - "**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stas-stage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Build branch preview
+        run: |
+          slug=$(python3 deploy/stas-stage/sync.py slug "$GITHUB_REF_NAME")
+          bash deploy/stas-stage/build.sh "/stas-stage/$slug/"
+          printf 'Preview after VDS sync: https://vps-66990e80.vps.ovh.net/stas-stage/%s/\n' "$slug" >> "$GITHUB_STEP_SUMMARY"

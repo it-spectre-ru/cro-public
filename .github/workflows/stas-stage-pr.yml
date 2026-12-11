@@ -1,0 +1,64 @@
+name: STAS preview link
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: stas-stage-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview-url:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      url: ${{ steps.preview.outputs.url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - id: preview
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          slug=$(python3 deploy/stas-stage/sync.py slug "$BRANCH")
+          printf 'url=https://vps-66990e80.vps.ovh.net/stas-stage/%s/\n' "$slug" >> "$GITHUB_OUTPUT"
+
+  update-description:
+    needs: preview-url
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Update preview link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PREVIEW_URL: ${{ needs.preview-url.outputs.url }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"
+          pr=$(gh api "$endpoint")
+          payload=$(jq -c --arg sha "$HEAD_SHA" --arg url "$PREVIEW_URL" '
+            select(.state == "open" and .head.sha == $sha)
+            | (.body // "") as $body
+            | "<!-- stas-stage-preview -->" as $marker
+            | "https://img.shields.io/badge/Open%20branch%20preview-0969da?style=for-the-badge" as $badge
+            | ("[![Open branch preview](\($badge))](\($url)) \($marker)") as $button
+            | ($body
+               | sub("(?m)^[^\\r\\n]*" + $marker + "\\r?\\n(?:\\r?\\n)?"; "")
+               | sub("(?:\\r?\\n\\r?\\n|^)[^\\r\\n]*" + $marker + "\\r?\\z"; "")
+              ) as $description
+            | ($button + if $description == "" then "" else "\n\n" + $description end) as $updated
+            | select($updated != $body)
+            | {body: $updated}
+          ' <<< "$pr")
+          if [[ -n "$payload" ]]; then
+            gh api --method PATCH "$endpoint" --input - <<< "$payload" >/dev/null
+          fi

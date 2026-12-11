@@ -508,7 +508,7 @@ export function AuditApp() {
         if (attempt > 0) await new Promise((resolve) => window.setTimeout(resolve, 3000));
         if (controller.signal.aborted) return;
         try {
-          const response = await fetch(`/api/v1/audits/${encodeURIComponent(targetAuditId)}${qs}`, {
+          const response = await fetch(`${import.meta.env.BASE_URL}api/v1/audits/${encodeURIComponent(targetAuditId)}${qs}`, {
             cache: "no-store",
             signal: controller.signal,
           });
@@ -564,7 +564,7 @@ export function AuditApp() {
     setReport(null);
     setPro(null);
     try {
-      const response = await fetch("/api/v1/predict", {
+      const response = await fetch(`${import.meta.env.BASE_URL}api/v1/predict`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -767,7 +767,7 @@ export function AuditApp() {
           onUnlocked={(unlockedPro, unlockedAuditId) => {
             setPro(unlockedPro);
             try {
-              window.history.replaceState(null, "", `/?audit_id=${encodeURIComponent(unlockedAuditId)}`);
+              window.history.replaceState(null, "", `${import.meta.env.BASE_URL}?audit_id=${encodeURIComponent(unlockedAuditId)}`);
             } catch {
               /* ignore history error */
             }
@@ -899,7 +899,7 @@ function Report({
       if (manual) setCheckingPayment(true);
       try {
         const res = await fetch(
-          `/api/v1/audits/${encodeURIComponent(auditId)}?order_id=${encodeURIComponent(orderUuid)}`,
+          `${import.meta.env.BASE_URL}api/v1/audits/${encodeURIComponent(auditId)}?order_id=${encodeURIComponent(orderUuid)}`,
           { cache: "no-store" },
         );
         if (!res.ok) return false;
@@ -962,7 +962,7 @@ function Report({
       return;
     }
     try {
-      const response = await fetch("/api/v1/payments/create-checkout", {
+      const response = await fetch(`${import.meta.env.BASE_URL}api/v1/payments/create-checkout`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
