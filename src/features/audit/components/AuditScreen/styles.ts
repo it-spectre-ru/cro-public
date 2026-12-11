@@ -115,8 +115,8 @@ export const ScanGraphic = styled.div({
   },
 });
 
-export const Form = styled.form({ marginTop: space.md });
-export const FormPanel = styled(Panel)({ display: "grid", gap: space.sm });
+export const Form = styled.form({ marginTop: space.xl });
+export const FormFields = styled.div({ display: "grid", gap: space.sm });
 export const FieldLabel = styled.label({ fontSize: font.body, fontWeight: 800 });
 export const InputWrap = styled.div({
   position: "relative",
@@ -129,13 +129,16 @@ export const InputWrap = styled.div({
     color: color.subtle,
   },
 });
-export const UrlField = styled(Field)({ paddingLeft: 41 });
+export const UrlField = styled(Field)({
+  paddingLeft: 41,
+  background: color.surface,
+  borderColor: color.subtle,
+});
 
 export const Submit = styled(Button)({
   marginTop: space.xs,
   minHeight: 50,
   width: "100%",
-  boxShadow: shadow.button,
   "& > svg": { flexShrink: 0 },
 });
 

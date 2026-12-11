@@ -20,7 +20,7 @@ import {
   Examples,
   FieldLabel,
   Form,
-  FormPanel,
+  FormFields,
   Headline,
   InputWrap,
   Intro,
@@ -135,7 +135,7 @@ export function AuditScreen() {
               </Progress>
             ) : (
               <>
-                <FormPanel>
+                <FormFields>
                   <FieldLabel htmlFor="page-url">Адрес страницы</FieldLabel>
                   <InputWrap>
                     <Link2 size={18} aria-hidden="true" />
@@ -162,7 +162,7 @@ export function AuditScreen() {
                   <Submit type="submit">
                     Рассчитать конверсию бесплатно <ArrowRight size={17} aria-hidden="true" />
                   </Submit>
-                </FormPanel>
+                </FormFields>
 
                 <Examples aria-labelledby="examples-title">
                   <h2 id="examples-title">Попробуйте на примере</h2>
