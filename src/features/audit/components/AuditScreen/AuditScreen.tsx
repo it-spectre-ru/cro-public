@@ -1,6 +1,6 @@
 import { AlertCircle, ArrowRight, Link2, ScanLine } from "lucide-react";
 import { Status } from "@/ui";
-import { useAuditScreen } from "@features/audit/hooks";
+import { useAuditScreen, useVortex } from "@features/audit/hooks";
 import { AuditReport } from "../AuditReport";
 import { examples } from "./constants";
 import {
@@ -27,6 +27,11 @@ import {
   Submit,
   UrlField,
 } from "./styles";
+
+function Vortex() {
+  const ref = useVortex();
+  return <ScanGraphic ref={ref} aria-hidden="true" />;
+}
 
 export function AuditScreen() {
   const {
@@ -67,7 +72,7 @@ export function AuditScreen() {
       ) : (
         <>
           <Intro aria-labelledby="audit-title">
-            <ScanGraphic aria-hidden="true" />
+            <Vortex />
             <Headline id="audit-title">Где сайт теряет заявки?</Headline>
             <Lead>Проверьте первый экран и сравните потенциал конверсии с нормой вашей ниши.</Lead>
           </Intro>
