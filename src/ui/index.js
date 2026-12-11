@@ -1,4 +1,4 @@
-export { color, font, layout, radius, reducedMotion, shadow, space, tone } from "./tokens";
+export { appTheme } from "./tokens";
 export {
   Badge,
   Button,
