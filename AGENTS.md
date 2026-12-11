@@ -21,19 +21,38 @@ src/features/<featureName>/
 ├── model/
 │   ├── actions.ts
 │   ├── slice.ts
-│   └── selectors.ts
+│   ├── selectors.ts
+│   └── index.js
 ├── hooks/
-│   └── useWhatever.ts
+│   ├── useWhatever.ts
+│   └── index.js
 ├── components/
-│   └── ComponentName/
-│       ├── ComponentName.tsx
-│       ├── types.ts
-│       ├── styles.ts
-│       └── utils.ts
-└── utils.ts
+│   ├── ComponentName/
+│   │   ├── ComponentName.tsx
+│   │   ├── types.ts
+│   │   ├── styles.ts
+│   │   ├── utils.ts
+│   │   └── index.js
+│   └── index.js
+├── utils.ts
+└── index.js
 ```
 
 Держи типы, стили и утилиты компонента рядом с его JSX. Для стилей, содержащих JSX, используй `styles.tsx`. Общие чистые функции feature размещай в её `utils.ts`.
+
+В каждом каталоге feature, включая её корень и каталоги компонентов, создавай `index.js`. Перечисляй публичные экспорты явно через `export { ... }`. Внутри каталога импортируй реализацию напрямую по относительному пути, чтобы не создавать циклы через собственный `index.js`.
+
+Пример `hooks/index.js`:
+
+```js
+export { useWhatever, useWhateverStatus } from './useWhatever'
+```
+
+Для импорта из другого модуля используй публичную точку входа. При первом использовании добавь в `tsconfig.json` alias `@features/*` для `./src/features/*`. Vite читает aliases из TypeScript-конфигурации.
+
+```ts
+import { useWhatever } from '@features/featureName/hooks'
+```
 
 #### Управление состоянием
 
