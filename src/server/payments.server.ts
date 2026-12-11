@@ -1,11 +1,11 @@
 import { env } from "@/lib/env.server";
 import type { AuditStatus } from "@/lib/predict-types";
 import { getAudit, markAuditPaid, type StoredAudit } from "./audits.server.ts";
+import { PRO_AMOUNT_CENTS, PST_API_BASE_DEFAULT } from "./constants.ts";
 import {
   hasPstSignatures,
   isAuditId,
   parsePstPublicOrderNotice,
-  PRO_AMOUNT_CENTS,
   readPaidNotice,
   verifyGenericSignature,
   verifyPstSignatures,
@@ -14,8 +14,6 @@ import {
 import { toProReport } from "./pro-report.ts";
 
 export { hasPstSignatures, verifyGenericSignature, verifyPstSignatures, verifyStripeSignature };
-
-const PST_API_BASE_DEFAULT = "https://api.pst.net";
 
 export type PstPaymentVariant = {
   network: string;

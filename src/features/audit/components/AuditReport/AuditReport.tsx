@@ -4,6 +4,7 @@ import type { PredictResponse, ProReport } from "@/lib/predict-types";
 import { Badge, Button, Range, Status } from "@/ui";
 import { useAuditPayment, useAuditReport, useCountUp } from "@features/audit/hooks";
 import { formatInt } from "../../utils";
+import { payback, planFeatures, trafficPresets } from "./constants";
 import {
   BottomBar,
   Category,
@@ -33,14 +34,6 @@ import {
   Zone,
   ZoneList,
 } from "./styles";
-
-const trafficPresets = [5000, 10000, 25000, 50000, 100000] as const;
-const payback = "Окупается с первого привлечённого клиента.";
-const planFeatures = [
-  "ТЗ для дизайнера и копирайтера: заголовок и схема первого экрана.",
-  "Разбор ошибок, которые мешают масштабировать платный трафик.",
-  "Чеклист улучшений для мобильной версии.",
-] as const;
 
 const AnimatedLossCount = memo(function AnimatedLossCount({ count }: { count: number }) {
   const animated = useCountUp(count);

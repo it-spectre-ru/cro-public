@@ -1,9 +1,7 @@
 import type { GatedFix, GatedReport, PublicReport, RateBand, ZoneCheck, ZoneId, ZoneStatus } from "@/lib/predict-types";
 import type { FeatureVector } from "./extract.server.ts";
 import { FORECAST_SCHEMA, SYSTEM_PROMPT } from "./prompts/conversion-predictor.ts";
-
-const MODEL = "grok-4.5";
-const ENDPOINT = "https://api.x.ai/v1/chat/completions";
+import { ENDPOINT, JARGON_SENTENCE, MODEL, STATUS_LABEL, ZONE_ORDER, ZONE_TITLES } from "./constants.ts";
 
 export class LlmError extends Error {
   constructor(
@@ -19,22 +17,6 @@ type ModelForecast = {
   internal_reasoning: string[];
   public_report: PublicReport;
   gated: GatedReport;
-};
-
-const ZONE_TITLES: Record<ZoneId, string> = {
-  hero: "Первый экран",
-  trust: "Доверие",
-  cta: "Конверсионный путь",
-  tech: "Технические параметры",
-};
-
-const ZONE_ORDER: ZoneId[] = ["hero", "trust", "cta", "tech"];
-
-const STATUS_LABEL: Record<ZoneStatus, string> = {
-  good: "Отлично",
-  risk: "Зона риска",
-  bad: "Слабо",
-  neutral: "В норме",
 };
 
 function clip(value: string, max: number): string {
@@ -61,8 +43,6 @@ function parsePercent(value: string): number | null {
 function formatPercent(value: number): string {
   return `${value.toFixed(1)}%`;
 }
-
-const JARGON_SENTENCE = /\b(TTFB|LCP|HTML|CSS|DOM|CLS|INP|FCP)\b|\d+\s*мс|[×]|дисконт\s*0[,.]6/i;
 
 function scrubPublic(value: string, max: number): string {
   let text = value

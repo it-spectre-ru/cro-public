@@ -1,8 +1,9 @@
-import { STEP_MESSAGES, type GatedReport, type PredictResponse, type StepIndex } from "@/lib/predict-types";
+import type { GatedReport, PredictResponse, StepIndex } from "@/lib/predict-types";
+import { saveAudit } from "./audits.server.ts";
+import { CACHE_MS, RATE_LIMIT, RATE_WINDOW_MS, STEP_MESSAGES } from "./constants.ts";
 import { extractFeatures } from "./extract.server.ts";
 import { forecastConversion, LlmError } from "./llm.server.ts";
 import { rememberGated } from "./report-vault.server.ts";
-import { saveAudit } from "./audits.server.ts";
 import { scrapePage, ScrapeError } from "./scrape.server.ts";
 import { resolvePublicUrl, SsrfError } from "./ssrf.server.ts";
 
@@ -11,9 +12,6 @@ type StepHook = (step: StepIndex, message: string) => void;
 const cache = new Map<string, { at: number; value: PredictResponse; gated: GatedReport }>();
 const inflight = new Map<string, Promise<PredictResponse>>();
 const hits = new Map<string, number[]>();
-const CACHE_MS = 10 * 60 * 1000;
-const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_LIMIT = 8;
 
 function cacheKey(url: string): string {
   const parsed = new URL(url);

@@ -1,16 +1,8 @@
-import {
-  AlertCircle,
-  ArrowRight,
-  Briefcase,
-  GraduationCap,
-  Link2,
-  ScanLine,
-  ShoppingBag,
-  Smartphone,
-} from "lucide-react";
+import { AlertCircle, ArrowRight, Link2, ScanLine } from "lucide-react";
 import { Status } from "@/ui";
 import { useAuditScreen } from "@features/audit/hooks";
 import { AuditReport } from "../AuditReport";
+import { examples } from "./constants";
 import {
   Brand,
   BrandMark,
@@ -35,37 +27,6 @@ import {
   Submit,
   UrlField,
 } from "./styles";
-
-const examples = [
-  {
-    label: "Интернет-магазин",
-    hint: "Корзина ~2,3%",
-    url: "https://www.allbirds.com",
-    tone: "blue",
-    Icon: ShoppingBag,
-  },
-  {
-    label: "B2B SaaS",
-    hint: "Триал ~4,1%",
-    url: "https://linear.app",
-    tone: "high",
-    Icon: Briefcase,
-  },
-  {
-    label: "Мобильные сервисы",
-    hint: "Заявки ~3,5%",
-    url: "https://www.calm.com",
-    tone: "violet",
-    Icon: Smartphone,
-  },
-  {
-    label: "Онлайн-курсы",
-    hint: "Заявки ~2,8%",
-    url: "https://www.duolingo.com",
-    tone: "mid",
-    Icon: GraduationCap,
-  },
-] as const;
 
 export function AuditScreen() {
   const {

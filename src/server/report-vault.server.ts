@@ -1,12 +1,12 @@
 import type { GatedReport } from "@/lib/predict-types";
+import { REPORT_VAULT_TTL_MS } from "./constants.ts";
 
 const vault = new Map<string, { at: number; gated: GatedReport }>();
-const TTL_MS = 2 * 60 * 60 * 1000;
 
 export function rememberGated(id: string, gated: GatedReport) {
   const now = Date.now();
   for (const [key, entry] of vault) {
-    if (now - entry.at > TTL_MS) vault.delete(key);
+    if (now - entry.at > REPORT_VAULT_TTL_MS) vault.delete(key);
   }
   vault.set(id, { at: now, gated });
 }

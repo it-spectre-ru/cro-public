@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { AuditStatus, PredictResponse, ProReport, StepIndex } from "@/lib/predict-types";
 import { validateUrl } from "../utils";
-import { useAnalysisProgress } from "./use-analysis-progress";
+import { useAnalysisProgress } from "./useAnalysisProgress";
 
 async function readPrediction(
   response: Response,

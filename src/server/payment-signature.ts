@@ -1,11 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-
-export const PRO_AMOUNT_CENTS = 1900;
-export const PRO_CURRENCY = "usd";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const PST_SIGNATURE_VALUE = /^sha256=([0-9a-f]{64})$/i;
-const PST_ACCEPTED_CURRENCIES = new Set(["usd", "usdt", "usdc"]);
+import { PRO_AMOUNT_CENTS, PST_ACCEPTED_CURRENCIES, PST_SIGNATURE_VALUE, UUID } from "./constants.ts";
 
 export function isAuditId(value: string): boolean {
   return UUID.test(value);

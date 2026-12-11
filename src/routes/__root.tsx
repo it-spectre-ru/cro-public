@@ -3,9 +3,8 @@ import { appTheme, documentStyles } from "@/ui";
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
+import { APP_NAME } from "@/constants";
 import appCss from "../styles.css?url";
-
-const APP_NAME = "AI-аудит конверсии — где сайт теряет заявки";
 
 export const Route = createRootRoute({
   head: () => ({
