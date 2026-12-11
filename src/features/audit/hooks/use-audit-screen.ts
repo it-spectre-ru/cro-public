@@ -102,10 +102,13 @@ export function useAuditScreen() {
         if (attempt > 0) await new Promise((resolve) => window.setTimeout(resolve, 3000));
         if (controller.signal.aborted) return;
         try {
-          const response = await fetch(`/api/v1/audits/${encodeURIComponent(targetAuditId)}${qs}`, {
-            cache: "no-store",
-            signal: controller.signal,
-          });
+          const response = await fetch(
+            `${import.meta.env.BASE_URL}api/v1/audits/${encodeURIComponent(targetAuditId)}${qs}`,
+            {
+              cache: "no-store",
+              signal: controller.signal,
+            },
+          );
           if (!response.ok) continue;
           const audit = (await response.json()) as AuditStatus;
           if (!audit.free_report || controller.signal.aborted) continue;
@@ -160,7 +163,7 @@ export function useAuditScreen() {
     setReport(null);
     setPro(null);
     try {
-      const response = await fetch("/api/v1/predict", {
+      const response = await fetch(`${import.meta.env.BASE_URL}api/v1/predict`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -217,7 +220,11 @@ export function useAuditScreen() {
   const unlockReport = useCallback((unlockedPro: ProReport, auditId: string) => {
     setPro(unlockedPro);
     try {
-      window.history.replaceState(null, "", `/?audit_id=${encodeURIComponent(auditId)}`);
+      window.history.replaceState(
+        null,
+        "",
+        `${import.meta.env.BASE_URL}?audit_id=${encodeURIComponent(auditId)}`,
+      );
     } catch {
       return;
     }

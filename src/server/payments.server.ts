@@ -125,7 +125,7 @@ export async function handleCreateCheckout(request: Request): Promise<Response> 
     return Response.json({ error: { code: "BAD_REQUEST", message: "Почта указана неверно." } }, { status: 400 });
   }
   if (audit.isPaid) {
-    const back = `${originOf(request)}/?payment=success&audit_id=${encodeURIComponent(audit.id)}`;
+    const back = `${originOf(request)}${import.meta.env.BASE_URL}?payment=success&audit_id=${encodeURIComponent(audit.id)}`;
     return Response.json({ payment_id: audit.paymentId ?? `pay_${audit.id}`, checkout_url: back, status: "paid" });
   }
 

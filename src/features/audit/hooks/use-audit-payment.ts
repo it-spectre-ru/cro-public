@@ -36,7 +36,7 @@ export function useAuditPayment(
       if (manual) setCheckingPayment(true);
       try {
         const res = await fetch(
-          `/api/v1/audits/${encodeURIComponent(auditId)}?order_id=${encodeURIComponent(orderUuid)}`,
+          `${import.meta.env.BASE_URL}api/v1/audits/${encodeURIComponent(auditId)}?order_id=${encodeURIComponent(orderUuid)}`,
           { cache: "no-store" },
         );
         if (!res.ok) return false;
@@ -104,7 +104,7 @@ export function useAuditPayment(
       return;
     }
     try {
-      const response = await fetch("/api/v1/payments/create-checkout", {
+      const response = await fetch(`${import.meta.env.BASE_URL}api/v1/payments/create-checkout`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
