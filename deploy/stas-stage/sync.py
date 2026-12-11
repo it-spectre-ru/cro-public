@@ -120,7 +120,7 @@ def start_stage(name, base, sha, release):
         "docker", "run", "--detach", "--name", name, "--network", NETWORK,
         "--restart=unless-stopped", "--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
         "--user", "1000:1000", "--cap-drop=ALL", "--security-opt=no-new-privileges",
-        "--memory=512m", "--cpus=0.75", "--pids-limit=128", "--label", f"{MANAGED}={sha}",
+        "--memory=1g", "--cpus=0.75", "--pids-limit=128", "--label", f"{MANAGED}={sha}",
         "--mount", f"type=bind,src={release},dst=/app,readonly", "--workdir=/app",
         "--env", "HOST=0.0.0.0", "--env", "PORT=8080", "--env", f"NITRO_APP_BASE_URL={base}",
         IMAGE, "node", "server/index.mjs",
@@ -159,7 +159,9 @@ def publish(branch, sha):
         candidate_active = True
         run(NODE, str(SMOKE), ORIGIN + base, timeout=120)
     except Exception:
-        run("docker", "rm", "-f", name if candidate_active else candidate, stdout=subprocess.DEVNULL, check=False)
+        failed_name = name if candidate_active else candidate
+        run("docker", "logs", "--tail", "20", failed_name, check=False)
+        run("docker", "rm", "-f", failed_name, stdout=subprocess.DEVNULL, check=False)
         if previous_saved:
             run("docker", "rename", previous, name)
         shutil.rmtree(release)
@@ -173,6 +175,11 @@ def publish(branch, sha):
 
 
 def sync():
+    proxy_networks = json.loads(output(
+        "docker", "inspect", "--format", "{{json .NetworkSettings.Networks}}", "esk-edge",
+    ))
+    if NETWORK not in proxy_networks:
+        run("docker", "network", "connect", NETWORK, "esk-edge")
     for directory in ("builds", "releases"):
         (ROOT / directory).mkdir(parents=True, exist_ok=True)
     failed = False
