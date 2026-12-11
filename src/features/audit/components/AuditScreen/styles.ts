@@ -1,6 +1,6 @@
 import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
-import { rgba } from "polished";
+import { mix, rgba } from "polished";
 import {
   Button,
   Field,
@@ -132,7 +132,7 @@ export const InputWrap = styled.div({
 export const UrlField = styled(Field)({
   paddingLeft: 41,
   background: color.surface,
-  borderColor: color.subtle,
+  borderColor: mix(0.35, color.subtle, color.line),
 });
 
 export const Submit = styled(Button)({
