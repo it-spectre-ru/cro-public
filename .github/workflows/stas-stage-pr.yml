@@ -49,11 +49,13 @@ jobs:
             select(.state == "open" and .head.sha == $sha)
             | (.body // "") as $body
             | "<!-- stas-stage-preview -->" as $marker
-            | ("**Branch preview** · [Open preview](\($url)) \($marker)") as $line
-            | "(?m)^[^\n]*<!-- stas-stage-preview -->\\r?$" as $pattern
-            | (if $body | test($pattern) then $body | sub($pattern; $line)
-               elif $body == "" then $line
-               else $body + "\n\n" + $line end) as $updated
+            | "https://img.shields.io/badge/Open%20branch%20preview-0969da?style=for-the-badge" as $badge
+            | ("[![Open branch preview](\($badge))](\($url)) \($marker)") as $button
+            | ($body
+               | sub("(?m)^[^\\r\\n]*" + $marker + "\\r?\\n(?:\\r?\\n)?"; "")
+               | sub("(?:\\r?\\n\\r?\\n|^)[^\\r\\n]*" + $marker + "\\r?\\z"; "")
+              ) as $description
+            | ($button + if $description == "" then "" else "\n\n" + $description end) as $updated
             | select($updated != $body)
             | {body: $updated}
           ' <<< "$pr")
