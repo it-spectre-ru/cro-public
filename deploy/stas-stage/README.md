@@ -4,7 +4,7 @@ Workflow [STAS branch preview](../../.github/workflows/stas-stage.yml) пров�
 
 VDS проверяет успешные запуски GitHub Actions примерно раз в две минуты. Он сверяет коммит запуска с текущим HEAD ветки, собирает его в Docker и проверяет новый контейнер перед переключением. GitHub Secrets для публичного репозитория не нужны. При ошибке переключения сохраняется предыдущий контейнер.
 
-Превью доступно по адресу `https://vps-66990e80.vps.ovh.net/stas-stage/<slug>/`. Простые имена вроде `main` используются напрямую. Для имён со слешами или заглавными буквами узнать slug можно командой:
+Превью доступно по адресу `https://vps-66990e80.vps.ovh.net/stas-stage/<slug>/`. Для `main` используется slug `main`, а для `feature/mobile-audit-redesign` — `feature-mobile-audit-redesign`. Если имена веток совпадают после замены слешей или не подходят для DNS, URL получает хеш. Узнать slug можно командой:
 
 ```sh
 python3 deploy/stas-stage/sync.py slug feature/mobile-audit-redesign

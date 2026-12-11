@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 import hashlib
 import json
 import os
@@ -28,13 +29,25 @@ SOURCE_PATHS = (
 )
 
 
-def preview_slug(branch):
-    if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", branch) and not branch.startswith("ref-"):
-        return branch
+def short_slug(branch):
+    slug = branch.replace("/", "-")
+    if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", slug) and not slug.startswith("ref-"):
+        return slug
+    return None
+
+
+def fallback_slug(branch):
     digest = hashlib.sha256(branch.encode()).hexdigest()[:16]
     readable_limit = 63 - len(CONTAINER_PREFIX) - len("ref--") - len(digest)
     readable = re.sub(r"[^a-z0-9]+", "-", branch.lower()).strip("-")[:readable_limit].rstrip("-")
     return f"ref-{readable or 'branch'}-{digest}"
+
+
+def preview_slug(branch, branches):
+    slug = short_slug(branch)
+    if slug and all(other == branch or short_slug(other) != slug for other in branches):
+        return slug
+    return fallback_slug(branch)
 
 
 def run(*args, check=True, **kwargs):
@@ -43,6 +56,12 @@ def run(*args, check=True, **kwargs):
 
 def output(*args):
     return run(*args, capture_output=True, text=True).stdout.strip()
+
+
+def remote_branches():
+    prefix = "refs/heads/"
+    refs = output("git", "ls-remote", "--heads", REMOTE).splitlines()
+    return dict((ref.removeprefix(prefix), sha) for sha, ref in (line.split("\t") for line in refs))
 
 
 def successful_runs():
@@ -66,6 +85,14 @@ def successful_runs():
     return by_branch
 
 
+@dataclass(frozen=True)
+class Stage:
+    sha: str
+    release: Path
+    running: bool
+    branch: str | None
+
+
 def current_stage(name):
     result = subprocess.run(
         ("docker", "inspect", "--type", "container", name),
@@ -76,13 +103,14 @@ def current_stage(name):
             return None
         result.check_returncode()
     container = json.loads(result.stdout)[0]
-    sha = (container["Config"].get("Labels") or {}).get(MANAGED)
+    labels = container["Config"].get("Labels") or {}
+    sha = labels.get(MANAGED)
     if not sha:
         raise RuntimeError(f"Container name {name} is already in use")
     release = Path(next(mount["Source"] for mount in container["Mounts"] if mount["Destination"] == "/app"))
     if release.parent != ROOT / "releases":
         raise RuntimeError(f"Unexpected release directory for {name}")
-    return sha, release, container["State"]["Running"]
+    return Stage(sha, release, container["State"]["Running"], labels.get("stas-stage.branch"))
 
 
 def fetch_head(branch):
@@ -117,24 +145,39 @@ def build_release(slug, base, sha):
         return release
 
 
-def start_stage(name, base, sha, release):
+def start_stage(name, base, branch, sha, release):
     run(
         "docker", "run", "--detach", "--name", name, "--network", NETWORK,
         "--restart=unless-stopped", "--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
         "--user", "1000:1000", "--cap-drop=ALL", "--security-opt=no-new-privileges",
-        "--memory=1g", "--cpus=0.75", "--pids-limit=128", "--label", f"{MANAGED}={sha}",
+        "--memory=1g", "--cpus=0.75", "--pids-limit=128",
+        "--label", f"{MANAGED}={sha}", "--label", f"stas-stage.branch={branch}",
         "--mount", f"type=bind,src={release},dst=/app,readonly", "--workdir=/app",
         "--env", "HOST=0.0.0.0", "--env", "PORT=8080", "--env", f"NITRO_APP_BASE_URL={base}",
         IMAGE, "node", "server/index.mjs",
     )
 
 
-def publish(branch, sha):
-    slug = preview_slug(branch)
+def retire_old_slug(branch, slug):
+    legacy = fallback_slug(branch)
+    for old_slug in {short_slug(branch), legacy} - {slug, None}:
+        name = f"{CONTAINER_PREFIX}{old_slug}"
+        stage = current_stage(name)
+        if stage and (stage.branch == branch or (stage.branch is None and old_slug == legacy)):
+            run("docker", "rm", "-f", name)
+            shutil.rmtree(stage.release)
+
+
+def publish(branch, sha, slug):
     base = f"/stas-stage/{slug}/"
     name = f"{CONTAINER_PREFIX}{slug}"
     active = current_stage(name)
-    if active and active[0] == sha and active[2]:
+    if active and active.branch not in (branch, None):
+        raise RuntimeError(f"Preview {base} belongs to {active.branch}")
+    if active and active.branch is None and slug not in (branch, fallback_slug(branch)):
+        raise RuntimeError(f"Legacy preview {base} has no branch label")
+    if active and active.sha == sha and active.running and active.branch == branch:
+        retire_old_slug(branch, slug)
         return
     if fetch_head(branch) != sha:
         print(f"Waiting for CI on current head of {branch}", flush=True)
@@ -147,7 +190,7 @@ def publish(branch, sha):
     previous_saved = False
 
     try:
-        start_stage(candidate, base, sha, release)
+        start_stage(candidate, base, branch, sha, release)
         run(
             "docker", "exec", "-i", candidate, "node", "--input-type=module", "-", f"http://127.0.0.1:8080{base}",
             input=SMOKE.read_bytes(), timeout=120,
@@ -171,8 +214,9 @@ def publish(branch, sha):
 
     if previous_saved:
         run("docker", "rm", "-f", previous)
-        if active[1] != release:
-            shutil.rmtree(active[1])
+        if active.release != release:
+            shutil.rmtree(active.release)
+    retire_old_slug(branch, slug)
     print(f"Published {branch} at {ORIGIN}{base}", flush=True)
 
 
@@ -184,10 +228,13 @@ def sync():
         run("docker", "network", "connect", NETWORK, "esk-edge")
     for directory in ("builds", "releases"):
         (ROOT / directory).mkdir(parents=True, exist_ok=True)
+    heads = remote_branches()
     failed = False
     for branch, sha in successful_runs().items():
+        if heads.get(branch) != sha:
+            continue
         try:
-            publish(branch, sha)
+            publish(branch, sha, preview_slug(branch, heads))
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
             failed = True
             print(f"{branch}: {error}", file=sys.stderr, flush=True)
@@ -197,7 +244,7 @@ def sync():
 
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "slug":
-        print(preview_slug(sys.argv[2]))
+        print(preview_slug(sys.argv[2], remote_branches()))
     elif len(sys.argv) == 1:
         sync()
     else:
