@@ -1,6 +1,6 @@
 import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
-import { mix, rgba } from "polished";
+import { mix } from "polished";
 import { Button, Field, Panel, focusRing, iconWell } from "@/ui";
 
 const pulse = keyframes`
@@ -66,48 +66,24 @@ export const Headline = styled.h1`
 `;
 
 export const Lead = styled.p`
-  max-width: 31ch;
+  max-width: min(31ch, 84%);
   margin-top: ${({ theme }) => theme.space.md}px;
   color: ${({ theme }) => theme.color.nightMuted};
   font-size: ${({ theme }) => theme.font.body}px;
   line-height: 1.58;
 `;
 
-export const ScanGraphic = styled.div`
+export const ScanGraphic = styled.canvas`
   position: absolute;
   z-index: -1;
-  inset: 0 0 0 auto;
-  width: 48%;
-  overflow: hidden;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-  background-image:
-    linear-gradient(
-      to right,
-      ${({ theme }) => rgba(theme.color.nightMuted, 0.14)} 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      ${({ theme }) => rgba(theme.color.nightMuted, 0.14)} 1px,
-      transparent 1px
-    );
-  background-size: 21px 21px;
-  mask-image: linear-gradient(115deg, transparent 20%, #000 84%);
-  &::before,
-  &::after {
-    content: "";
-    position: absolute;
-    inset: auto -34px 14px auto;
-    width: 155px;
-    aspect-ratio: 1;
-    border: 1px solid ${({ theme }) => rgba(theme.color.signal, 0.5)};
-    border-radius: 50%;
-  }
-  &::after {
-    inset: auto -14px 34px auto;
-    width: 115px;
-    background: ${({ theme }) => rgba(theme.color.signal, 0.055)};
-    box-shadow: 0 0 26px ${({ theme }) => rgba(theme.color.signal, 0.1)};
+  color: ${({ theme }) => theme.color.signal};
+  mask-image: linear-gradient(105deg, transparent 16%, #0002 50%, #000 79%);
+  @media (max-width: 430px) {
+    mask-image: linear-gradient(115deg, transparent 28%, #0002 60%, #000 84%);
   }
 `;
 
