@@ -121,7 +121,7 @@ export function AuditScreen() {
                     </Status>
                   )}
                   <Submit type="submit">
-                    Рассчитать конверсию бесплатно <ArrowRight size={17} aria-hidden="true" />
+                    Рассчитать конверсию <ArrowRight size={17} aria-hidden="true" />
                   </Submit>
                 </FormFields>
 
