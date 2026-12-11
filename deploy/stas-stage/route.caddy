@@ -1,0 +1,8 @@
+@stasStageNoSlash path_regexp stasStageNoSlash ^/stas-stage/([a-z0-9][a-z0-9-]{0,62})$
+redir @stasStageNoSlash /stas-stage/{re.stasStageNoSlash.1}/ 308
+
+@stasStage path_regexp stasStage ^/stas-stage/([a-z0-9][a-z0-9-]{0,62})/
+handle @stasStage {
+    header X-Robots-Tag noindex
+    reverse_proxy stas-stage-{re.stasStage.1}:8080
+}

@@ -67,8 +67,11 @@ export default async function grokPwaMiddleware(
   const method = (event.req.method ?? "GET").toUpperCase();
   if (method !== "GET") return next();
 
-  const path = event.url.pathname;
-  const urlWithQuery = path + event.url.search;
+  const base = (process.env.NITRO_APP_BASE_URL ?? "").replace(/^\/+|\/+$/g, "");
+  const prefix = base ? `/${base}` : "";
+  const { pathname, search } = event.url;
+  const path = prefix && pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : pathname;
+  const urlWithQuery = pathname + search;
 
   if (path === "/__grok/manifest.webmanifest" || path === "/__grok/manifest.json") {
     return new Response(renderWebManifest(requestHost(event)), {
