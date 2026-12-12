@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { extractFeatures, signalsFromFeatures } from "./extract.server.ts";
+import { extractFeatures, findNoscriptRedirect, signalsFromFeatures } from "./extract.server.ts";
 import type { PageCapture } from "./scrape.server.ts";
 
 const html = `<!doctype html><html lang="ru"><head>
@@ -48,4 +48,36 @@ test("extracts hero, form and trust hints", () => {
   const signals = signalsFromFeatures(features);
   assert.equal(signals.redirected, true);
   assert.equal(signals.cta_above_fold, true);
+});
+
+test("uses a same-origin noscript refresh only when the page has too little visible text", () => {
+  const current = new URL("https://example.com/learn/");
+  const refresh = `<noscript><meta http-equiv="Refresh" content="0; URL='../nojs/splash?lang=ru&amp;v=1'"></noscript>`;
+  const shell = `<body>${refresh}<div id="root"></div><script>${"x".repeat(100)}</script></body>`;
+  assert.equal(
+    findNoscriptRedirect(shell, current)?.href,
+    "https://example.com/nojs/splash?lang=ru&v=1",
+  );
+  assert.equal(findNoscriptRedirect(`<body>${refresh}${"x".repeat(80)}</body>`, current), null);
+  assert.equal(extractFeatures({ ...page(), html: shell }).thin_html, true);
+});
+
+test("ignores delayed, cross-origin and self redirects, and refreshes outside noscript", () => {
+  const current = new URL("https://example.com/");
+  for (const content of [
+    "1; url=/other",
+    "0; url=//other.example.com/",
+    "0; url=http://example.com/",
+    "0; url=https://example.com:8443/",
+    "0; url=https://name@example.com/other",
+    "0; url=/#intro",
+    "0; url=https://[",
+  ]) {
+    const markup = `<noscript><meta http-equiv="refresh" content="${content}"></noscript>`;
+    assert.equal(findNoscriptRedirect(markup, current), null, content);
+  }
+  assert.equal(
+    findNoscriptRedirect('<meta http-equiv="refresh" content="0; url=/other">', current),
+    null,
+  );
 });
