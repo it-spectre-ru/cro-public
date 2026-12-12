@@ -1,0 +1,43 @@
+name: STAS live deployment
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stas-live
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'it-spectre-ru/cro-public' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LIVE_URL: https://vps-66990e80.vps.ovh.net/stas/
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build, smoke-test and activate main on OVH
+        env:
+          DEPLOY_KEY: ${{ secrets.STAS_MAIN_DEPLOY_KEY }}
+        run: |
+          umask 077
+          keys=$(mktemp -d)
+          trap 'rm -rf "$keys"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$keys/key"
+          unset DEPLOY_KEY
+          echo 'vps-66990e80.vps.ovh.net ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILxUsBSGw0BKsBEVNA4xssmN+3VLlS4R6AWyCcc7BXVl' > "$keys/known_hosts"
+          ssh -T -i "$keys/key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$keys/known_hosts" \
+            stas-deploy@vps-66990e80.vps.ovh.net <<< "$GITHUB_SHA"
+      - name: Verify the public release
+        run: |
+          node deploy/stas-stage/smoke.mjs "$LIVE_URL"
+          curl -fsS "${LIVE_URL}live-preview.svg" | grep -F "data-commit=\"$GITHUB_SHA\""
+          printf '[Live preview](%s) · v%s · `%s`\n' "$LIVE_URL" "$(jq -r .version package.json)" "${GITHUB_SHA:0:8}" >> "$GITHUB_STEP_SUMMARY"
