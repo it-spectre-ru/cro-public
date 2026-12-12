@@ -23,6 +23,7 @@ export type PublicReport = {
   zones: ZoneCheck[];
   paywall_hook: string;
   preview_image?: string | null;
+  noscript_fallback?: boolean;
 };
 
 export type GatedFix = {

@@ -1,5 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STATUS_STEPS } from "./constants";
+import {
+  ANALYSIS_FINISH_DELAY_MS,
+  ANALYSIS_PROGRESS_INTERVAL_MS,
+  STATUS_STEPS,
+} from "./constants";
+
+function advanceAnalysisProgress(percent: number): number {
+  if (percent < 70) return percent + 1.2;
+  if (percent < 90) return percent + 0.5;
+  return percent + (99 - percent) * 0.04;
+}
+
+function getAnalysisStatusLabel(elapsedSeconds: number): string {
+  for (let index = STATUS_STEPS.length - 1; index >= 0; index -= 1) {
+    const step = STATUS_STEPS[index];
+    if (step && elapsedSeconds >= step.at) return step.text;
+  }
+  return STATUS_STEPS[0].text;
+}
+
+function startAnalysisProgressTimer(updateProgress: (percent: number, label: string) => void) {
+  const startedAt = Date.now();
+  let percent = 0;
+
+  function tick() {
+    percent = advanceAnalysisProgress(percent);
+    const elapsedSeconds = (Date.now() - startedAt) / 1000;
+    updateProgress(Math.min(percent, 98.9), getAnalysisStatusLabel(elapsedSeconds));
+  }
+
+  return window.setInterval(tick, ANALYSIS_PROGRESS_INTERVAL_MS);
+}
 
 export function useAnalysisProgress(active: boolean) {
   const [percent, setPercent] = useState(0);
@@ -19,38 +50,29 @@ export function useAnalysisProgress(active: boolean) {
     }
   }, []);
 
-  useEffect(() => {
+  const resetAnalysisProgress = useCallback(() => {
+    clearTimers();
+    finishingRef.current = false;
+    setPercent(0);
+    setLabel(STATUS_STEPS[0].text);
+  }, [clearTimers]);
+
+  const updateAnalysisProgress = useCallback((nextPercent: number, nextLabel: string) => {
+    if (finishingRef.current) return;
+    setPercent(nextPercent);
+    setLabel(nextLabel);
+  }, []);
+
+  useEffect(function synchronizeAnalysisProgress() {
     if (!active) {
-      clearTimers();
-      finishingRef.current = false;
-      setPercent(0);
-      setLabel(STATUS_STEPS[0].text);
+      resetAnalysisProgress();
       return;
     }
     if (finishingRef.current) return;
 
-    const started = Date.now();
-    let current = 0;
-    intervalRef.current = window.setInterval(() => {
-      if (finishingRef.current) return;
-      if (current < 70) current += 1.2;
-      else if (current < 90) current += 0.5;
-      else current += (99 - current) * 0.04;
-      setPercent(Math.min(current, 98.9));
-      const elapsed = (Date.now() - started) / 1000;
-      let next: string = STATUS_STEPS[0].text;
-      for (let index = STATUS_STEPS.length - 1; index >= 0; index -= 1) {
-        const step = STATUS_STEPS[index];
-        if (step && elapsed >= step.at) {
-          next = step.text;
-          break;
-        }
-      }
-      setLabel((previous) => (previous === next ? previous : next));
-    }, 100);
-
+    intervalRef.current = startAnalysisProgressTimer(updateAnalysisProgress);
     return clearTimers;
-  }, [active, clearTimers]);
+  }, [active, clearTimers, resetAnalysisProgress, updateAnalysisProgress]);
 
   const finish = useCallback(() => {
     finishingRef.current = true;
@@ -61,7 +83,7 @@ export function useAnalysisProgress(active: boolean) {
       finishTimeoutRef.current = window.setTimeout(() => {
         finishTimeoutRef.current = null;
         resolve();
-      }, 350);
+      }, ANALYSIS_FINISH_DELAY_MS);
     });
   }, [clearTimers]);
 

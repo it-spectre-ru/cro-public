@@ -66,48 +66,24 @@ export const Headline = styled.h1`
 `;
 
 export const Lead = styled.p`
-  max-width: 31ch;
+  max-width: min(31ch, 84%);
   margin-top: ${({ theme }) => theme.space.md}px;
   color: ${({ theme }) => theme.color.nightMuted};
   font-size: ${({ theme }) => theme.font.body}px;
   line-height: 1.58;
 `;
 
-export const ScanGraphic = styled.div`
+export const ScanGraphic = styled.canvas`
   position: absolute;
   z-index: -1;
-  inset: 0 0 0 auto;
-  width: 48%;
-  overflow: hidden;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-  background-image:
-    linear-gradient(
-      to right,
-      ${({ theme }) => rgba(theme.color.nightMuted, 0.14)} 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      ${({ theme }) => rgba(theme.color.nightMuted, 0.14)} 1px,
-      transparent 1px
-    );
-  background-size: 21px 21px;
-  mask-image: linear-gradient(115deg, transparent 20%, #000 84%);
-  &::before,
-  &::after {
-    content: "";
-    position: absolute;
-    inset: auto -34px 14px auto;
-    width: 155px;
-    aspect-ratio: 1;
-    border: 1px solid ${({ theme }) => rgba(theme.color.signal, 0.5)};
-    border-radius: 50%;
-  }
-  &::after {
-    inset: auto -14px 34px auto;
-    width: 115px;
-    background: ${({ theme }) => rgba(theme.color.signal, 0.055)};
-    box-shadow: 0 0 26px ${({ theme }) => rgba(theme.color.signal, 0.1)};
+  color: ${({ theme }) => theme.color.signal};
+  mask-image: linear-gradient(105deg, transparent 16%, #0002 50%, #000 79%);
+  @media (max-width: 430px) {
+    mask-image: linear-gradient(115deg, transparent 28%, #0002 60%, #000 84%);
   }
 `;
 
@@ -177,8 +153,33 @@ export const ExampleButton = styled.button`
   color: ${({ theme }) => theme.color.ink};
   background: ${({ theme }) => theme.color.surface};
   ${focusRing};
-  &:hover {
-    border-color: ${({ theme }) => theme.color.focus};
+  transition: box-shadow 180ms ease-out, transform 180ms ease-out;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      box-shadow: 0 5px 14px ${({ theme }) => rgba(theme.color.ink, 0.08)};
+      transform: translateY(-1px);
+    }
+    &:hover [data-tone]::before {
+      transform: scale(1);
+    }
+    &:hover svg:first-child {
+      opacity: 0;
+      transform: translate(-12px, -12px);
+    }
+    &:hover svg:last-child {
+      opacity: 1;
+      transform: translate(0, 0);
+    }
+  }
+  &:active {
+    transform: scale(0.985);
+    transition-duration: 90ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &, &:hover, &:active {
+      transform: none;
+      transition: none;
+    }
   }
   & > span {
     overflow-wrap: break-word;
@@ -205,6 +206,28 @@ export const ExampleIcon = styled.span`
   ${iconWell};
   width: 32px;
   height: 32px;
+  overflow: hidden;
+  &::before, & > svg {
+    grid-area: 1 / 1;
+    transition: transform 230ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-out;
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+  &::before {
+    content: "";
+    width: 100%;
+    height: 100%;
+    background: currentColor;
+    transform: scale(0);
+    transform-origin: bottom right;
+    border-radius: inherit;
+  }
+  & > svg:last-child {
+    color: ${({ theme }) => theme.color.surface};
+    opacity: 0;
+    transform: translate(12px, 12px);
+  }
   @media (max-width: 360px) {
     width: 28px;
     height: 28px;

@@ -13,6 +13,7 @@ export const STEP_MESSAGES = [
 export const FETCH_BUDGET_MS = 12_000;
 export const MAX_REDIRECTS = 3;
 export const MAX_BYTES = 1_500_000;
+export const MIN_PAGE_TEXT_LENGTH = 80;
 export const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 

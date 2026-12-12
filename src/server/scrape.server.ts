@@ -1,4 +1,5 @@
 import { Agent, fetch as undiciFetch } from "undici";
+import { findNoscriptRedirect } from "./extract.server.ts";
 import { resolvePublicUrl, SsrfError, type ResolvedTarget } from "./ssrf.server.ts";
 import { FETCH_BUDGET_MS, MAX_BYTES, MAX_REDIRECTS, USER_AGENT } from "./constants.ts";
 
@@ -16,6 +17,7 @@ export type PageCapture = {
   requestedUrl: string;
   finalUrl: string;
   redirectCount: number;
+  usedNoscript?: boolean;
   status: number;
   ttfbMs: number;
   downloadMs: number;
@@ -122,6 +124,7 @@ export async function scrapePage(requestedUrl: string, parentSignal?: AbortSigna
   const signal = parentSignal ? AbortSignal.any([parentSignal, budget]) : budget;
   let current = requestedUrl;
   let redirectCount = 0;
+  let usedNoscript = false;
   let ttfbMs = 0;
 
   try {
@@ -194,11 +197,21 @@ export async function scrapePage(requestedUrl: string, parentSignal?: AbortSigna
             "Страница закрыта проверкой браузера или капчей. Разбор по такому ответу был бы пустым.",
           );
         }
+        if (!usedNoscript && redirectCount < MAX_REDIRECTS) {
+          const alternate = findNoscriptRedirect(html, target.url);
+          if (alternate) {
+            usedNoscript = true;
+            redirectCount += 1;
+            current = alternate.href;
+            continue;
+          }
+        }
         const downloadMs = Math.round(performance.now() - started);
         return {
           requestedUrl,
           finalUrl: target.url.toString(),
           redirectCount,
+          usedNoscript,
           status,
           ttfbMs,
           downloadMs,
