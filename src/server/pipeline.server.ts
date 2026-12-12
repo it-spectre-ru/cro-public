@@ -85,6 +85,7 @@ async function run(
       public_report: {
         ...forecast.public_report,
         preview_image: features.preview_image,
+        ...(page.usedNoscript && { noscript_fallback: true }),
       },
       error: null,
     };

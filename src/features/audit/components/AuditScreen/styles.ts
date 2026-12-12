@@ -1,6 +1,6 @@
 import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
-import { mix } from "polished";
+import { mix, rgba } from "polished";
 import { Button, Field, Panel, focusRing, iconWell } from "@/ui";
 
 const pulse = keyframes`
@@ -153,8 +153,33 @@ export const ExampleButton = styled.button`
   color: ${({ theme }) => theme.color.ink};
   background: ${({ theme }) => theme.color.surface};
   ${focusRing};
-  &:hover {
-    border-color: ${({ theme }) => theme.color.focus};
+  transition: box-shadow 180ms ease-out, transform 180ms ease-out;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      box-shadow: 0 5px 14px ${({ theme }) => rgba(theme.color.ink, 0.08)};
+      transform: translateY(-1px);
+    }
+    &:hover [data-tone]::before {
+      transform: scale(1);
+    }
+    &:hover svg:first-child {
+      opacity: 0;
+      transform: translate(-12px, -12px);
+    }
+    &:hover svg:last-child {
+      opacity: 1;
+      transform: translate(0, 0);
+    }
+  }
+  &:active {
+    transform: scale(0.985);
+    transition-duration: 90ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &, &:hover, &:active {
+      transform: none;
+      transition: none;
+    }
   }
   & > span {
     overflow-wrap: break-word;
@@ -181,6 +206,28 @@ export const ExampleIcon = styled.span`
   ${iconWell};
   width: 32px;
   height: 32px;
+  overflow: hidden;
+  &::before, & > svg {
+    grid-area: 1 / 1;
+    transition: transform 230ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-out;
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+  &::before {
+    content: "";
+    width: 100%;
+    height: 100%;
+    background: currentColor;
+    transform: scale(0);
+    transform-origin: bottom right;
+    border-radius: inherit;
+  }
+  & > svg:last-child {
+    color: ${({ theme }) => theme.color.surface};
+    opacity: 0;
+    transform: translate(12px, 12px);
+  }
   @media (max-width: 360px) {
     width: 28px;
     height: 28px;

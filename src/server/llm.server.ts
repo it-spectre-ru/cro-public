@@ -1,15 +1,22 @@
-import type { GatedFix, GatedReport, PublicReport, RateBand, ZoneCheck, ZoneId, ZoneStatus } from "@/lib/predict-types";
+import type {
+  GatedFix,
+  GatedReport,
+  PublicReport,
+  RateBand,
+  ZoneCheck,
+  ZoneId,
+} from "@/lib/predict-types";
 import type { FeatureVector } from "./extract.server.ts";
 import { FORECAST_SCHEMA, SYSTEM_PROMPT } from "./prompts/conversion-predictor.ts";
 import { ENDPOINT, JARGON_SENTENCE, MODEL, STATUS_LABEL, ZONE_ORDER, ZONE_TITLES } from "./constants.ts";
 
 export class LlmError extends Error {
-  constructor(
-    public code: "AI_UNAVAILABLE" | "LLM_UPSTREAM" | "LLM_RESPONSE_INVALID",
-    message: string,
-  ) {
+  code: "AI_UNAVAILABLE" | "LLM_UPSTREAM" | "LLM_RESPONSE_INVALID";
+
+  constructor(code: LlmError["code"], message: string) {
     super(message);
     this.name = "LlmError";
+    this.code = code;
   }
 }
 
@@ -245,7 +252,10 @@ type CallResult = { text: string; schemaUnsupported: boolean };
 async function callModel(user: string, mode: "json_schema" | "json_object", temperature: number): Promise<CallResult> {
   const apiKey = process.env.XAI_API_KEY?.trim();
   if (!apiKey) {
-    throw new LlmError("AI_UNAVAILABLE", "Не задан ключ XAI_API_KEY в переменных окружения. Прогноз без модели не выдумывается.");
+    throw new LlmError(
+      "AI_UNAVAILABLE",
+      "На сервере не настроен ключ доступа к xAI для расчёта прогноза.",
+    );
   }
   const model = process.env.XAI_MODEL?.trim() || MODEL;
   const timeoutMs = Number(process.env.XAI_TIMEOUT_MS) || 55_000;
@@ -285,12 +295,17 @@ async function callModel(user: string, mode: "json_schema" | "json_object", temp
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
+    const invalidKey = response.status === 400 && /incorrect api key provided/i.test(detail);
+    if (invalidKey || response.status === 401 || response.status === 403) {
+      console.error("[llm] xai authorization failed", response.status, model);
+      throw new LlmError(
+        "AI_UNAVAILABLE",
+        "xAI отклонил запрос. Администратору сервиса нужно проверить ключ доступа.",
+      );
+    }
     console.error("[llm] xai error", response.status, model, detail.slice(0, 300));
     if (response.status === 400 && mode === "json_schema" && /schema|response_format|json_schema/i.test(detail)) {
       return { text: "", schemaUnsupported: true };
-    }
-    if (response.status === 401 || response.status === 403) {
-      throw new LlmError("AI_UNAVAILABLE", `Ключ XAI_API_KEY отклонён xAI (HTTP ${response.status}). Проверьте переменную в Netlify.`);
     }
     if (response.status === 404) {
       throw new LlmError("LLM_UPSTREAM", `Модель ${model} недоступна для этого ключа xAI (HTTP 404). Задайте XAI_MODEL в Netlify (например, grok-3-mini или grok-4-fast).`);

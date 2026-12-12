@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AuditStatus, PredictResponse, ProReport } from "@/lib/predict-types";
 import { safeCheckoutUrl } from "../utils";
+import { PAYMENT_STATUS_INTERVAL_MS } from "./constants";
 
 type PstVariant = {
   network: string;
@@ -18,6 +19,14 @@ type PstOrderState = {
   status: string;
   variants: PstVariant[];
 };
+
+function startPaymentStatusPolling(checkStatus: () => Promise<boolean>) {
+  const timer = window.setInterval(function pollPaymentStatus() {
+    void checkStatus();
+  }, PAYMENT_STATUS_INTERVAL_MS);
+
+  return () => window.clearInterval(timer);
+}
 
 export function useAuditPayment(
   report: PredictResponse,
@@ -74,16 +83,17 @@ export function useAuditPayment(
     [onUnlocked],
   );
 
-  useEffect(() => {
-    if (!pstOrder || !report.report_id || pro) return;
-    if (pstOrder.status === "expired" || pstOrder.status === "failed") return;
-    const auditId = report.report_id;
-    const orderUuid = pstOrder.orderUuid;
-    const timer = window.setInterval(() => {
-      void checkPstPaymentStatus(auditId, orderUuid, false);
-    }, 4000);
-    return () => window.clearInterval(timer);
-  }, [pstOrder, report.report_id, pro, checkPstPaymentStatus]);
+  const auditId = report.report_id;
+  const orderUuid = pstOrder?.orderUuid;
+  const orderStatus = pstOrder?.status;
+  const hasProReport = Boolean(pro);
+
+  useEffect(function watchPaymentStatus() {
+    if (!auditId || !orderUuid || hasProReport) return;
+    if (orderStatus === "expired" || orderStatus === "failed") return;
+
+    return startPaymentStatusPolling(() => checkPstPaymentStatus(auditId, orderUuid));
+  }, [auditId, orderUuid, orderStatus, hasProReport, checkPstPaymentStatus]);
 
   const handleCopy = useCallback(async (value: string, field: "address" | "amount") => {
     try {

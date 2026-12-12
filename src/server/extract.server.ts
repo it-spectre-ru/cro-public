@@ -1,6 +1,6 @@
 import * as cheerio from "cheerio";
 import type { PageCapture } from "./scrape.server.ts";
-import { CHAT_RULES, CTA_RE, FIELD_TYPES } from "./constants.ts";
+import { CHAT_RULES, CTA_RE, FIELD_TYPES, MIN_PAGE_TEXT_LENGTH } from "./constants.ts";
 
 export type FormSnapshot = {
   fields: number;
@@ -68,6 +68,28 @@ export type FeatureVector = {
 
 function clean(value: string | null | undefined): string {
   return (value ?? "").replace(/\s+/g, " ").trim();
+}
+
+function stripNonContentAndReadText($: cheerio.CheerioAPI): string {
+  $("script, style, noscript, template").remove();
+  return clean($("body").text()).slice(0, 7000);
+}
+
+export function findNoscriptRedirect(html: string, current: URL): URL | null {
+  if (!/http-equiv\s*=\s*["']?refresh\b/i.test(html)) return null;
+
+  const $ = cheerio.load(html, { scriptingEnabled: false });
+  const content = $('noscript meta[http-equiv="refresh" i]').first().attr("content");
+  const match = content?.match(/^\s*0\s*;\s*url\s*=\s*(.+)$/i);
+  if (!match || stripNonContentAndReadText($).length >= MIN_PAGE_TEXT_LENGTH) return null;
+
+  const destination = match[1].trim().replace(/^(["'])(.*)\1$/, "$2");
+  const next = URL.parse(destination, current);
+  if (!next || next.protocol !== "https:" || next.origin !== current.origin) return null;
+  if (next.username || next.password) return null;
+  if (next.pathname === current.pathname && next.search === current.search) return null;
+  next.hash = "";
+  return next;
 }
 
 function unique(values: string[], limit: number): string[] {
@@ -156,7 +178,7 @@ export function extractFeatures(page: PageCapture): FeatureVector {
     8,
   );
 
-  $("script, style, noscript, template").remove();
+  const pageText = stripNonContentAndReadText($);
 
   const h1 = unique(
     $("h1")
@@ -232,7 +254,6 @@ export function extractFeatures(page: PageCapture): FeatureVector {
     });
   });
 
-  const pageText = clean($("body").text()).slice(0, 7000);
   const heroText = clean(heroRoot.text()).slice(0, 1800);
   const words = pageText.split(" ").filter(Boolean);
   const emDashes = (pageText.match(/—/g) ?? []).length;
@@ -257,7 +278,7 @@ export function extractFeatures(page: PageCapture): FeatureVector {
     page.html.slice(0, 200_000),
   );
   const popupHint = /exit-intent|pop-?up|modal-dialog/i.test(page.html.slice(0, 200_000));
-  const thin = pageText.length < 80;
+  const thin = pageText.length < MIN_PAGE_TEXT_LENGTH;
 
   const notes = [
     "LCP не измерялся: нет браузерного рендера. Есть только TTFB и время скачивания HTML. Не подставляй абсолютный CR из таблицы LCP как факт скорости.",
@@ -266,6 +287,11 @@ export function extractFeatures(page: PageCapture): FeatureVector {
   ];
   if (page.redirectCount > 0) {
     notes.push(`Был редирект. Исходный URL сохранён, фактический: ${page.finalUrl}`);
+  }
+  if (page.usedNoscript) {
+    notes.push(
+      "Сайт предложил версию без JavaScript. Оцени только её содержимое. Обычная версия может отличаться.",
+    );
   }
   if (thin) notes.push("Видимого текста почти нет: вероятна страница, которую рисует только JavaScript.");
   if (!heroH1.length && h1.length) notes.push("H1 есть на странице, но не внутри первого блока-кандидата на hero.");

@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, Link2, ScanLine } from "lucide-react";
+import { AlertCircle, ArrowRight, ArrowUpLeft, Link2, ScanLine } from "lucide-react";
 import { Status } from "@/ui";
 import { useAuditScreen, useVortex } from "@features/audit/hooks";
 import { AuditReport } from "../AuditReport";
@@ -141,6 +141,7 @@ export function AuditScreen() {
                       >
                         <ExampleIcon data-tone={tone}>
                           <Icon size={16} aria-hidden="true" />
+                          <ArrowUpLeft size={18} aria-hidden="true" />
                         </ExampleIcon>
                         <span>
                           <strong>{label}</strong>
