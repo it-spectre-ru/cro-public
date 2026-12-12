@@ -1,9 +1,3 @@
-export const STEP_MESSAGES = [
-  "Загрузка страницы",
-  "Разбор первого экрана",
-  "Расчёт вероятностей",
-] as const;
-
 export type StepIndex = 1 | 2 | 3;
 export type RateBand = "low" | "medium" | "high";
 export type ZoneStatus = "good" | "risk" | "bad" | "neutral";

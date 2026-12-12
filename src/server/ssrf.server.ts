@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
+import { BLOCKED_HOSTS } from "./constants.ts";
 
 const block = new BlockList();
 block.addSubnet("0.0.0.0", 8, "ipv4");
@@ -21,13 +22,6 @@ block.addAddress("::", "ipv6");
 block.addSubnet("fc00::", 7, "ipv6");
 block.addSubnet("fe80::", 10, "ipv6");
 block.addSubnet("ff00::", 8, "ipv6");
-
-const BLOCKED_HOSTS = new Set([
-  "localhost",
-  "localhost.localdomain",
-  "metadata.google.internal",
-  "metadata.internal",
-]);
 
 export class SsrfError extends Error {
   constructor(message: string) {

@@ -1,31 +1,6 @@
 import * as cheerio from "cheerio";
 import type { PageCapture } from "./scrape.server.ts";
-
-const CTA_RE =
-  /(купить|заказать|оставить заявк|получить консультац|получить предлож|попробовать|бесплатн|записаться|регистрац|скачать|узнать цен|рассчитать|отправить|начать|запросить|связ|demo|start free trial|free trial|get started|get a quote|contact us|buy now|sign up|book a|request a|try free|watch demo|schedule|talk to)/i;
-
-const FIELD_TYPES = new Set([
-  "text",
-  "email",
-  "tel",
-  "number",
-  "url",
-  "search",
-  "password",
-  "date",
-  "",
-]);
-
-const CHAT_RULES: { name: string; re: RegExp }[] = [
-  { name: "Intercom", re: /intercom/i },
-  { name: "Drift", re: /drift\.com|js\.driftt/i },
-  { name: "Jivo", re: /jivo/i },
-  { name: "Tidio", re: /tidio/i },
-  { name: "Crisp", re: /crisp\.chat/i },
-  { name: "HubSpot", re: /hubspot|hs-script/i },
-  { name: "Carrot quest", re: /carrotquest/i },
-  { name: "Usedesk", re: /usedesk/i },
-];
+import { CHAT_RULES, CTA_RE, FIELD_TYPES } from "./constants.ts";
 
 export type FormSnapshot = {
   fields: number;

@@ -1,11 +1,6 @@
 import { Agent, fetch as undiciFetch } from "undici";
 import { resolvePublicUrl, SsrfError, type ResolvedTarget } from "./ssrf.server.ts";
-
-const FETCH_BUDGET_MS = 12_000;
-const MAX_REDIRECTS = 3;
-const MAX_BYTES = 1_500_000;
-const USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
+import { FETCH_BUDGET_MS, MAX_BYTES, MAX_REDIRECTS, USER_AGENT } from "./constants.ts";
 
 export class ScrapeError extends Error {
   constructor(

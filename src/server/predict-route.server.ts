@@ -1,4 +1,5 @@
-import { STEP_MESSAGES, type PredictEvent, type PredictResponse } from "@/lib/predict-types";
+import type { PredictEvent, PredictResponse } from "@/lib/predict-types";
+import { STEP_MESSAGES } from "./constants.ts";
 import { runPrediction, statusFor } from "./pipeline.server.ts";
 
 function clientIp(request: Request): string {

@@ -45,7 +45,8 @@ src/features/<featureName>/
 Пример `hooks/index.js`:
 
 ```js
-export { useWhatever, useWhateverStatus } from './useWhatever'
+export { useWhatever } from './useWhatever'
+export { useWhateverStatus } from './useWhateverStatus'
 ```
 
 Для импорта из другого модуля используй публичную точку входа. При первом использовании добавь в `tsconfig.json` alias `@features/*` для `./src/features/*`. Vite читает aliases из TypeScript-конфигурации.
