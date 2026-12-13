@@ -1,10 +1,12 @@
+import { resolveLocale } from "@/i18n";
+import { Trans, useTranslation } from "react-i18next";
 import { memo, type RefObject } from "react";
 import { ArrowLeft, ArrowRight, Check, Gauge } from "lucide-react";
 import type { PredictResponse, ProReport } from "@/lib/predict-types";
 import { Badge, Button, Range, Status } from "@/ui";
 import { useAuditPayment, useAuditReport, useCountUp } from "@features/audit/hooks";
 import { formatInt } from "../../utils";
-import { payback, planFeatures, trafficPresets } from "./constants";
+import { planFeatures, trafficPresets } from "./constants";
 import {
   BottomBar,
   Category,
@@ -36,8 +38,9 @@ import {
 } from "./styles";
 
 const AnimatedLossCount = memo(function AnimatedLossCount({ count }: { count: number }) {
+  const { i18n } = useTranslation("report");
   const animated = useCountUp(count);
-  return <span>{formatInt(animated)}</span>;
+  return <span>{formatInt(animated, resolveLocale(i18n.language))}</span>;
 });
 
 type AuditReportProps = {
@@ -49,6 +52,7 @@ type AuditReportProps = {
 };
 
 export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: AuditReportProps) {
+  const { t } = useTranslation("report");
   const {
     viewModel,
     proView,
@@ -60,6 +64,7 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
     sliderValue,
     updateVisits,
     offerLabel,
+    locale,
     handleDownloadProPlan,
     printProPlan,
   } = useAuditReport(report, pro);
@@ -84,9 +89,9 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
     <ReportSection ref={resultRef} tabIndex={-1} aria-labelledby="audit-host">
       <Toolbar>
         <Button type="button" data-variant="text" onClick={onReset}>
-          <ArrowLeft size={16} aria-hidden="true" /> Назад
+          <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
         </Button>
-        <Category>{viewModel.categoryLabel}</Category>
+        <Category lang={viewModel.contentLocale}>{viewModel.categoryLabel}</Category>
       </Toolbar>
 
       <Summary>
@@ -95,18 +100,18 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
           <h1 id="audit-host">{viewModel.host}</h1>
           <Metrics>
             <div>
-              <dt>Оценка CR</dt>
+              <dt>{t("estimate")}</dt>
               <dd data-band={viewModel.band}>{viewModel.predictedDisplay}</dd>
             </div>
             <div>
-              <dt>Потенциал</dt>
+              <dt>{t("potential")}</dt>
               <dd>
                 {viewModel.rangeLowDisplay}–{viewModel.rangeHighDisplay}
               </dd>
             </div>
             {viewModel.nicheMedianDisplay && (
               <div>
-                <dt>Норма ниши</dt>
+                <dt>{t("benchmark")}</dt>
                 <dd>{viewModel.nicheMedianDisplay}</dd>
               </div>
             )}
@@ -116,15 +121,18 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
       </Summary>
 
       <Group aria-labelledby="diagnosis">
-        <SectionTitle id="diagnosis">Экспресс-диагностика</SectionTitle>
+        {locale !== viewModel.contentLocale && <Status>{t("originalLanguage")}</Status>}
+        <SectionTitle id="diagnosis">{t("diagnosis")}</SectionTitle>
         <ZoneList>
-          {viewModel.zones.map(({ zone, view }) => (
-            <Zone key={zone.id}>
+          {viewModel.zones.map(({ id, title, view }) => (
+            <Zone key={id}>
               <Row>
-                <h3>{zone.title}</h3>
-                <Badge data-tone={view.tone}>{view.label}</Badge>
+                <h3>{title}</h3>
+                <Badge data-tone={view.tone} lang={viewModel.contentLocale}>
+                  {view.label}
+                </Badge>
               </Row>
-              <p>{view.diagnosis}</p>
+              <p lang={viewModel.contentLocale}>{view.diagnosis}</p>
             </Zone>
           ))}
         </ZoneList>
@@ -135,17 +143,17 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
           <TrafficIcon>
             <Gauge size={20} aria-hidden="true" />
           </TrafficIcon>
-          <SectionTitle id="traffic-title">Сколько вы теряете на этом трафике</SectionTitle>
+          <SectionTitle id="traffic-title">{t("traffic")}</SectionTitle>
         </TrafficTitle>
 
         <TrafficControls>
-          <label htmlFor="monthly-visits">Визитов в месяц</label>
+          <label htmlFor="monthly-visits">{t("visits")}</label>
           <VisitField
             id="monthly-visits"
             inputMode="numeric"
             autoComplete="off"
             aria-describedby="loss-amount"
-            value={visitsRaw ? formatInt(numericVisits) : ""}
+            value={visitsRaw ? formatInt(numericVisits, locale) : ""}
             onChange={(event) => updateVisits(event.currentTarget.value)}
           />
           <Range
@@ -154,7 +162,7 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
             max={100000}
             step={1000}
             value={sliderValue}
-            aria-label="Визиты в месяц"
+            aria-label={t("visits")}
             onChange={(event) => updateVisits(event.currentTarget.value)}
           />
           <Options>
@@ -166,19 +174,22 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
                 aria-pressed={visitsRaw === String(preset)}
                 onClick={() => updateVisits(String(preset))}
               >
-                {formatInt(preset)}
+                {formatInt(preset, locale)}
               </OptionButton>
             ))}
           </Options>
         </TrafficControls>
 
         <Loss>
-          <p>При объёме {formatInt(numericVisits)} визитов</p>
+          <p>{t("visitVolume", { visits: formatInt(numericVisits, locale) })}</p>
           <strong id="loss-amount" aria-live="polite">
             {loss.count !== null && loss.unit ? (
-              <>
-                Теряете минимум: ~<AnimatedLossCount count={loss.count} /> {loss.unit} в месяц
-              </>
+              <Trans
+                ns="report"
+                i18nKey="lossAmount"
+                values={{ unit: loss.unit }}
+                components={{ number: <AnimatedLossCount count={loss.count} /> }}
+              />
             ) : (
               loss.amount
             )}
@@ -188,9 +199,9 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
 
         {proView ? (
           <ProPlan className="pro-print">
-            <h3>Потенциал до {proView.unlockedPotentialCr}</h3>
+            <h3>{t("proPotential", { rate: proView.unlockedPotentialCr })}</h3>
             {proView.actionItems.map((item) => (
-              <ProItem as="article" key={item.key}>
+              <ProItem as="article" key={item.key} lang={viewModel.contentLocale}>
                 <h4>{item.title}</h4>
                 <p>{item.action}</p>
                 {item.expectedLift && <strong>{item.expectedLift}</strong>}
@@ -198,54 +209,58 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
             ))}
             {proView.antiPatterns.length > 0 && (
               <ProItem>
-                <h4>Анти-паттерны</h4>
+                <h4>{t("antiPatterns")}</h4>
                 <ul>
                   {proView.antiPatterns.map((item) => (
-                    <li key={item.key}>{item.text}</li>
+                    <li key={item.key} lang={viewModel.contentLocale}>
+                      {item.text}
+                    </li>
                   ))}
                 </ul>
               </ProItem>
             )}
             {proView.readyCopyFormulas.length > 0 && (
               <ProItem>
-                <h4>Готовые формулировки</h4>
+                <h4>{t("copyFormulas")}</h4>
                 <ul>
                   {proView.readyCopyFormulas.map((item) => (
-                    <li key={item.key}>{item.text}</li>
+                    <li key={item.key} lang={viewModel.contentLocale}>
+                      {item.text}
+                    </li>
                   ))}
                 </ul>
               </ProItem>
             )}
             <ProActions>
               <Button type="button" data-block onClick={handleDownloadProPlan}>
-                Скачать Pro-отчёт (файл)
+                {t("download")}
               </Button>
               <Button type="button" data-block data-variant="secondary" onClick={printProPlan}>
-                Распечатать / Сохранить в PDF
+                {t("print")}
               </Button>
             </ProActions>
           </ProPlan>
         ) : (
           <ProPlan>
-            <h3>Что входит в Pro-план</h3>
+            <h3>{t("planTitle")}</h3>
             <FeatureList>
               {planFeatures.map((item) => (
                 <li key={item}>
-                  <Check size={16} aria-hidden="true" /> {item}
+                  <Check size={16} aria-hidden="true" /> {t(item)}
                 </li>
               ))}
             </FeatureList>
             {pstOrder ? (
               <PaymentPanel>
                 <Row>
-                  <h3>Оплата Pro-аудита через PST.NET</h3>
+                  <h3>{t("checkoutTitle")}</h3>
                   <Button type="button" data-variant="text" onClick={closeOrder}>
-                    Закрыть
+                    {t("close")}
                   </Button>
                 </Row>
                 {activeVariant ? (
                   <>
-                    <Status>Выберите сеть и токен для перевода.</Status>
+                    <Status>{t("chooseNetwork")}</Status>
                     <Options>
                       {pstOrder.variants.map((variant, index) => (
                         <OptionButton
@@ -261,7 +276,7 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
                     </Options>
                     <TransferDetails>
                       <div>
-                        <p>Точная сумма к отправке</p>
+                        <p>{t("transferAmount")}</p>
                         <Row>
                           <code>
                             {activeVariant.amount} {activeVariant.token.toUpperCase()}
@@ -271,12 +286,12 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
                             data-variant="text"
                             onClick={() => void handleCopy(activeVariant.amount, "amount")}
                           >
-                            {copiedField === "amount" ? "Скопировано" : "Копировать"}
+                            {copiedField === "amount" ? t("copied") : t("copy")}
                           </Button>
                         </Row>
                       </div>
                       <div>
-                        <p>Адрес депозита ({activeVariant.network})</p>
+                        <p>{t("deposit", { network: activeVariant.network })}</p>
                         <Row>
                           <code>{activeVariant.address}</code>
                           <Button
@@ -284,7 +299,7 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
                             data-variant="text"
                             onClick={() => void handleCopy(activeVariant.address, "address")}
                           >
-                            {copiedField === "address" ? "Скопировано" : "Копировать"}
+                            {copiedField === "address" ? t("copied") : t("copy")}
                           </Button>
                         </Row>
                       </div>
@@ -292,24 +307,25 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
                   </>
                 ) : (
                   <Status>
-                    Счёт {pstOrder.orderUuid} создан ({pstOrder.amount} {pstOrder.currency}).
-                    PST.NET не вернул доступные варианты оплаты.
+                    {t("noPaymentVariants", {
+                      id: pstOrder.orderUuid,
+                      amount: pstOrder.amount,
+                      currency: pstOrder.currency,
+                    })}
                   </Status>
                 )}
-                <Status>
-                  Счёт действует 30 минут. Pro-отчёт откроется после подтверждения перевода.
-                </Status>
+                <Status>{t("paymentExpiry")}</Status>
                 <Button type="button" data-block disabled={checkingPayment} onClick={checkPayment}>
-                  {checkingPayment ? "Проверяем оплату…" : "Я оплатил — проверить статус"}
+                  {checkingPayment ? t("checkingPayment") : t("checkPayment")}
                 </Button>
               </PaymentPanel>
             ) : (
               <>
                 <Button type="button" data-block disabled={paying} onClick={handleCheckout}>
-                  <span>{paying ? "Создаём счёт…" : offerLabel}</span>
+                  <span>{paying ? t("creatingInvoice") : offerLabel}</span>
                   {!paying && <ArrowRight size={16} aria-hidden="true" />}
                 </Button>
-                <PayHint>{payback}</PayHint>
+                <PayHint>{t("payback")}</PayHint>
               </>
             )}
             {gateMessage && <Status role="status">{gateMessage}</Status>}
@@ -318,12 +334,12 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
       </TrafficPanel>
 
       {!proView && !pstOrder && (
-        <BottomBar aria-label="Pro-аудит">
+        <BottomBar aria-label={t("proAudit")}>
           <div>
-            Pro-аудит <strong>$19</strong>
+            {t("proAudit")} <strong>$19</strong>
           </div>
           <Button type="button" disabled={paying} onClick={handleCheckout}>
-            {paying ? "Открываем…" : "Забрать план"}
+            {paying ? t("opening") : t("getPlan")}
           </Button>
         </BottomBar>
       )}

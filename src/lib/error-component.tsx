@@ -1,15 +1,16 @@
-import type { ErrorComponentProps } from "@tanstack/react-router";
+import { useRouterState, type ErrorComponentProps } from "@tanstack/react-router";
+import { getLocaleInstance, resolveLocale } from "@/i18n";
 import { TriangleAlert } from "lucide-react";
 
-const FALLBACK_MESSAGE = "An unexpected error occurred. Try reloading the page.";
-
-function errorMessage(error: unknown): string {
+function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message) return error.message;
   if (typeof error === "string" && error) return error;
-  return FALLBACK_MESSAGE;
+  return fallback;
 }
 
 export function AppErrorComponent({ error }: ErrorComponentProps) {
+  const locale = useRouterState({ select: (state) => resolveLocale(state.location.search.lang) });
+  const t = getLocaleInstance(locale).getFixedT(locale, "common");
   return (
     <main
       className={
@@ -20,9 +21,9 @@ export function AppErrorComponent({ error }: ErrorComponentProps) {
       <span className="text-red-500" aria-hidden="true">
         <TriangleAlert className="size-10" strokeWidth={2} />
       </span>
-      <h1 className="text-lg font-semibold">Something went wrong</h1>
+      <h1 className="text-lg font-semibold">{t("errorTitle")}</h1>
       <p className="max-w-md text-sm break-words text-zinc-500 dark:text-zinc-400">
-        {errorMessage(error)}
+        {errorMessage(error, t("errorFallback"))}
       </p>
     </main>
   );

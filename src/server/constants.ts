@@ -1,4 +1,4 @@
-import type { ZoneId, ZoneStatus } from "@/lib/predict-types";
+import type { ZoneId } from "@/lib/predict-types";
 
 export const CACHE_MS = 10 * 60 * 1000;
 export const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -53,21 +53,7 @@ export const CHAT_RULES: { name: string; re: RegExp }[] = [
 export const MODEL = "grok-4.5";
 export const ENDPOINT = "https://api.x.ai/v1/chat/completions";
 
-export const ZONE_TITLES: Record<ZoneId, string> = {
-  hero: "Первый экран",
-  trust: "Доверие",
-  cta: "Конверсионный путь",
-  tech: "Технические параметры",
-};
-
 export const ZONE_ORDER: ZoneId[] = ["hero", "trust", "cta", "tech"];
-
-export const STATUS_LABEL: Record<ZoneStatus, string> = {
-  good: "Отлично",
-  risk: "Зона риска",
-  bad: "Слабо",
-  neutral: "В норме",
-};
 
 export const JARGON_SENTENCE = /\b(TTFB|LCP|HTML|CSS|DOM|CLS|INP|FCP)\b|\d+\s*мс|[×]|дисконт\s*0[,.]6/i;
 

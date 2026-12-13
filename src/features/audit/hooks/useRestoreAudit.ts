@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useState } from "react";
 import type { AuditStatus, PredictResponse, ProReport } from "@/lib/predict-types";
 import { PAYMENT_RESTORE_ATTEMPTS, PAYMENT_RESTORE_INTERVAL_MS } from "./constants";
@@ -49,43 +50,48 @@ function toRestoredReport(audit: AuditStatus): PredictResponse {
 }
 
 export function useRestoreAudit(onRestore: RestoreAudit) {
+  const { t } = useTranslation("audit");
   const [confirming, setConfirming] = useState(false);
-  const [payNote, setPayNote] = useState<string | null>(null);
+  const [payNote, setPayNote] = useState<"paymentPending" | "paymentCancelled" | null>(null);
 
-  const restoreAuditFromUrl = useCallback(async (signal: AbortSignal) => {
-    const params = new URLSearchParams(window.location.search);
-    const auditId = params.get("audit_id");
-    const payment = params.get("payment");
-    if (!auditId) return;
-    if (payment === "cancel") {
-      setPayNote("Оплата отменена. Закрытая часть отчёта не открывалась.");
-      return;
-    }
+  const restoreAuditFromUrl = useCallback(
+    async (signal: AbortSignal) => {
+      const params = new URLSearchParams(window.location.search);
+      const auditId = params.get("audit_id");
+      const payment = params.get("payment");
+      if (!auditId) return;
+      if (payment === "cancel") {
+        setPayNote("paymentCancelled");
+        return;
+      }
 
-    const waitForPayment = payment === "success";
-    if (waitForPayment) {
-      setConfirming(true);
-      setPayNote(null);
-    }
+      const waitForPayment = payment === "success";
+      if (waitForPayment) {
+        setConfirming(true);
+        setPayNote(null);
+      }
 
-    const audit = await findSavedAudit(auditId, params.get("order_id"), waitForPayment, signal);
-    if (signal.aborted) return;
+      const audit = await findSavedAudit(auditId, params.get("order_id"), waitForPayment, signal);
+      if (signal.aborted) return;
 
-    if (audit) {
-      onRestore(toRestoredReport(audit), audit.is_paid ? audit.pro_report : null);
-    } else if (waitForPayment) {
-      setPayNote(
-        "Оплата ещё не подтверждена. Если перевод уже отправлен, обновите страницу через минуту.",
-      );
-    }
-    if (waitForPayment) setConfirming(false);
-  }, [onRestore]);
+      if (audit) {
+        onRestore(toRestoredReport(audit), audit.is_paid ? audit.pro_report : null);
+      } else if (waitForPayment) {
+        setPayNote("paymentPending");
+      }
+      if (waitForPayment) setConfirming(false);
+    },
+    [onRestore],
+  );
 
-  useEffect(function restoreAuditOnMount() {
-    const controller = new AbortController();
-    void restoreAuditFromUrl(controller.signal);
-    return () => controller.abort();
-  }, [restoreAuditFromUrl]);
+  useEffect(
+    function restoreAuditOnMount() {
+      const controller = new AbortController();
+      void restoreAuditFromUrl(controller.signal);
+      return () => controller.abort();
+    },
+    [restoreAuditFromUrl],
+  );
 
-  return { confirming, payNote };
+  return { confirming, payNote: payNote ? t(payNote) : null };
 }
