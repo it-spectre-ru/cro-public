@@ -1,3 +1,5 @@
+import convertlyLogo from "@/assets/convertly.svg?inline";
+import { APP_NAME } from "@/constants";
 import type { PredictResponse, ProReport } from "@/lib/predict-types";
 import {
   actionForms,
@@ -102,7 +104,7 @@ export function buildProPlanHtml(
 <html lang="ru">
 <head>
 <meta charset="utf-8" />
-<title>Pro-аудит конверсии — ${escapeHtml(viewModel.host)}</title>
+<title>${escapeHtml(APP_NAME)} — Pro-аудит конверсии — ${escapeHtml(viewModel.host)}</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #18181b; max-width: 780px; margin: 32px auto; padding: 0 20px; line-height: 1.55; }
   h1 { font-size: 24px; margin-bottom: 4px; }
@@ -118,7 +120,8 @@ export function buildProPlanHtml(
 </style>
 </head>
 <body>
-  <h1>Pro-аудит конверсии: ${escapeHtml(viewModel.host)}</h1>
+  <img src="${escapeHtml(convertlyLogo)}" alt="${escapeHtml(APP_NAME)}" width="162" height="38" />
+  <h1>Pro-аудит конверсии — ${escapeHtml(viewModel.host)}</h1>
   <div class="meta">URL: ${escapeHtml(inputUrl)} · Категория: ${escapeHtml(viewModel.categoryLabel)}</div>
   <div class="kpi">
     <strong>Текущая оценка CR:</strong> ${escapeHtml(viewModel.predictedDisplay)} &nbsp;|&nbsp;

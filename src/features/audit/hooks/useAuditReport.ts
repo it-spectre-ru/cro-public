@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { APP_NAME } from "@/constants";
 import type { PredictResponse, ProReport } from "@/lib/predict-types";
 import { buildAuditReportView, buildProPlanHtml, buildProReportView } from "../report";
 import { computeLossView, formatInt } from "../utils";
@@ -29,7 +30,7 @@ export function useAuditReport(report: PredictResponse, pro: ProReport | null) {
     const link = document.createElement("a");
     link.href = blobUrl;
     const safeHost = viewModel.host.replace(/[^a-z0-9.-]+/gi, "_");
-    link.download = `pro-audit-${safeHost}.html`;
+    link.download = `${APP_NAME.toLowerCase()}-pro-audit-${safeHost}.html`;
     document.body.appendChild(link);
     link.click();
     link.remove();

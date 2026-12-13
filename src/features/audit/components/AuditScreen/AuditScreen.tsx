@@ -1,11 +1,11 @@
-import { AlertCircle, ArrowRight, ArrowUpLeft, Link2, ScanLine } from "lucide-react";
+import { AlertCircle, ArrowRight, ArrowUpLeft, Link2 } from "lucide-react";
+import { APP_NAME } from "@/constants";
 import { Status } from "@/ui";
 import { useAuditScreen, useVortex } from "@features/audit/hooks";
 import { AuditReport } from "../AuditReport";
 import { examples } from "./constants";
 import {
   Brand,
-  BrandMark,
   ExampleButton,
   ExampleGrid,
   ExampleIcon,
@@ -55,10 +55,8 @@ export function AuditScreen() {
   return (
     <Page data-floating={phase === "done" && !pro}>
       <Brand>
-        <BrandMark>
-          <ScanLine size={22} aria-hidden="true" />
-        </BrandMark>
-        <span>AI-аудит</span>
+        <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={38} height={38} />
+        {APP_NAME}
       </Brand>
 
       {phase === "done" && report?.public_report ? (

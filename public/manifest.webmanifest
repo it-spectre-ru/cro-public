@@ -1,0 +1,15 @@
+{
+  "name": "Convertly",
+  "short_name": "Convertly",
+  "lang": "ru",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f0f3f9",
+  "theme_color": "#f0f3f9",
+  "icons": [
+    { "src": "convertly-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
