@@ -1,6 +1,9 @@
+import { getLocaleInstance, resolveLocale, type Locale } from "@/i18n";
+import { ZONE_TITLE_KEYS } from "@/i18n/report-keys";
+import convertlyLogo from "@/assets/convertly.svg?inline";
+import { APP_NAME } from "@/constants";
 import type { PredictResponse, ProReport } from "@/lib/predict-types";
 import {
-  actionForms,
   displayPercent,
   escapeHtml,
   hostOf,
@@ -11,14 +14,25 @@ import {
   type LossCalculationBase,
 } from "./utils";
 
-export function buildAuditReportView(body: PredictResponse["public_report"], inputUrl: string) {
+export function buildAuditReportView(
+  body: PredictResponse["public_report"],
+  inputUrl: string,
+  locale: Locale,
+) {
   if (!body) return null;
-  const categoryLabel = readerText(body.category_label);
-  const categoryText = `${categoryLabel} ${readerText(body.summary)}`;
-  const zones = body.zones.map((zone) => ({ zone, view: presentedZone(zone) }));
+  const t = getLocaleInstance(locale).getFixedT(locale, "report");
+  const contentLocale = resolveLocale(body.locale);
+  const contentT = getLocaleInstance(contentLocale).getFixedT(contentLocale, "report");
+  const categoryLabel = readerText(body.category_label, contentLocale);
+  const categoryText = `${categoryLabel} ${readerText(body.summary, contentLocale)}`;
+  const zones = body.zones.map((zone) => ({
+    id: zone.id,
+    title: t(ZONE_TITLE_KEYS[zone.id]),
+    view: presentedZone(zone, contentLocale, contentT),
+  }));
   const weakTitles = zones
     .filter(({ view }) => view.tone === "low" || view.tone === "mid")
-    .map(({ zone }) => zone.title);
+    .map(({ title }) => title);
   const predicted = parseRate(body.predicted_conversion_rate);
   const high = parseRate(body.range_high);
   const median = body.niche_median === "—" ? null : parseRate(body.niche_median);
@@ -26,49 +40,56 @@ export function buildAuditReportView(body: PredictResponse["public_report"], inp
   const targetLabel =
     high !== null && predicted !== null && high > predicted ? body.range_high : body.niche_median;
   const lossBase: LossCalculationBase = {
-    forms: actionForms(categoryText),
+    category: categoryText,
     predicted,
     target,
     targetLabel,
-    ownFormatted: displayPercent(body.predicted_conversion_rate),
-    benchFormatted: displayPercent(targetLabel),
+    ownFormatted: displayPercent(body.predicted_conversion_rate, locale),
+    benchFormatted: displayPercent(targetLabel, locale),
   };
-  const verdict = verdictText({
-    predictedLabel: body.predicted_conversion_rate,
-    highLabel: body.range_high,
-    medianLabel: body.niche_median,
-    weakTitles,
-  });
+  const verdict = verdictText(
+    {
+      predictedLabel: body.predicted_conversion_rate,
+      highLabel: body.range_high,
+      medianLabel: body.niche_median,
+      weakTitles,
+    },
+    locale,
+    t,
+  );
   return {
     categoryLabel,
+    contentLocale,
     zones,
-    verdict: body.noscript_fallback
-      ? `Оценка относится к версии страницы без JavaScript. ${verdict}`
-      : verdict,
+    verdict: body.noscript_fallback ? `${t("noScript")} ${verdict}` : verdict,
     lossBase,
     host: hostOf(inputUrl),
-    predictedDisplay: displayPercent(body.predicted_conversion_rate),
+    predictedDisplay: displayPercent(body.predicted_conversion_rate, locale),
     band: body.band,
-    rangeLowDisplay: displayPercent(body.range_low),
-    rangeHighDisplay: displayPercent(body.range_high),
-    nicheMedianDisplay: body.niche_median !== "—" ? displayPercent(body.niche_median) : null,
+    rangeLowDisplay: displayPercent(body.range_low, locale),
+    rangeHighDisplay: displayPercent(body.range_high, locale),
+    nicheMedianDisplay:
+      body.niche_median !== "—" ? displayPercent(body.niche_median, locale) : null,
   };
 }
 
-export function buildProReportView(pro: ProReport | null) {
+export function buildProReportView(pro: ProReport | null, contentLocale: Locale, locale: Locale) {
   if (!pro) return null;
   return {
-    unlockedPotentialCr: readerText(pro.unlocked_potential_cr),
+    unlockedPotentialCr: displayPercent(pro.unlocked_potential_cr, locale),
     actionItems: pro.action_items.map((item) => ({
       key: item.title,
-      title: readerText(item.title),
-      action: readerText(item.action),
-      expectedLift: item.expected_lift ? readerText(item.expected_lift) : null,
+      title: readerText(item.title, contentLocale),
+      action: readerText(item.action, contentLocale),
+      expectedLift: item.expected_lift ? readerText(item.expected_lift, contentLocale) : null,
     })),
-    antiPatterns: pro.anti_patterns.map((item) => ({ key: item, text: readerText(item) })),
+    antiPatterns: pro.anti_patterns.map((item) => ({
+      key: item,
+      text: readerText(item, contentLocale),
+    })),
     readyCopyFormulas: pro.ready_copy_formulas.map((item) => ({
       key: item,
-      text: readerText(item),
+      text: readerText(item, contentLocale),
     })),
   };
 }
@@ -77,32 +98,34 @@ export function buildProPlanHtml(
   viewModel: NonNullable<ReturnType<typeof buildAuditReportView>>,
   proView: NonNullable<ReturnType<typeof buildProReportView>>,
   inputUrl: string,
+  locale: Locale,
 ): string {
+  const t = getLocaleInstance(locale).getFixedT(locale, "report");
   const zonesHtml = viewModel.zones
     .map(
-      ({ zone, view }) =>
-        `<div class="card"><h3>${escapeHtml(zone.title)} — ${escapeHtml(view.label)}</h3><p>${escapeHtml(view.diagnosis)}</p></div>`,
+      ({ title, view }) =>
+        `<div class="card"><h3>${escapeHtml(title)} — <span lang="${viewModel.contentLocale}">${escapeHtml(view.label)}</span></h3><p lang="${viewModel.contentLocale}">${escapeHtml(view.diagnosis)}</p></div>`,
     )
     .join("");
   const actionsHtml = proView.actionItems
     .map(
       (item, idx) =>
-        `<div class="card"><h3>${idx + 1}. ${escapeHtml(item.title)}</h3><p>${escapeHtml(item.action)}</p>${
+        `<div class="card"><h3 lang="${viewModel.contentLocale}">${idx + 1}. ${escapeHtml(item.title)}</h3><p lang="${viewModel.contentLocale}">${escapeHtml(item.action)}</p>${
           item.expectedLift ? `<p class="lift">${escapeHtml(item.expectedLift)}</p>` : ""
         }</div>`,
     )
     .join("");
   const antiHtml = proView.antiPatterns
-    .map((item) => `<li>${escapeHtml(item.text)}</li>`)
+    .map((item) => `<li lang="${viewModel.contentLocale}">${escapeHtml(item.text)}</li>`)
     .join("");
   const formulasHtml = proView.readyCopyFormulas
-    .map((item) => `<li>${escapeHtml(item.text)}</li>`)
+    .map((item) => `<li lang="${viewModel.contentLocale}">${escapeHtml(item.text)}</li>`)
     .join("");
   return `<!doctype html>
-<html lang="ru">
+<html lang="${locale}">
 <head>
 <meta charset="utf-8" />
-<title>Pro-аудит конверсии — ${escapeHtml(viewModel.host)}</title>
+<title>${escapeHtml(APP_NAME)} — ${escapeHtml(t("exportTitle"))} — ${escapeHtml(viewModel.host)}</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #18181b; max-width: 780px; margin: 32px auto; padding: 0 20px; line-height: 1.55; }
   h1 { font-size: 24px; margin-bottom: 4px; }
@@ -118,20 +141,21 @@ export function buildProPlanHtml(
 </style>
 </head>
 <body>
-  <h1>Pro-аудит конверсии: ${escapeHtml(viewModel.host)}</h1>
-  <div class="meta">URL: ${escapeHtml(inputUrl)} · Категория: ${escapeHtml(viewModel.categoryLabel)}</div>
+  <img src="${escapeHtml(convertlyLogo)}" alt="${escapeHtml(APP_NAME)}" width="162" height="38" />
+  <h1>${escapeHtml(t("exportTitle"))} — ${escapeHtml(viewModel.host)}</h1>
+  <div class="meta">URL: ${escapeHtml(inputUrl)} · ${escapeHtml(t("exportCategory"))}: <span lang="${viewModel.contentLocale}">${escapeHtml(viewModel.categoryLabel)}</span></div>
   <div class="kpi">
-    <strong>Текущая оценка CR:</strong> ${escapeHtml(viewModel.predictedDisplay)} &nbsp;|&nbsp;
-    <strong>Потенциал роста:</strong> до ${escapeHtml(proView.unlockedPotentialCr)}
-    ${viewModel.nicheMedianDisplay ? `&nbsp;|&nbsp; <strong>Норма ниши:</strong> ${escapeHtml(viewModel.nicheMedianDisplay)}` : ""}
+    <strong>${escapeHtml(t("exportEstimate"))}:</strong> ${escapeHtml(viewModel.predictedDisplay)} &nbsp;|&nbsp;
+    <strong>${escapeHtml(t("exportPotential"))}:</strong> ${escapeHtml(proView.unlockedPotentialCr)}
+    ${viewModel.nicheMedianDisplay ? `&nbsp;|&nbsp; <strong>${escapeHtml(t("benchmark"))}:</strong> ${escapeHtml(viewModel.nicheMedianDisplay)}` : ""}
   </div>
   <p>${escapeHtml(viewModel.verdict)}</p>
-  <h2>Экспресс-диагностика по зонам</h2>
+  <h2>${escapeHtml(t("exportDiagnosis"))}</h2>
   ${zonesHtml}
-  <h2>План внедрения (Pro-аудит)</h2>
+  <h2>${escapeHtml(t("exportPlan"))}</h2>
   ${actionsHtml}
-  ${antiHtml ? `<h2>Анти-паттерны</h2><ul>${antiHtml}</ul>` : ""}
-  ${formulasHtml ? `<h2>Готовые формулировки</h2><ul>${formulasHtml}</ul>` : ""}
+  ${antiHtml ? `<h2>${escapeHtml(t("antiPatterns"))}</h2><ul>${antiHtml}</ul>` : ""}
+  ${formulasHtml ? `<h2>${escapeHtml(t("copyFormulas"))}</h2><ul>${formulasHtml}</ul>` : ""}
 </body>
 </html>`;
 }

@@ -1,0 +1,7 @@
+{
+  "title": "{{appName}} — AI Conversion Audit",
+  "description": "{{appName}} audits your landing page’s first screen, shows where it loses leads, and compares its conversion rate with your industry benchmark.",
+  "language": "Language",
+  "errorTitle": "Something went wrong",
+  "errorFallback": "An unexpected error occurred. Try reloading the page."
+}

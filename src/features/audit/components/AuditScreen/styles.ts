@@ -28,21 +28,12 @@ export const Page = styled.main`
 export const Brand = styled.header`
   display: flex;
   align-items: center;
-  gap: ${({ theme }) => theme.space.md}px;
-  letter-spacing: -0.025em;
-  font-size: ${({ theme }) => theme.font.control}px;
+  gap: ${({ theme }) => theme.space.sm}px;
+  letter-spacing: -0.055em;
+  font-size: 26px;
+  line-height: 1;
   font-weight: 800;
-  margin-bottom: 18px;
-`;
-
-export const BrandMark = styled.span`
-  ${iconWell};
-  width: 40px;
-  height: 40px;
-  border-radius: ${({ theme }) => theme.radius.md}px;
-  color: ${({ theme }) => theme.color.surface};
-  background: ${({ theme }) => theme.color.accent};
-  box-shadow: ${({ theme }) => theme.shadow.button};
+  margin-bottom: 20px;
 `;
 
 export const Intro = styled.section`

@@ -1,3 +1,6 @@
+import { getLocaleInstance, type Locale } from "../i18n/index.ts";
+import { DEFAULT_LOCALE } from "../i18n/constants.ts";
+import { ZONE_STATUS_KEYS, ZONE_TITLE_KEYS } from "../i18n/report-keys.ts";
 import type {
   GatedFix,
   GatedReport,
@@ -7,8 +10,8 @@ import type {
   ZoneId,
 } from "@/lib/predict-types";
 import type { FeatureVector } from "./extract.server.ts";
-import { FORECAST_SCHEMA, SYSTEM_PROMPT } from "./prompts/conversion-predictor.ts";
-import { ENDPOINT, JARGON_SENTENCE, MODEL, STATUS_LABEL, ZONE_ORDER, ZONE_TITLES } from "./constants.ts";
+import { buildSystemPrompt, FORECAST_SCHEMA } from "./prompts/conversion-predictor.ts";
+import { ENDPOINT, JARGON_SENTENCE, MODEL, ZONE_ORDER } from "./constants.ts";
 
 export class LlmError extends Error {
   code: "AI_UNAVAILABLE" | "LLM_UPSTREAM" | "LLM_RESPONSE_INVALID";
@@ -51,7 +54,7 @@ function formatPercent(value: number): string {
   return `${value.toFixed(1)}%`;
 }
 
-function scrubPublic(value: string, max: number): string {
+function scrubPublic(value: string, max: number, locale: Locale): string {
   let text = value
     .replace(/\d+(?:[.,]\d+)?(?:\s*[×x*]\s*\d+(?:[.,]\d+)?)+/g, "")
     .replace(/[×]/g, "")
@@ -60,6 +63,7 @@ function scrubPublic(value: string, max: number): string {
     .split(/(?<=[.!?])\s+/)
     .filter((sentence) => !JARGON_SENTENCE.test(sentence))
     .join(" ");
+  if (locale === "en") return clip(text, max);
   text = text
     .replace(/\babove the fold\b/gi, "на первом экране")
     .replace(/\bbelow the fold\b/gi, "ниже первого экрана")
@@ -86,12 +90,12 @@ function bandFrom(base: number, median: number | null): RateBand {
   return "medium";
 }
 
-function versusMarket(base: number, median: number | null, given: string): string {
-  if (median === null) return scrubPublic(given, 80) || "сравнение с нишей не посчитано";
+function versusMarket(base: number, median: number | null, given: string, locale: Locale): string {
+  const t = getLocaleInstance(locale).getFixedT(locale, "report");
+  if (median === null) return scrubPublic(given, 80, locale) || t("marketUnknown");
   const delta = Math.round((base - median) * 10) / 10;
-  const points = Math.abs(delta).toFixed(1).replace(".", ",");
-  if (delta >= 0) return `выше рынка на +${points} п.п.`;
-  return `ниже рынка на ${points} п.п.`;
+  const points = Math.abs(delta).toLocaleString(locale, { minimumFractionDigits: 1 });
+  return t(delta >= 0 ? "marketUp" : "marketDown", { points });
 }
 
 function extractJson(text: string): unknown {
@@ -110,11 +114,12 @@ function extractJson(text: string): unknown {
 }
 
 function techUnmeasured(label: string, diagnosis: string): boolean {
-  return /не сним|не измерен|не наблюд|штраф не став|замер не провод/i.test(`${label} ${diagnosis}`);
+  return /не сним|не измерен|не наблюд|штраф не став|замер не провод|not (?:measured|observed)|no speed measurements/i.test(`${label} ${diagnosis}`);
 }
 
-function normalizeForecast(raw: unknown): ModelForecast | null {
+function normalizeForecast(raw: unknown, locale: Locale): ModelForecast | null {
   if (!raw || typeof raw !== "object") return null;
+  const t = getLocaleInstance(locale).getFixedT(locale, "report");
   const data = raw as Record<string, unknown>;
   const internal = Array.isArray(data.internal_reasoning)
     ? data.internal_reasoning
@@ -130,7 +135,7 @@ function normalizeForecast(raw: unknown): ModelForecast | null {
   const median = parsePercent(asString(data.niche_median, 16));
   const low = Math.min(lowParsed ?? base * 0.75, base);
   const high = Math.max(highParsed ?? base * 1.25, base);
-  const summary = scrubPublic(asString(data.summary, 700), 700);
+  const summary = scrubPublic(asString(data.summary, 700), 700, locale);
   if (!summary) return null;
 
   const byId = new Map<ZoneId, ZoneCheck>();
@@ -141,19 +146,19 @@ function normalizeForecast(raw: unknown): ModelForecast | null {
       const id = zone.id;
       if (id !== "hero" && id !== "trust" && id !== "cta" && id !== "tech") continue;
       const status = asEnum(zone.status, ["good", "risk", "bad", "neutral"] as const, "neutral");
-      const diagnosis = scrubPublic(asString(zone.diagnosis, 280), 280);
-      const unmeasured = id === "tech" && techUnmeasured(asString(zone.label, 40), diagnosis || "не снималась штраф не ставился");
+      const diagnosis = scrubPublic(asString(zone.diagnosis, 280), 280, locale);
+      const unmeasured = id === "tech" && (!diagnosis || techUnmeasured(asString(zone.label, 40), diagnosis));
       const resolvedStatus = unmeasured ? "neutral" : status;
       byId.set(id, {
         id,
-        title: ZONE_TITLES[id],
+        title: t(ZONE_TITLE_KEYS[id]),
         status: resolvedStatus,
-        label: unmeasured ? "Не измерено" : scrubPublic(asString(zone.label, 40), 40) || STATUS_LABEL[resolvedStatus],
+        label: unmeasured ? t("techUnmeasured") : scrubPublic(asString(zone.label, 40), 40, locale) || t(ZONE_STATUS_KEYS[resolvedStatus]),
         diagnosis:
           diagnosis ||
           (id === "tech"
-            ? "Замер скорости не проводился. Есть риск, что часть людей уходит с телефона, не дождавшись открытия страницы."
-            : "По этой зоне наблюдений мало, поэтому вывод осторожный."),
+            ? t("techDiagnosis")
+            : t("zoneDiagnosis")),
       });
     }
   }
@@ -161,13 +166,13 @@ function normalizeForecast(raw: unknown): ModelForecast | null {
     (id) =>
       byId.get(id) ?? {
         id,
-        title: ZONE_TITLES[id],
+        title: t(ZONE_TITLE_KEYS[id]),
         status: "neutral" as const,
-        label: id === "tech" ? "Не измерено" : "Не наблюдаемо",
+        label: id === "tech" ? t("techUnmeasured") : t("statusNeutral"),
         diagnosis:
           id === "tech"
-            ? "Замер скорости не проводился. Есть риск, что часть людей уходит с телефона, не дождавшись открытия страницы."
-            : "По этой зоне наблюдений мало, поэтому вывод осторожный.",
+            ? t("techDiagnosis")
+            : t("zoneDiagnosis"),
       },
   );
 
@@ -189,17 +194,18 @@ function normalizeForecast(raw: unknown): ModelForecast | null {
     : [];
 
   const highLabel = formatPercent(high);
-  const hook = scrubPublic(asString(data.paywall_hook, 180), 180) || `Как раскрыть потенциал до ${highLabel.replace(".", ",")}?`;
+  const hook = scrubPublic(asString(data.paywall_hook, 180), 180, locale) || t("paywallHook", { rate: locale === "ru" ? highLabel.replace(".", ",") : highLabel });
 
   return {
     internal_reasoning: internal.slice(0, 7),
     public_report: {
-      category_label: scrubPublic(asString(data.category_label, 80), 80) || "Категория страницы",
+      locale,
+      category_label: scrubPublic(asString(data.category_label, 80), 80, locale) || t("categoryFallback"),
       predicted_conversion_rate: formatPercent(base),
       range_low: formatPercent(low),
       range_high: highLabel,
       niche_median: median === null ? "—" : formatPercent(median),
-      versus_market: versusMarket(base, median, asString(data.versus_market, 80)),
+      versus_market: versusMarket(base, median, asString(data.versus_market, 80), locale),
       band: bandFrom(base, median),
       summary,
       zones,
@@ -249,7 +255,7 @@ function modelPayload(features: FeatureVector): string {
 
 type CallResult = { text: string; schemaUnsupported: boolean };
 
-async function callModel(user: string, mode: "json_schema" | "json_object", temperature: number): Promise<CallResult> {
+async function callModel(user: string, mode: "json_schema" | "json_object", temperature: number, locale: Locale): Promise<CallResult> {
   const apiKey = process.env.XAI_API_KEY?.trim();
   if (!apiKey) {
     throw new LlmError(
@@ -282,7 +288,7 @@ async function callModel(user: string, mode: "json_schema" | "json_object", temp
         reasoning_effort: "low",
         response_format: responseFormat,
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: buildSystemPrompt(locale) },
           { role: "user", content: user },
         ],
       }),
@@ -323,23 +329,24 @@ async function callModel(user: string, mode: "json_schema" | "json_object", temp
   return { text, schemaUnsupported: false };
 }
 
-export async function forecastConversion(features: FeatureVector): Promise<ModelForecast> {
+export async function forecastConversion(features: FeatureVector, locale: Locale = DEFAULT_LOCALE): Promise<ModelForecast> {
   const baseUser = modelPayload(features);
   let mode: "json_schema" | "json_object" = "json_schema";
-  let first = await callModel(baseUser, mode, 0.2);
+  let first = await callModel(baseUser, mode, 0.2, locale);
   if (first.schemaUnsupported) {
     mode = "json_object";
-    first = await callModel(baseUser, mode, 0.2);
+    first = await callModel(baseUser, mode, 0.2, locale);
   }
 
-  let forecast = safeNormalize(first.text);
+  let forecast = safeNormalize(first.text, locale);
   if (!forecast) {
     const retry = await callModel(
       `${baseUser}\n\nПредыдущий ответ не прошёл проверку. Верни JSON: internal_reasoning из 4–7 строк, forecast_base как процент больше нуля, summary не пустой, четыре зоны. Без markdown.`,
       mode,
       0.4,
+      locale,
     );
-    forecast = safeNormalize(retry.text);
+    forecast = safeNormalize(retry.text, locale);
   }
   if (!forecast) {
     throw new LlmError(
@@ -350,9 +357,9 @@ export async function forecastConversion(features: FeatureVector): Promise<Model
   return forecast;
 }
 
-function safeNormalize(text: string): ModelForecast | null {
+function safeNormalize(text: string, locale: Locale): ModelForecast | null {
   try {
-    return normalizeForecast(extractJson(text));
+    return normalizeForecast(extractJson(text), locale);
   } catch {
     return null;
   }

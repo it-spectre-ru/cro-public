@@ -1,11 +1,13 @@
-import { AlertCircle, ArrowRight, ArrowUpLeft, Link2, ScanLine } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { AlertCircle, ArrowRight, ArrowUpLeft, Link2 } from "lucide-react";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { APP_NAME } from "@/constants";
 import { Status } from "@/ui";
 import { useAuditScreen, useVortex } from "@features/audit/hooks";
 import { AuditReport } from "../AuditReport";
 import { examples } from "./constants";
 import {
   Brand,
-  BrandMark,
   ExampleButton,
   ExampleGrid,
   ExampleIcon,
@@ -34,6 +36,7 @@ function Vortex() {
 }
 
 export function AuditScreen() {
+  const { t } = useTranslation("audit");
   const {
     url,
     changeUrl,
@@ -55,10 +58,9 @@ export function AuditScreen() {
   return (
     <Page data-floating={phase === "done" && !pro}>
       <Brand>
-        <BrandMark>
-          <ScanLine size={22} aria-hidden="true" />
-        </BrandMark>
-        <span>AI-аудит</span>
+        <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={38} height={38} />
+        {APP_NAME}
+        <LanguageSwitcher />
       </Brand>
 
       {phase === "done" && report?.public_report ? (
@@ -73,15 +75,15 @@ export function AuditScreen() {
         <>
           <Intro aria-labelledby="audit-title">
             <Vortex />
-            <Headline id="audit-title">Где сайт теряет заявки?</Headline>
-            <Lead>Проверьте первый экран и сравните потенциал конверсии с нормой вашей ниши.</Lead>
+            <Headline id="audit-title">{t("headline")}</Headline>
+            <Lead>{t("intro")}</Lead>
           </Intro>
 
           {payNote && <Message role="status">{payNote}</Message>}
 
           <Form onSubmit={onSubmit} noValidate>
             {confirming ? (
-              <Message role="status">Подтверждаем оплату…</Message>
+              <Message role="status">{t("confirmingPayment")}</Message>
             ) : phase === "loading" ? (
               <Progress>
                 <ProgressHeading>
@@ -93,16 +95,16 @@ export function AuditScreen() {
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={analysis.display}
-                  aria-label="Ход анализа"
+                  aria-label={t("progress")}
                 >
                   <span style={{ width: analysis.percent + "%" }} />
                 </ProgressTrack>
-                <Status>Обычно занимает 8–12 секунд</Status>
+                <Status>{t("duration")}</Status>
               </Progress>
             ) : (
               <>
                 <FormFields>
-                  <FieldLabel htmlFor="page-url">Адрес страницы</FieldLabel>
+                  <FieldLabel htmlFor="page-url">{t("urlLabel")}</FieldLabel>
                   <InputWrap>
                     <Link2 size={18} aria-hidden="true" />
                     <UrlField
@@ -113,7 +115,7 @@ export function AuditScreen() {
                       inputMode="url"
                       autoComplete="url"
                       spellCheck={false}
-                      placeholder="https://yoursite.ru"
+                      placeholder={t("urlPlaceholder")}
                       value={url}
                       aria-invalid={Boolean(clientError)}
                       aria-describedby={clientError ? "url-error" : undefined}
@@ -126,12 +128,12 @@ export function AuditScreen() {
                     </Status>
                   )}
                   <Submit type="submit">
-                    Рассчитать конверсию <ArrowRight size={17} aria-hidden="true" />
+                    {t("submit")} <ArrowRight size={17} aria-hidden="true" />
                   </Submit>
                 </FormFields>
 
                 <Examples aria-labelledby="examples-title">
-                  <h2 id="examples-title">Попробуйте на примере</h2>
+                  <h2 id="examples-title">{t("examples")}</h2>
                   <ExampleGrid>
                     {examples.map(({ label, hint, url: exampleUrl, tone, Icon }) => (
                       <ExampleButton
@@ -144,8 +146,8 @@ export function AuditScreen() {
                           <ArrowUpLeft size={18} aria-hidden="true" />
                         </ExampleIcon>
                         <span>
-                          <strong>{label}</strong>
-                          <small>{hint}</small>
+                          <strong>{t(label)}</strong>
+                          <small>{t(hint)}</small>
                         </span>
                       </ExampleButton>
                     ))}
@@ -159,16 +161,13 @@ export function AuditScreen() {
             <Message role="alert">
               <AlertCircle size={18} aria-hidden="true" />
               <div>
-                <strong>Прогноз не собран</strong>
-                <p>{serverError.message}</p>
+                <strong>{t("predictionFailed")}</strong>
+                <p>{serverError}</p>
               </div>
             </Message>
           )}
 
-          <ScreenFooter>
-            Оценка опирается на исследование 600+ воронок Digital Applied. Для проверки карта не
-            нужна.
-          </ScreenFooter>
+          <ScreenFooter>{t("footer")}</ScreenFooter>
         </>
       )}
     </Page>

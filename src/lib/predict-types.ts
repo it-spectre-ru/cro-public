@@ -1,3 +1,5 @@
+import type { Locale } from "../i18n/constants.ts";
+
 export type StepIndex = 1 | 2 | 3;
 export type RateBand = "low" | "medium" | "high";
 export type ZoneStatus = "good" | "risk" | "bad" | "neutral";
@@ -12,6 +14,7 @@ export type ZoneCheck = {
 };
 
 export type PublicReport = {
+  locale?: Locale;
   category_label: string;
   predicted_conversion_rate: string;
   range_low: string;
