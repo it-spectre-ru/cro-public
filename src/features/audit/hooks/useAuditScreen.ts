@@ -1,7 +1,11 @@
+import { useTranslation } from "react-i18next";
+import { resolveLocale } from "@/i18n";
+import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { PredictResponse, ProReport, StepIndex } from "@/lib/predict-types";
 import { validateUrl } from "../utils";
 import { useAnalysisProgress } from "./useAnalysisProgress";
+import { PREDICTION_ERRORS } from "./constants";
 import { useRestoreAudit } from "./useRestoreAudit";
 
 async function readPrediction(
@@ -14,11 +18,7 @@ async function readPrediction(
     try {
       return JSON.parse(text) as PredictResponse;
     } catch {
-      const hint =
-        response.status === 504
-          ? "Сервер Netlify превысил время ожидания (HTTP 504). Попробуйте более быструю модель через XAI_MODEL (например, grok-3-mini)."
-          : `Сервер вернул некорректный ответ (HTTP ${response.status}).`;
-      throw new Error(hint);
+      throw new Error(`Invalid prediction response (HTTP ${response.status})`);
     }
   }
   const reader = response.body.getReader();
@@ -45,14 +45,17 @@ async function readPrediction(
   }
   if (buffer.trim()) consume(buffer);
   if (!result) {
-    throw new Error(`Поток ответа прервался до получения результата (HTTP ${response.status}).`);
+    throw new Error(`Prediction stream ended before returning a result (HTTP ${response.status}).`);
   }
   return result;
 }
 
 export function useAuditScreen() {
+  const { t, i18n } = useTranslation("audit");
+  const locale = resolveLocale(i18n.language);
+  const navigate = useNavigate();
   const [url, setUrl] = useState("");
-  const [clientError, setClientError] = useState<string | null>(null);
+  const [clientError, setClientError] = useState<ReturnType<typeof validateUrl>>(null);
   const [phase, setPhase] = useState<"idle" | "loading" | "done">("idle");
   const [report, setReport] = useState<PredictResponse | null>(null);
   const [pro, setPro] = useState<ProReport | null>(null);
@@ -77,11 +80,14 @@ export function useAuditScreen() {
     };
   }, []);
 
-  const showRestoredAudit = useCallback((restoredReport: PredictResponse, restoredPro: ProReport | null) => {
-    setReport(restoredReport);
-    if (restoredPro) setPro(restoredPro);
-    setPhase("done");
-  }, []);
+  const showRestoredAudit = useCallback(
+    (restoredReport: PredictResponse, restoredPro: ProReport | null) => {
+      setReport(restoredReport);
+      if (restoredPro) setPro(restoredPro);
+      setPhase("done");
+    },
+    [],
+  );
   const { confirming, payNote } = useRestoreAudit(showRestoredAudit);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -103,7 +109,7 @@ export function useAuditScreen() {
           "content-type": "application/json",
           accept: "application/json",
         },
-        body: JSON.stringify({ url: trimmedUrl }),
+        body: JSON.stringify({ url: trimmedUrl, lang: locale }),
         signal: controller.signal,
       });
       const payload = await readPrediction(response);
@@ -118,18 +124,15 @@ export function useAuditScreen() {
         setReport(payload);
         setPhase("idle");
       }
-    } catch (error) {
+    } catch {
       if (controller.signal.aborted) return;
-      const detail = error instanceof Error && error.message ? error.message : null;
       setReport({
         input_url: trimmedUrl,
         report_id: null,
         public_report: null,
         error: {
           code: "NETWORK",
-          message: detail
-            ? `Не удалось связаться с сервисом прогноза: ${detail}`
-            : "Не удалось связаться с сервисом прогноза. Попробуйте ещё раз.",
+          message: "",
         },
       });
       setPhase("idle");
@@ -144,25 +147,35 @@ export function useAuditScreen() {
     scheduleFocus(() => inputRef.current, 30);
   }, [scheduleFocus]);
 
-  const serverError = report?.error && !report.public_report ? report.error : null;
+  const errorCode = !report?.public_report ? report?.error?.code : undefined;
+  const errorKey =
+    errorCode && Object.hasOwn(PREDICTION_ERRORS, errorCode)
+      ? PREDICTION_ERRORS[errorCode as keyof typeof PREDICTION_ERRORS]
+      : "errorGeneric";
 
   function changeUrl(value: string) {
     setUrl(value);
     setClientError(null);
   }
 
-  const unlockReport = useCallback((unlockedPro: ProReport, auditId: string) => {
-    setPro(unlockedPro);
-    try {
-      window.history.replaceState(
-        null,
-        "",
-        `${import.meta.env.BASE_URL}?audit_id=${encodeURIComponent(auditId)}`,
-      );
-    } catch {
-      return;
-    }
-  }, []);
+  const unlockReport = useCallback(
+    (unlockedPro: ProReport, auditId: string) => {
+      setPro(unlockedPro);
+      void navigate({
+        to: "/",
+        search: (search) => ({
+          ...search,
+          lang: resolveLocale(search.lang),
+          audit_id: auditId,
+          payment: undefined,
+          order_id: undefined,
+        }),
+        replace: true,
+        resetScroll: false,
+      });
+    },
+    [navigate],
+  );
 
   return {
     url,
@@ -173,8 +186,8 @@ export function useAuditScreen() {
     confirming,
     payNote,
     analysis,
-    serverError,
-    clientError,
+    serverError: errorCode ? t(errorKey) : null,
+    clientError: clientError ? t(clientError) : null,
     inputRef,
     resultRef,
     onSubmit,

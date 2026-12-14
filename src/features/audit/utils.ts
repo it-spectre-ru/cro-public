@@ -1,3 +1,5 @@
+import type { TFunction } from "i18next";
+import type { Locale } from "@/i18n";
 import type { ZoneStatus } from "@/lib/predict-types";
 import {
   DIGITS_ONLY_RE,
@@ -12,7 +14,8 @@ import {
   PRIVATE_HOST_RE,
   RATE_NUMBER_RE,
   READER_REPLACEMENTS,
-  RU_NUMBER_FORMATTER,
+  NUMBER_FORMATTERS,
+  POINT_FORMATTERS,
   SAAS_CATEGORY_RE,
   SENTENCE_SPLIT_RE,
   SHOP_CATEGORY_RE,
@@ -22,25 +25,25 @@ import {
 
 type ZoneTone = "low" | "mid" | "high" | "muted";
 
-export function validateUrl(value: string): string | null {
+export function validateUrl(value: string) {
   const trimmed = value.trim();
-  if (!trimmed) return "Вставьте адрес страницы.";
+  if (!trimmed) return "urlMissing";
   let url: URL;
   try {
     url = new URL(trimmed);
   } catch {
-    return "Это не похоже на адрес. Нужен полный URL с https://";
+    return "urlInvalid";
   }
-  if (url.protocol !== "https:") return "Нужен защищённый адрес: https://";
+  if (url.protocol !== "https:") return "urlInsecure";
   const host = url.hostname
     .toLowerCase()
     .replace(HOST_BRACKET_START_RE, "")
     .replace(HOST_BRACKET_END_RE, "");
   if (PRIVATE_HOST_RE.test(host)) {
-    return "Внутренние адреса проверять нельзя.";
+    return "urlPrivate";
   }
   if (!host.includes(".")) {
-    return "Укажите домен, например https://example.com";
+    return "urlNoDomain";
   }
   return null;
 }
@@ -57,11 +60,12 @@ export function safeCheckoutUrl(value: string): boolean {
   }
 }
 
-export function readerText(value: string): string {
+export function readerText(value: string, locale: Locale): string {
   const filtered = value
     .split(SENTENCE_SPLIT_RE)
     .filter((sentence) => !JARGON_SENTENCE_RE.test(sentence))
     .join(" ");
+  if (locale === "en") return filtered.trim();
   let result = filtered;
   for (const [pattern, replacement] of READER_REPLACEMENTS) {
     result = result.replace(pattern, replacement);
@@ -69,20 +73,26 @@ export function readerText(value: string): string {
   return result.trim();
 }
 
-export function displayPercent(value: string): string {
-  return value.replace(/(\d)\.(\d)/g, "$1,$2");
+export function displayPercent(value: string, locale: Locale): string {
+  return locale === "ru"
+    ? value.replace(/(\d)\.(\d)/g, "$1,$2")
+    : value.replace(/(\d),(\d)/g, "$1.$2");
 }
 
 function techUnmeasured(label: string, diagnosis: string): boolean {
   return UNMEASURED_TECH_RE.test(`${label} ${diagnosis}`);
 }
 
-export function presentedZone(zone: {
-  id: string;
-  status: ZoneStatus;
-  label: string;
-  diagnosis: string;
-}): {
+export function presentedZone(
+  zone: {
+    id: string;
+    status: ZoneStatus;
+    label: string;
+    diagnosis: string;
+  },
+  contentLocale: Locale,
+  t: TFunction<"report">,
+): {
   label: string;
   tone: ZoneTone;
   diagnosis: string;
@@ -90,14 +100,17 @@ export function presentedZone(zone: {
   const unmeasured = zone.id === "tech" && techUnmeasured(zone.label, zone.diagnosis);
   if (unmeasured) {
     return {
-      label: "Не измерено",
+      label: t("techUnmeasured"),
       tone: "muted",
-      diagnosis:
-        "Замер скорости не проводился. Есть риск, что часть людей уходит с телефона, не дождавшись открытия страницы.",
+      diagnosis: t("techDiagnosis"),
     };
   }
-  const label = readerText(zone.label);
-  return { label, tone: zoneTone(zone.status, label), diagnosis: readerText(zone.diagnosis) };
+  const label = readerText(zone.label, contentLocale);
+  return {
+    label,
+    tone: zoneTone(zone.status, label),
+    diagnosis: readerText(zone.diagnosis, contentLocale),
+  };
 }
 
 function zoneTone(status: ZoneStatus, label: string): ZoneTone {
@@ -123,76 +136,60 @@ function parseVisits(raw: string): number | null {
   return number;
 }
 
-export function formatInt(value: number): string {
-  return RU_NUMBER_FORMATTER.format(value);
+export function formatInt(value: number, locale: Locale): string {
+  return NUMBER_FORMATTERS[locale].format(value);
 }
 
-function ruCount(value: number, forms: [string, string, string]): string {
-  const abs = Math.abs(value) % 100;
-  const last = abs % 10;
-  if (abs > 10 && abs < 20) return forms[2];
-  if (last === 1) return forms[0];
-  if (last >= 2 && last <= 4) return forms[1];
-  return forms[2];
-}
-
-export function actionForms(category: string): { unit: [string, string, string]; back: string } {
+function actionKey(category: string) {
   const text = category.toLowerCase();
-  if (SHOP_CATEGORY_RE.test(text)) {
-    return {
-      unit: ["добавление в корзину", "добавления в корзину", "добавлений в корзину"],
-      back: "заказов",
-    };
-  }
-  if (SAAS_CATEGORY_RE.test(text)) {
-    return { unit: ["триал", "триала", "триалов"], back: "триалов" };
-  }
-  if (SIGNUP_CATEGORY_RE.test(text)) {
-    return { unit: ["регистрация", "регистрации", "регистраций"], back: "регистраций" };
-  }
-  if (LEAD_CATEGORY_RE.test(text)) {
-    return { unit: ["заявка", "заявки", "заявок"], back: "заявок" };
-  }
-  return {
-    unit: ["целевое действие", "целевых действия", "целевых действий"],
-    back: "действий",
-  };
+  if (SHOP_CATEGORY_RE.test(text)) return "shopAction";
+  if (SAAS_CATEGORY_RE.test(text)) return "trialAction";
+  if (SIGNUP_CATEGORY_RE.test(text)) return "signupAction";
+  if (LEAD_CATEGORY_RE.test(text)) return "leadAction";
+  return "conversionAction";
 }
 
-function zoneBlame(titles: string[]): string {
-  const names = titles.map((title) => title.toLowerCase()).slice(0, 2);
-  if (names.length === 0) return "слабых мест первого экрана";
-  if (names.length === 1) return `зоны «${names[0]}»`;
-  return `двух зон: ${names[0]} и ${names[1]}`;
+function zoneBlame(titles: string[], t: TFunction<"report">): string {
+  const [first, second] = titles.map((title) => title.toLowerCase());
+  if (!first) return t("weakNone");
+  return second ? t("weakTwo", { first, second }) : t("weakOne", { first });
 }
 
-function marketStance(predicted: number | null, median: number | null): string {
-  if (predicted === null || median === null) return "уже можно сравнить с рынком";
+function marketStance(
+  predicted: number | null,
+  median: number | null,
+  t: TFunction<"report">,
+): string {
+  if (predicted === null || median === null) return t("stanceUnknown");
   const delta = predicted - median;
-  if (delta <= -0.4) return "отстаёт от нормы ниши";
-  if (delta >= 0.4) return "уже выше нормы ниши";
-  return "держится на уровне рынка";
+  if (delta <= -0.4) return t("stanceBelow");
+  if (delta >= 0.4) return t("stanceAbove");
+  return t("stanceAverage");
 }
 
-function pointsLabel(value: number): string {
-  return value.toFixed(1).replace(".", ",");
-}
-
-export function verdictText(input: {
-  predictedLabel: string;
-  highLabel: string;
-  medianLabel: string;
-  weakTitles: string[];
-}): string {
+export function verdictText(
+  input: {
+    predictedLabel: string;
+    highLabel: string;
+    medianLabel: string;
+    weakTitles: string[];
+  },
+  locale: Locale,
+  t: TFunction<"report">,
+): string {
   const predicted = parseRate(input.predictedLabel);
   const high = parseRate(input.highLabel);
-  const median = input.medianLabel === "—" ? null : parseRate(input.medianLabel);
-  const stance = marketStance(predicted, median);
+  const median = parseRate(input.medianLabel);
+  const stance = marketStance(predicted, median, t);
   const gap = predicted !== null && high !== null ? high - predicted : 0;
   if (gap > 0.049) {
-    return `Ваш лендинг ${stance}. Но вы недополучаете до +${pointsLabel(gap)}% к конверсии из-за ${zoneBlame(input.weakTitles)}.`;
+    return t("verdictGap", {
+      stance,
+      gap: POINT_FORMATTERS[locale].format(gap),
+      areas: zoneBlame(input.weakTitles, t),
+    });
   }
-  return `Ваш лендинг ${stance}. Заметного разрыва до верхней границы прогноза нет: страница уже близка к своему потолку на этом экране.`;
+  return t("verdictNoGap", { stance });
 }
 
 export function hostOf(value: string): string {
@@ -203,10 +200,8 @@ export function hostOf(value: string): string {
   }
 }
 
-type ActionForms = { unit: [string, string, string]; back: string };
-
 export type LossCalculationBase = {
-  forms: ActionForms;
+  category: string;
   predicted: number | null;
   target: number | null;
   targetLabel: string;
@@ -217,41 +212,26 @@ export type LossCalculationBase = {
 export function computeLossView(
   base: LossCalculationBase,
   visitsRaw: string,
+  t: TFunction<"report">,
 ): { amount: string; detail: string; count: number | null; unit: string | null } {
   const blank = (amount: string, detail: string) => ({ amount, detail, count: null, unit: null });
   const visits = parseVisits(visitsRaw);
   if (visits === null) {
-    return blank(
-      "Укажите хотя бы 1 000 визитов в месяц.",
-      "Тогда посчитаем, сколько целевых действий теряется между текущим прогнозом и верхней границей.",
-    );
+    return blank(t("visitsMissing"), t("visitsMissingDetail"));
   }
-  const { forms, predicted, target, targetLabel, ownFormatted, benchFormatted } = base;
+  const { category, predicted, target, targetLabel, ownFormatted, benchFormatted } = base;
   if (predicted === null || target === null || targetLabel === "—") {
-    return blank(
-      "Верхнюю границу для этой страницы посчитать не из чего.",
-      "Сначала нужен прогноз и норма ниши.",
-    );
+    return blank(t("targetMissing"), t("targetMissingDetail"));
   }
   const gap = target - predicted;
-  const count = Math.round((Math.abs(gap) / 100) * visits);
-  const money = `Разрыв между текущими ${ownFormatted} и потенциальными ${benchFormatted} — это прямая потеря целевых ${forms.back}, за которые вы уже платите рекламой или поиском.`;
-  if (gap > 0.049 && count >= 1) {
-    const unitLabel = ruCount(count, forms.unit);
-    return {
-      amount: `Теряете минимум: ~${formatInt(count)} ${unitLabel} в месяц`,
-      detail: money,
-      count,
-      unit: unitLabel,
-    };
-  }
+  const count = Math.round((gap / 100) * visits);
+  const rates = { current: ownFormatted, potential: benchFormatted };
   if (gap > 0.049) {
-    return blank("До верхней границы меньше одного действия в месяц.", money);
+    const detail = t("lossDetail", rates);
+    if (count < 1) return blank(t("lossBelowOne"), detail);
+    return { amount: "", detail, count, unit: t(actionKey(category), { count }) };
   }
-  return blank(
-    "На этом трафике дополнительного разрыва нет.",
-    `Прогноз ${ownFormatted} уже на уровне ${benchFormatted}. Страница не сливает заметный объём ${forms.back} относительно своего потолка.`,
-  );
+  return blank(t("noLoss"), t("noLossDetail", rates));
 }
 
 export function escapeHtml(text: string): string {

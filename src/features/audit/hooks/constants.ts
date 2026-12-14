@@ -1,9 +1,22 @@
 export const STATUS_STEPS = [
-  { at: 0, text: "Сканирование структуры первого экрана..." },
-  { at: 3, text: "Сопоставление элементов с 600+ воронками ниши..." },
-  { at: 6, text: "Расчет математической модели конверсии..." },
-  { at: 9, text: "Финализируем персональный расчет... Почти готово" },
+  { at: 0, key: "progressScan" },
+  { at: 3, key: "progressCompare" },
+  { at: 6, key: "progressEstimate" },
+  { at: 9, key: "progressFinalize" },
 ] as const;
+
+export const PREDICTION_ERRORS = {
+  AI_UNAVAILABLE: "errorUnavailable",
+  INVALID_URL: "urlInvalid",
+  LLM_RESPONSE_INVALID: "errorGeneric",
+  LLM_UPSTREAM: "errorUnavailable",
+  NETWORK: "errorNetwork",
+  RATE_LIMITED: "errorRateLimit",
+  SSRF_BLOCKED: "urlPrivate",
+  TARGET_SITE_UNREACHABLE: "errorTarget",
+  THIN_CONTENT: "errorThinContent",
+  TOO_MANY_REDIRECTS: "errorRedirects",
+} as const;
 
 export const ANALYSIS_PROGRESS_INTERVAL_MS = 100;
 export const ANALYSIS_FINISH_DELAY_MS = 350;

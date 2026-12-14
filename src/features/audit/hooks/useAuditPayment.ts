@@ -1,7 +1,18 @@
+import { useTranslation } from "react-i18next";
+import { resolveLocale } from "@/i18n";
 import { useCallback, useEffect, useState } from "react";
 import type { AuditStatus, PredictResponse, ProReport } from "@/lib/predict-types";
 import { safeCheckoutUrl } from "../utils";
 import { PAYMENT_STATUS_INTERVAL_MS } from "./constants";
+
+type InvoiceMessage =
+  | "invoiceExpired"
+  | "invoiceFailed"
+  | "invoicePending"
+  | "invoiceCheckFailed"
+  | "invoiceNeedsReport"
+  | "invoiceUnavailable"
+  | "invoiceNetworkError";
 
 type PstVariant = {
   network: string;
@@ -33,7 +44,9 @@ export function useAuditPayment(
   pro: ProReport | null,
   onUnlocked: (report: ProReport, auditId: string) => void,
 ) {
-  const [gateMessage, setGateMessage] = useState<string | null>(null);
+  const { t, i18n } = useTranslation("report");
+  const locale = resolveLocale(i18n.language);
+  const [gateMessage, setGateMessage] = useState<InvoiceMessage | null>(null);
   const [paying, setPaying] = useState(false);
   const [pstOrder, setPstOrder] = useState<PstOrderState | null>(null);
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
@@ -58,23 +71,14 @@ export function useAuditPayment(
         }
         if (data.order_status === "expired" || data.order_status === "failed") {
           setPstOrder((prev) => (prev ? { ...prev, status: data.order_status! } : null));
-          setGateMessage(
-            data.order_status === "expired"
-              ? "Срок действия счёта истёк (30 мин). Нажмите «Забрать Pro-план», чтобы создать новый счёт."
-              : "Платёж отменён или завершился с ошибкой. Попробуйте создать новый счёт.",
-          );
+          setGateMessage(data.order_status === "expired" ? "invoiceExpired" : "invoiceFailed");
           return true;
         }
         if (manual) {
-          setGateMessage(
-            "Оплата пока в обработке. Как только транзакция подтвердится в сети, отчёт откроется автоматически.",
-          );
+          setGateMessage("invoicePending");
         }
       } catch {
-        if (manual)
-          setGateMessage(
-            "Не удалось проверить статус оплаты. Попробуйте ещё раз через несколько секунд.",
-          );
+        if (manual) setGateMessage("invoiceCheckFailed");
       } finally {
         if (manual) setCheckingPayment(false);
       }
@@ -88,12 +92,15 @@ export function useAuditPayment(
   const orderStatus = pstOrder?.status;
   const hasProReport = Boolean(pro);
 
-  useEffect(function watchPaymentStatus() {
-    if (!auditId || !orderUuid || hasProReport) return;
-    if (orderStatus === "expired" || orderStatus === "failed") return;
+  useEffect(
+    function watchPaymentStatus() {
+      if (!auditId || !orderUuid || hasProReport) return;
+      if (orderStatus === "expired" || orderStatus === "failed") return;
 
-    return startPaymentStatusPolling(() => checkPstPaymentStatus(auditId, orderUuid));
-  }, [auditId, orderUuid, orderStatus, hasProReport, checkPstPaymentStatus]);
+      return startPaymentStatusPolling(() => checkPstPaymentStatus(auditId, orderUuid));
+    },
+    [auditId, orderUuid, orderStatus, hasProReport, checkPstPaymentStatus],
+  );
 
   const handleCopy = useCallback(async (value: string, field: "address" | "amount") => {
     try {
@@ -109,7 +116,7 @@ export function useAuditPayment(
     setPaying(true);
     setGateMessage(null);
     if (!report.report_id) {
-      setGateMessage("Сначала дождитесь готового прогноза.");
+      setGateMessage("invoiceNeedsReport");
       setPaying(false);
       return;
     }
@@ -120,6 +127,7 @@ export function useAuditPayment(
         body: JSON.stringify({
           audit_id: report.report_id,
           target_url: report.input_url,
+          lang: locale,
         }),
       });
       const payload = (await response.json()) as {
@@ -132,7 +140,6 @@ export function useAuditPayment(
         status?: string;
         variants?: PstVariant[];
         checkout_url?: string;
-        error?: { message?: string };
       };
       if (payload.status === "paid") {
         await checkPstPaymentStatus(report.report_id, payload.order_uuid ?? "", true);
@@ -154,16 +161,13 @@ export function useAuditPayment(
         window.location.assign(payload.checkout_url);
         return;
       }
-      setGateMessage(
-        payload.error?.message ??
-          "Оплата не открылась. Деньги не списаны, отчёт остаётся закрытым.",
-      );
+      setGateMessage("invoiceUnavailable");
     } catch {
-      setGateMessage("Не удалось связаться с оплатой. Деньги не списаны.");
+      setGateMessage("invoiceNetworkError");
     } finally {
       setPaying(false);
     }
-  }, [report.input_url, report.report_id, checkPstPaymentStatus]);
+  }, [report.input_url, report.report_id, checkPstPaymentStatus, locale]);
 
   const activeVariant = pstOrder?.variants[selectedVariantIdx] ?? pstOrder?.variants[0];
 
@@ -178,7 +182,7 @@ export function useAuditPayment(
   }
 
   return {
-    gateMessage,
+    gateMessage: gateMessage ? t(gateMessage) : null,
     paying,
     pstOrder,
     activeVariant,

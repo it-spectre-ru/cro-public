@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, type Locale } from "../i18n/constants.ts";
 import type { GatedReport, PredictResponse, StepIndex } from "@/lib/predict-types";
 import { saveAudit } from "./audits.server.ts";
 import { CACHE_MS, RATE_LIMIT, RATE_WINDOW_MS, STEP_MESSAGES } from "./constants.ts";
@@ -41,6 +42,7 @@ function empty(url: string, code: string, message: string): PredictResponse {
 
 async function run(
   url: string,
+  locale: Locale,
   onStep?: StepHook,
 ): Promise<{ response: PredictResponse; gated: GatedReport | null }> {
   onStep?.(1, STEP_MESSAGES[0]);
@@ -68,7 +70,7 @@ async function run(
 
   onStep?.(3, STEP_MESSAGES[2]);
   try {
-    const forecast = await forecastConversion(features);
+    const forecast = await forecastConversion(features, locale);
     const reportId = crypto.randomUUID();
     console.info(
       JSON.stringify({
@@ -106,7 +108,7 @@ async function run(
   }
 }
 
-export async function runPrediction(rawUrl: string, ip: string, onStep?: StepHook): Promise<PredictResponse> {
+export async function runPrediction(rawUrl: string, ip: string, onStep?: StepHook, locale: Locale = DEFAULT_LOCALE): Promise<PredictResponse> {
   const trimmed = rawUrl.trim();
   try {
     await resolvePublicUrl(trimmed);
@@ -116,7 +118,7 @@ export async function runPrediction(rawUrl: string, ip: string, onStep?: StepHoo
     return empty(trimmed || rawUrl, code, message);
   }
 
-  const key = cacheKey(trimmed);
+  const key = `${locale}:${cacheKey(trimmed)}`;
   const cached = cache.get(key);
   if (cached && Date.now() - cached.at < CACHE_MS && cached.value.report_id) {
     rememberGated(cached.value.report_id, cached.gated);
@@ -133,7 +135,7 @@ export async function runPrediction(rawUrl: string, ip: string, onStep?: StepHoo
   const pending = inflight.get(key);
   if (pending) return pending;
 
-  const job = run(trimmed, onStep)
+  const job = run(trimmed, locale, onStep)
     .then(({ response, gated }) => {
       if (!response.error && response.report_id && gated) {
         cache.set(key, { at: Date.now(), value: response, gated });

@@ -1,3 +1,4 @@
+import { resolveLocale } from "../i18n/locale.ts";
 import type { PredictEvent, PredictResponse } from "@/lib/predict-types";
 import { STEP_MESSAGES } from "./constants.ts";
 import { runPrediction, statusFor } from "./pipeline.server.ts";
@@ -43,10 +44,11 @@ export async function handlePredictRequest(request: Request): Promise<Response> 
       );
     }
 
+    const locale = resolveLocale((body as { lang?: unknown }).lang);
     const accept = request.headers.get("accept") ?? "";
     const ip = clientIp(request);
     if (!accept.includes("application/x-ndjson")) {
-      const result = await runPrediction(url, ip);
+      const result = await runPrediction(url, ip, undefined, locale);
       return Response.json(result, {
         status: result.error ? statusFor(result.error.code) : 200,
         headers: { "cache-control": "no-store" },
@@ -62,7 +64,7 @@ export async function handlePredictRequest(request: Request): Promise<Response> 
         try {
           const result = await runPrediction(url, ip, (step, message) => {
             send({ type: "step", step, message });
-          });
+          }, locale);
           if (!controller.desiredSize && controller.desiredSize !== 0) {
             /* closed */
           }
