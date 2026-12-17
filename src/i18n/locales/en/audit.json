@@ -6,7 +6,7 @@
   "urlLabel": "Page URL",
   "submit": "Get a website audit",
   "examples": "Choose a site to audit",
-  "examplesHint": "Select a site to fill in its URL, then click “{{submit}}”.",
+  "examplesHint": "Select a card to start the audit immediately.",
   "predictionFailed": "Could not generate an estimate",
   "noCardRequired": "No card is required for the audit.",
   "comparison": {
