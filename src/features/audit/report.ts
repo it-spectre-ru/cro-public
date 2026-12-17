@@ -76,8 +76,10 @@ export function buildAuditReportView(
 export function buildProReportView(pro: ProReport | null, contentLocale: Locale, locale: Locale) {
   if (!pro) return null;
   return {
+    extended: pro.extended,
     unlockedPotentialCr: displayPercent(pro.unlocked_potential_cr, locale),
     actionItems: pro.action_items.map((item) => ({
+      priority: item.priority,
       key: item.title,
       title: readerText(item.title, contentLocale),
       action: readerText(item.action, contentLocale),
@@ -99,6 +101,7 @@ export function buildProPlanHtml(
   proView: NonNullable<ReturnType<typeof buildProReportView>>,
   inputUrl: string,
   locale: Locale,
+  extendedHtml = "",
 ): string {
   const t = getLocaleInstance(locale).getFixedT(locale, "report");
   const zonesHtml = viewModel.zones
@@ -125,6 +128,7 @@ export function buildProPlanHtml(
 <html lang="${locale}">
 <head>
 <meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escapeHtml(APP_NAME)} — ${escapeHtml(t("exportTitle"))} — ${escapeHtml(viewModel.host)}</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #18181b; max-width: 780px; margin: 32px auto; padding: 0 20px; line-height: 1.55; }
@@ -153,7 +157,7 @@ export function buildProPlanHtml(
   <h2>${escapeHtml(t("exportDiagnosis"))}</h2>
   ${zonesHtml}
   <h2>${escapeHtml(t("exportPlan"))}</h2>
-  ${actionsHtml}
+  ${extendedHtml || actionsHtml}
   ${antiHtml ? `<h2>${escapeHtml(t("antiPatterns"))}</h2><ul>${antiHtml}</ul>` : ""}
   ${formulasHtml ? `<h2>${escapeHtml(t("copyFormulas"))}</h2><ul>${formulasHtml}</ul>` : ""}
 </body>

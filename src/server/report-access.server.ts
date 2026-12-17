@@ -1,7 +1,9 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { env } from "@/lib/env.server";
 import { APP_NAME } from "@/constants";
 import { resolveLocale } from "@/i18n";
-import { buildAuditReportView, buildProPlanHtml, buildProReportView } from "@features/audit";
+import { ExtendedPlan, buildAuditReportView, buildProPlanHtml, buildProReportView } from "@features/audit";
 import type { StoredAudit } from "./audits.server.ts";
 import { toProReport } from "./pro-report.ts";
 
@@ -29,7 +31,8 @@ export function downloadAuditReport(audit: StoredAudit, lang: string | null): Re
   const view = buildAuditReportView(audit.publicReport, audit.targetUrl, locale)!;
   const proView = buildProReportView(pro, view.contentLocale, locale)!;
   const safeHost = view.host.replace(/[^a-z0-9.-]+/gi, "_");
-  return new Response(buildProPlanHtml(view, proView, audit.targetUrl, locale), {
+  const extendedHtml = renderToStaticMarkup(createElement(ExtendedPlan, { plan: proView, locale }));
+  return new Response(buildProPlanHtml(view, proView, audit.targetUrl, locale, extendedHtml), {
     headers: {
       ...headers,
       "content-type": "text/html; charset=utf-8",

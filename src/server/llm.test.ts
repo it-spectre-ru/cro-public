@@ -22,10 +22,7 @@ test("distinguishes xAI key rejection from other HTTP 400 errors without retryin
   });
   t.mock.method(console, "error", () => {});
   const request = t.mock.method(globalThis, "fetch", async () =>
-    Response.json(
-      { code: "invalid-argument", error: "Incorrect API key provided." },
-      { status: 400 },
-    ),
+    Response.json({ code: "invalid-argument", error: "Incorrect API key provided." }, { status: 400 }),
   );
   await assert.rejects(forecastConversion(features), (error) => {
     assert.ok(error instanceof LlmError);
@@ -39,4 +36,80 @@ test("distinguishes xAI key rejection from other HTTP 400 errors without retryin
   );
   await assert.rejects(forecastConversion(features), { code: "LLM_UPSTREAM" });
   assert.equal(request.mock.callCount(), 2);
+});
+
+test("keeps measured screens private, validates copy and ranks fixes before export", async (t) => {
+  const previous = process.env.XAI_API_KEY;
+  process.env.XAI_API_KEY = "fixture";
+  t.after(() => {
+    if (previous === undefined) delete process.env.XAI_API_KEY;
+    else process.env.XAI_API_KEY = previous;
+  });
+  const features = extractFeatures({
+    requestedUrl: "https://example.com/",
+    finalUrl: "https://example.com/",
+    redirectCount: 0,
+    status: 200,
+    ttfbMs: 120,
+    downloadMs: 180,
+    htmlBytes: 100,
+    html: "<body>Example</body>",
+  });
+  const screens = (["desktop", "mobile"] as const).map((device) => ({
+    device,
+    width: device === "mobile" ? 390 : 1440,
+    height: 844,
+    jpeg: "fixture",
+    lcpMs: device === "desktop" ? 1300 : null,
+    cls: 0,
+    regions: [{ text: "Book", x: 0, y: 0, width: 0.1, height: 0.1 }],
+  }));
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (_input: unknown, init: RequestInit) => {
+    const content = JSON.parse(String(init.body)).messages[1].content;
+    if (calls < 2) {
+      assert.equal(content.length, 3);
+      assert.match(content[0].text, /"lcpMs":1300/);
+      assert.equal(content[1].image_url.url, "data:image/jpeg;base64,fixture");
+    } else assert.equal(typeof content, "string");
+    const result = {
+      internal_reasoning: ["a", "b", "c", "d"],
+      forecast_base: "2.0%",
+      summary: "Example forecast",
+      variants: ["Trial", "Demo"].slice(0, ++calls === 1 ? 1 : 2).map((headline) => ({
+        headline,
+        cta: "Book",
+        evidence: "Offer",
+      })),
+      desktop: { observation: "Visible", focus: 0 },
+      mobile: { observation: "Below fold", focus: 42 },
+      comparison: "Compare",
+      fixes: ["low", "high", "high"].map((impact, i) => ({
+        impact,
+        effort: i === 1 ? "high" : "low",
+        evidence: "Evidence",
+        change: "Fix " + i,
+        pattern: "Example",
+        owner: "Designer",
+        check: "Measure",
+      })),
+    };
+    return Response.json({ choices: [{ message: { content: JSON.stringify(result) } }] });
+  });
+  const forecast = await forecastConversion(features, "en", screens);
+  assert.equal(calls, 2);
+  assert.deepEqual(
+    forecast.gated.fixes.map((f) => f.change),
+    ["Fix 2", "Fix 1", "Fix 0"],
+  );
+  assert.equal(forecast.gated.extended?.variants.length, 2);
+  assert.deepEqual(
+    forecast.gated.extended?.screens.map((s) => s.focus),
+    [0, -1],
+  );
+  assert.equal(forecast.gated.extended?.screens[1]?.lcpMs, null);
+  assert.doesNotMatch(JSON.stringify(forecast.public_report), /fixture|Compare|Fix 2/);
+  const fallback = await forecastConversion(features, "ru");
+  assert.deepEqual(fallback.gated.extended?.screens, []);
+  assert.equal(fallback.gated.extended?.comparison, "");
 });

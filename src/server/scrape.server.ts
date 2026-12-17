@@ -25,7 +25,7 @@ export type PageCapture = {
   html: string;
 };
 
-function pinnedAgent(target: ResolvedTarget): Agent {
+export function pinnedAgent(target: ResolvedTarget): Agent {
   return new Agent({
     connect: {
       rejectUnauthorized: true,

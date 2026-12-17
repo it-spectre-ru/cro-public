@@ -1,7 +1,8 @@
 import { DEFAULT_LOCALE, type Locale } from "../i18n/constants.ts";
 import type { GatedReport, PredictResponse, StepIndex } from "@/lib/predict-types";
+import { inspectScreens } from "./visual.server.ts";
 import { saveAudit } from "./audits.server.ts";
-import { CACHE_MS, RATE_LIMIT, RATE_WINDOW_MS, STEP_MESSAGES } from "./constants.ts";
+import { MIN_PAGE_TEXT_LENGTH, CACHE_MS, RATE_LIMIT, RATE_WINDOW_MS, STEP_MESSAGES } from "./constants.ts";
 import { extractFeatures } from "./extract.server.ts";
 import { forecastConversion, LlmError } from "./llm.server.ts";
 import { rememberGated } from "./report-vault.server.ts";
@@ -58,6 +59,13 @@ async function run(
 
   onStep?.(2, STEP_MESSAGES[1]);
   const features = extractFeatures(page);
+  const captures = await inspectScreens(page.finalUrl);
+  const rendered = captures.find(screen => screen.text.length >= MIN_PAGE_TEXT_LENGTH);
+  if (features.thin_html && rendered) {
+    features.text_excerpt = rendered.text;
+    features.hero.text_excerpt = rendered.text.slice(0, 900);
+    features.thin_html = false;
+  }
   if (features.thin_html) {
     return {
       response: empty(
@@ -71,7 +79,7 @@ async function run(
 
   onStep?.(3, STEP_MESSAGES[2]);
   try {
-    const forecast = await forecastConversion(features, locale);
+    const forecast = await forecastConversion(features, locale, captures.map(({ text, ...screen }) => screen));
     console.info(
       JSON.stringify({
         event: "cro_internal_reasoning",
@@ -102,7 +110,7 @@ async function savePrediction({ response, gated }: Prediction, url: string): Pro
   const reportId = crypto.randomUUID();
   try {
     await saveAudit({ id: reportId, targetUrl: url, publicReport: response.public_report, gated });
-    rememberGated(reportId, gated);
+    rememberGated(reportId);
     return { ...response, input_url: url, report_id: reportId };
   } catch (error) {
     console.error("[audit] save failed", error);
@@ -138,7 +146,9 @@ export async function runPrediction(rawUrl: string, ip: string, onStep?: StepHoo
 
   const job = run(trimmed, locale, onStep)
     .then((prediction) => {
-      if (prediction.response.public_report && prediction.gated) {
+      if (prediction.response.public_report && prediction.gated?.extended?.screens.length === 2) {
+        // Screenshots are retained in the private audit. Bound the short-lived reuse cache.
+        if (cache.size >= 24) cache.delete(cache.keys().next().value!);
         cache.set(key, { at: Date.now(), prediction });
       }
       return prediction;

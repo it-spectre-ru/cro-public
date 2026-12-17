@@ -1,3 +1,4 @@
+import { ExtendedPlan } from "../ExtendedPlan";
 import { resolveLocale } from "@/i18n";
 import { Trans, useTranslation } from "react-i18next";
 import { memo, type RefObject } from "react";
@@ -201,7 +202,8 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
         {proView ? (
           <ProPlan className="pro-print">
             <h3>{t("proPotential", { rate: proView.unlockedPotentialCr })}</h3>
-            {proView.actionItems.map((item) => (
+            <ExtendedPlan plan={proView} locale={locale} />
+            {!proView.extended && proView.actionItems.map((item) => (
               <ProItem as="article" key={item.key} lang={viewModel.contentLocale}>
                 <h4>{item.title}</h4>
                 <p>{item.action}</p>

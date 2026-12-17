@@ -3,6 +3,7 @@ import { DEFAULT_LOCALE } from "../i18n/constants.ts";
 import { ZONE_STATUS_KEYS, ZONE_TITLE_KEYS } from "../i18n/report-keys.ts";
 import type {
   GatedFix,
+  Screen,
   GatedReport,
   PublicReport,
   RateBand,
@@ -117,7 +118,7 @@ function techUnmeasured(label: string, diagnosis: string): boolean {
   return /не сним|не измерен|не наблюд|штраф не став|замер не провод|not (?:measured|observed)|no speed measurements/i.test(`${label} ${diagnosis}`);
 }
 
-function normalizeForecast(raw: unknown, locale: Locale): ModelForecast | null {
+function normalizeForecast(raw: unknown, locale: Locale, screens: Screen[]): ModelForecast | null {
   if (!raw || typeof raw !== "object") return null;
   const t = getLocaleInstance(locale).getFixedT(locale, "report");
   const data = raw as Record<string, unknown>;
@@ -181,9 +182,19 @@ function normalizeForecast(raw: unknown, locale: Locale): ModelForecast | null {
         if (!item || typeof item !== "object") return [];
         const fix = item as Record<string, unknown>;
         const change = asString(fix.change, 240);
-        if (!change) return [];
+        const levels = ["high", "medium", "low"] as const;
+        const priority = {
+          evidence: asString(fix.evidence, 350),
+          owner: asString(fix.owner, 80),
+          check: asString(fix.check, 250),
+          impact: levels.find(level => level === fix.impact),
+          effort: levels.find(level => level === fix.effort),
+        };
+        const { impact, effort } = priority;
+        if (!change || !priority.evidence || !priority.owner || !priority.check || !impact || !effort) return [];
         return [
           {
+            priority: { ...priority, impact, effort },
             change,
             pattern: asString(fix.pattern, 180),
             expected_lift: asString(fix.expected_lift, 80),
@@ -192,6 +203,26 @@ function normalizeForecast(raw: unknown, locale: Locale): ModelForecast | null {
         ];
       })
     : [];
+
+  const rank = { high: 3, medium: 2, low: 1 };
+  fixes.sort((a, b) => rank[b.priority!.impact] - rank[a.priority!.impact] ||
+    rank[a.priority!.effort] - rank[b.priority!.effort]);
+
+  const variants = Array.isArray(data.variants) ? data.variants.slice(0, 3).map(item => ({
+    evidence: asString(item?.evidence, 300),
+    headline: asString(item?.headline, 180),
+    cta: asString(item?.cta, 85),
+  })).filter((pair, i, all) => pair.evidence && pair.headline && pair.cta &&
+    all.findIndex(other => other.headline === pair.headline && other.cta === pair.cta) === i) : [];
+  const reviewed = screens.map(screen => {
+    const review = data[screen.device] as Record<string, unknown> | undefined;
+    const index = review?.focus;
+    const focus = typeof index === "number" && Number.isInteger(index) && screen.regions[index] ? index : -1;
+    return { ...screen, observation: asString(review?.observation, 460), focus };
+  });
+  const comparison = screens.length === 2 ? asString(data.comparison, 650) : "";
+  if (variants.length < 2 || fixes.length !== 3 || reviewed.some(s => !s.observation) ||
+      (screens.length === 2 && !comparison)) return null;
 
   const highLabel = formatPercent(high);
   const hook = scrubPublic(asString(data.paywall_hook, 180), 180, locale) || t("paywallHook", { rate: locale === "ru" ? highLabel.replace(".", ",") : highLabel });
@@ -212,6 +243,7 @@ function normalizeForecast(raw: unknown, locale: Locale): ModelForecast | null {
       paywall_hook: hook,
     },
     gated: {
+      extended: { variants, screens: reviewed, comparison },
       fixes,
       antipatterns: stringList(data.antipatterns, 4),
       revenue_note: asString(data.revenue_note, 400),
@@ -227,11 +259,16 @@ function stringList(value: unknown, limit: number): string[] {
     .map((item) => clip(item, 160));
 }
 
-function modelPayload(features: FeatureVector): string {
+function modelPayload(features: FeatureVector, screens: Screen[]): string {
   const { text_excerpt: pageText, ...rest } = features;
   const heroText = rest.hero.text_excerpt;
   const structured = {
     ...rest,
+    ...(screens.length && {
+      lcp: undefined,
+      notes: rest.notes.filter(note => !note.startsWith("LCP")),
+    }),
+    screens: screens.map(({ jpeg, ...info }) => info),
     hero: { ...rest.hero, text_excerpt: heroText.slice(0, 900) },
   };
   return [
@@ -255,7 +292,7 @@ function modelPayload(features: FeatureVector): string {
 
 type CallResult = { text: string; schemaUnsupported: boolean };
 
-async function callModel(user: string, mode: "json_schema" | "json_object", temperature: number, locale: Locale): Promise<CallResult> {
+async function callModel(user: string, mode: "json_schema" | "json_object", temperature: number, locale: Locale, screens: Screen[]): Promise<CallResult> {
   const apiKey = process.env.XAI_API_KEY?.trim();
   if (!apiKey) {
     throw new LlmError(
@@ -284,12 +321,15 @@ async function callModel(user: string, mode: "json_schema" | "json_object", temp
       body: JSON.stringify({
         model,
         temperature,
-        max_tokens: 2500,
+        max_tokens: 4800,
         reasoning_effort: "low",
         response_format: responseFormat,
         messages: [
           { role: "system", content: buildSystemPrompt(locale) },
-          { role: "user", content: user },
+          { role: "user", content: screens.length ? [
+            { type: "text", text: user },
+            ...screens.map(screen => ({ type: "image_url", image_url: { url: "data:image/jpeg;base64," + screen.jpeg } })),
+          ] : user },
         ],
       }),
       signal: AbortSignal.timeout(timeoutMs),
@@ -329,24 +369,24 @@ async function callModel(user: string, mode: "json_schema" | "json_object", temp
   return { text, schemaUnsupported: false };
 }
 
-export async function forecastConversion(features: FeatureVector, locale: Locale = DEFAULT_LOCALE): Promise<ModelForecast> {
-  const baseUser = modelPayload(features);
+export async function forecastConversion(features: FeatureVector, locale: Locale = DEFAULT_LOCALE, screens: Screen[] = []): Promise<ModelForecast> {
+  const baseUser = modelPayload(features, screens);
   let mode: "json_schema" | "json_object" = "json_schema";
-  let first = await callModel(baseUser, mode, 0.2, locale);
+  let first = await callModel(baseUser, mode, 0.2, locale, screens);
   if (first.schemaUnsupported) {
     mode = "json_object";
-    first = await callModel(baseUser, mode, 0.2, locale);
+    first = await callModel(baseUser, mode, 0.2, locale, screens);
   }
 
-  let forecast = safeNormalize(first.text, locale);
+  let forecast = safeNormalize(first.text, locale, screens);
   if (!forecast) {
     const retry = await callModel(
-      `${baseUser}\n\nПредыдущий ответ не прошёл проверку. Верни JSON: internal_reasoning из 4–7 строк, forecast_base как процент больше нуля, summary не пустой, четыре зоны. Без markdown.`,
+      `${baseUser}\n\nПредыдущий ответ не прошёл проверку. Верни JSON: internal_reasoning из 4–7 строк, forecast_base как процент больше нуля, summary не пустой, четыре зоны, 2–3 разные variants, три fixes со всеми полями, наблюдения по каждому приложенному снимку и comparison при двух снимках. Без markdown.`,
       mode,
       0.4,
-      locale,
+      locale, screens,
     );
-    forecast = safeNormalize(retry.text, locale);
+    forecast = safeNormalize(retry.text, locale, screens);
   }
   if (!forecast) {
     throw new LlmError(
@@ -357,9 +397,9 @@ export async function forecastConversion(features: FeatureVector, locale: Locale
   return forecast;
 }
 
-function safeNormalize(text: string, locale: Locale): ModelForecast | null {
+function safeNormalize(text: string, locale: Locale, screens: Screen[]): ModelForecast | null {
   try {
-    return normalizeForecast(extractJson(text), locale);
+    return normalizeForecast(extractJson(text), locale, screens);
   } catch {
     return null;
   }

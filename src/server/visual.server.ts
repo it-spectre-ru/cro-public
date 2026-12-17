@@ -1,0 +1,179 @@
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+import { fetch } from "undici";
+import type { Browser, Route } from "playwright-core";
+import type { Screen } from "../lib/predict-types.ts";
+import { pinnedAgent } from "./scrape.server.ts";
+import { resolvePublicUrl } from "./ssrf.server.ts";
+
+const mobileAgent =
+  "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36";
+
+// Chromium has no network namespace shared with the host. Proxy only public,
+// pinned HTTPS GETs. Never pass cookies, credentials or follow redirects here.
+function proxy(signal: AbortSignal) {
+  let remaining = 12_000_000;
+  let requests = 0;
+  let navigated = false;
+  return async (route: Route) => {
+    const req = route.request();
+    try {
+      if (
+        signal.aborted ||
+        ++requests > 75 ||
+        remaining <= 0 ||
+        req.method() !== "GET" ||
+        !["document", "stylesheet", "image", "font", "script", "xhr", "fetch"].includes(req.resourceType())
+      )
+        throw Error();
+      if (req.isNavigationRequest()) {
+        if (navigated) throw Error();
+        navigated = true;
+      }
+      const target = await resolvePublicUrl(req.url());
+      if (target.url.port) throw Error();
+      const dispatcher = pinnedAgent(target);
+      try {
+        const response = await fetch(target.url, {
+          dispatcher,
+          signal,
+          redirect: "manual",
+          headers: { "user-agent": req.headers()["user-agent"]!, accept: req.headers().accept || "*/*" },
+        });
+        if (!response.ok || !response.body) throw Error();
+        const chunks = [];
+        for await (const chunk of response.body) {
+          remaining -= chunk.length;
+          if (remaining < 0) throw Error();
+          chunks.push(chunk);
+        }
+        const headers: Record<string, string> = {};
+        for (const name of ["content-type", "access-control-allow-origin", "content-security-policy"]) {
+          const value = response.headers.get(name);
+          if (value) headers[name] = value;
+        }
+        await route.fulfill({ status: response.status, headers, body: Buffer.concat(chunks) });
+      } finally {
+        await dispatcher.destroy();
+      }
+    } catch {
+      await route.abort().catch(() => {});
+    }
+  };
+}
+
+function observe() {
+  const metrics = { lcpMs: null as number | null, cls: null as number | null };
+  Object.defineProperty(window, "__audit", { value: metrics });
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) metrics.lcpMs = Math.round(entry.startTime);
+  }).observe({ type: "largest-contentful-paint", buffered: true });
+  let first = 0,
+    last = 0,
+    sum = 0;
+  if (!PerformanceObserver.supportedEntryTypes.includes("layout-shift")) return;
+  metrics.cls = 0;
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries() as (PerformanceEntry & {
+      hadRecentInput: boolean;
+      value: number;
+    })[]) {
+      if (entry.hadRecentInput) continue;
+      const t = entry.startTime;
+      if (!sum || t - last >= 1000 || t - first >= 5000) {
+        first = t;
+        sum = 0;
+      }
+      last = t;
+      sum += entry.value;
+      metrics.cls = Math.max(metrics.cls ?? 0, sum);
+    }
+  }).observe({ type: "layout-shift", buffered: true });
+}
+
+async function capture(browser: Browser, url: string, device: Screen["device"], signal: AbortSignal) {
+  const mobile = device === "mobile";
+  const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+  const context = await browser.newContext({
+    viewport,
+    isMobile: mobile,
+    hasTouch: mobile,
+    userAgent: mobile ? mobileAgent : undefined,
+    serviceWorkers: "block",
+    acceptDownloads: false,
+  });
+  try {
+    await context.route("**/*", proxy(signal));
+    await context.addInitScript(observe);
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: "commit", timeout: 6000 });
+    await page.waitForLoadState("load", { timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(1200);
+    const data = await page.evaluate(() => {
+      const { lcpMs, cls } = (window as unknown as { __audit: Pick<Screen, "lcpMs" | "cls"> }).__audit;
+      const regions = [];
+      for (const el of document.querySelectorAll("h1,h2,button,a,input[type=submit],[role=button]")) {
+        const rect = el.getBoundingClientRect();
+        const x = Math.max(0, rect.x),
+          y = Math.max(0, rect.y);
+        const w = Math.min(innerWidth, rect.right) - x,
+          h = Math.min(innerHeight, rect.bottom) - y;
+        if (w < 20 || h < 12 || !el.contains(document.elementFromPoint(x + w / 2, y + h / 2))) continue;
+        const text = (el instanceof HTMLInputElement ? el.value : el.textContent)?.trim().slice(0, 100);
+        if (text)
+          regions.push({
+            text,
+            x: x / innerWidth,
+            y: y / innerHeight,
+            width: w / innerWidth,
+            height: h / innerHeight,
+          });
+        if (regions.length === 30) break;
+      }
+      return { regions, lcpMs, cls, text: document.body.innerText.trim().slice(0, 4000) };
+    });
+    if (!data.text || !Array.isArray(data.regions)) throw Error();
+    const jpeg = (await page.screenshot({ type: "jpeg", quality: 72, timeout: 2500 })).toString("base64");
+    const metric = (n: number | null) => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null);
+    return {
+      ...viewport,
+      device,
+      jpeg,
+      regions: data.regions,
+      lcpMs: metric(data.lcpMs),
+      cls: metric(data.cls),
+      text: data.text,
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+let busy = false;
+
+export async function inspectScreens(url: string) {
+  if (busy) return [];
+  busy = true;
+  let browser: Browser | undefined;
+  const signal = AbortSignal.timeout(14000);
+  try {
+    const dir = resolve(process.env.AUDIT_BROWSER_DIR || "browser");
+    const { chromium } = createRequire(resolve(dir, "runtime.cjs"))(
+      "playwright-core",
+    ) as typeof import("playwright-core");
+    browser = await chromium.launch({ executablePath: resolve(dir, "launch"), env: {}, timeout: 4000 });
+    signal.addEventListener("abort", () => void browser?.close(), { once: true });
+    const results = await Promise.allSettled([
+      capture(browser, url, "desktop", signal),
+      capture(browser, url, "mobile", signal),
+    ]);
+    if (results.some((result) => result.status === "rejected")) console.warn("[audit] incomplete capture");
+    return results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+  } catch {
+    console.warn("[audit] isolated browser unavailable");
+    return [];
+  } finally {
+    await browser?.close().catch(() => {});
+    busy = false;
+  }
+}

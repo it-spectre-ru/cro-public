@@ -1,14 +1,13 @@
-import type { GatedReport } from "@/lib/predict-types";
 import { REPORT_VAULT_TTL_MS } from "./constants.ts";
 
-const vault = new Map<string, { at: number; gated: GatedReport }>();
+const vault = new Map<string, { at: number }>();
 
-export function rememberGated(id: string, gated: GatedReport) {
+export function rememberGated(id: string) {
   const now = Date.now();
   for (const [key, entry] of vault) {
     if (now - entry.at > REPORT_VAULT_TTL_MS) vault.delete(key);
   }
-  vault.set(id, { at: now, gated });
+  vault.set(id, { at: now });
 }
 
 export function unlockGated(id: string): { code: "PAYMENT_REQUIRED" | "REPORT_NOT_FOUND"; message: string } {

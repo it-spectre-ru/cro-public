@@ -29,7 +29,32 @@ export type PublicReport = {
   noscript_fallback?: boolean;
 };
 
+export type Screen = {
+  device: "desktop" | "mobile";
+  width: number;
+  height: number;
+  jpeg: string;
+  lcpMs: number | null;
+  cls: number | null;
+  regions: { text: string; x: number; y: number; width: number; height: number }[];
+};
+
+export type Priority = {
+  evidence: string;
+  impact: "high" | "medium" | "low";
+  effort: "high" | "medium" | "low";
+  owner: string;
+  check: string;
+};
+
+export type ExtendedAudit = {
+  variants: { evidence: string; headline: string; cta: string }[];
+  screens: (Screen & { observation: string; focus: number })[];
+  comparison: string;
+};
+
 export type GatedFix = {
+  priority?: Priority;
   change: string;
   pattern: string;
   expected_lift: string;
@@ -37,18 +62,21 @@ export type GatedFix = {
 };
 
 export type GatedReport = {
+  extended?: ExtendedAudit;
   fixes: GatedFix[];
   antipatterns: string[];
   revenue_note: string;
 };
 
 export type ProAction = {
+  priority?: Priority;
   title: string;
   action: string;
   expected_lift: string;
 };
 
 export type ProReport = {
+  extended?: ExtendedAudit;
   unlocked_potential_cr: string;
   action_items: ProAction[];
   anti_patterns: string[];

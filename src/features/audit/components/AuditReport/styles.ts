@@ -177,6 +177,8 @@ export const Loss = styled.div`
 `;
 
 export const ProPlan = styled.div`
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: ${({ theme }) => theme.space.md}px;
   & > h3 {
