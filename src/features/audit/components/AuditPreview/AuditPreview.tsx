@@ -13,6 +13,7 @@ export function AuditPreview() {
         <p>{t("preview.source")}</p>
       </PreviewHeader>
       <Screenshot>
+        <strong>{t("preview.before")}</strong>
         <img
           src={`${import.meta.env.BASE_URL}audit-example-${locale}.png`}
           width={716}
@@ -26,10 +27,14 @@ export function AuditPreview() {
       <Summary>
         <dt>{t("preview.fixLabel")}</dt>
         <dd>
-          <q>{t("preview.fix")}</q>
+          <q>{t("intro")}</q>
+          <p>{t("preview.result")}</p>
         </dd>
         <dt>{t("preview.effectLabel")}</dt>
-        <dd>{t("preview.effect")}</dd>
+        <dd>
+          {t("preview.effect")}
+          <p>{t("preview.metric")}</p>
+        </dd>
       </Summary>
     </Preview>
   );

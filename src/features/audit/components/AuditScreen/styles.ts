@@ -37,6 +37,9 @@ export const Brand = styled.header`
 `;
 
 export const Intro = styled.section`
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   border-radius: ${({ theme }) => theme.radius.xl}px;
   padding: 26px clamp(19px, 5vw, 29px) 25px;
   background: ${({ theme }) => theme.color.night};
@@ -54,11 +57,25 @@ export const Headline = styled.h1`
 `;
 
 export const Lead = styled.p`
-  max-width: 40ch;
+  max-width: min(31ch, 84%);
   margin-top: ${({ theme }) => theme.space.md}px;
   color: ${({ theme }) => theme.color.nightMuted};
   font-size: ${({ theme }) => theme.font.body}px;
   line-height: 1.58;
+`;
+
+export const ScanGraphic = styled.canvas`
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: ${({ theme }) => theme.color.signal};
+  mask-image: linear-gradient(105deg, transparent 16%, #0002 50%, #000 79%);
+  @media (max-width: 430px) {
+    mask-image: linear-gradient(115deg, transparent 28%, #0002 60%, #000 84%);
+  }
 `;
 
 export const Form = styled.form`

@@ -3,7 +3,7 @@ import { AlertCircle, ArrowRight, ArrowUpLeft, Link2 } from "lucide-react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { APP_NAME } from "@/constants";
 import { Status } from "@/ui";
-import { useAuditScreen } from "@features/audit/hooks";
+import { useAuditScreen, useVortex } from "@features/audit/hooks";
 import { AuditPreview } from "../AuditPreview";
 import { AuditReport } from "../AuditReport";
 import { examples } from "./constants";
@@ -25,10 +25,16 @@ import {
   Progress,
   ProgressHeading,
   ProgressTrack,
+  ScanGraphic,
   Submit,
   SubmitNote,
   UrlField,
 } from "./styles";
+
+function Vortex() {
+  const ref = useVortex();
+  return <ScanGraphic ref={ref} aria-hidden="true" />;
+}
 
 export function AuditScreen() {
   const { t } = useTranslation("audit");
@@ -70,6 +76,7 @@ export function AuditScreen() {
       ) : (
         <>
           <Intro aria-labelledby="audit-title">
+            <Vortex />
             <Headline id="audit-title">{t("headline")}</Headline>
             <Lead>{t("intro")}</Lead>
           </Intro>

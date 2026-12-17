@@ -30,14 +30,12 @@ export const Screenshot = styled.figure`
   margin: 0;
   display: grid;
   gap: ${({ theme }) => theme.space.sm}px;
+  font-size: ${({ theme }) => theme.font.body}px;
 
   & img {
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 716 / 192;
-    object-fit: cover;
-    object-position: center 95%;
     border-radius: ${({ theme }) => theme.radius.md}px;
   }
 `;
@@ -48,8 +46,8 @@ export const Finding = styled.figcaption`
   border-radius: ${({ theme }) => theme.radius.sm}px;
   background: ${({ theme }) => theme.tone.low.surface};
   color: ${({ theme }) => theme.tone.low.ink};
-  font-size: ${({ theme }) => theme.font.caption}px;
-  font-weight: 700;
+  font-size: ${({ theme }) => theme.font.body}px;
+  font-weight: 600;
   line-height: 1.5;
 `;
 
@@ -72,6 +70,15 @@ export const Summary = styled.dl`
   }
 
   & q {
-    color: ${({ theme }) => theme.color.ink};
+    display: block;
+    padding: ${({ theme }) => theme.space.md}px;
+    border-radius: ${({ theme }) => theme.radius.sm}px;
+    color: ${({ theme }) => theme.tone.high.ink};
+    background: ${({ theme }) => theme.tone.high.surface};
+    font-weight: 700;
+  }
+
+  & p {
+    margin-top: ${({ theme }) => theme.space.sm}px;
   }
 `;

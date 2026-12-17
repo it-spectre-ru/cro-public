@@ -12,11 +12,13 @@
     "title": "Audit example",
     "source": "Convertly · manual review",
     "imageAlt": "An earlier version of the Convertly homepage. A red outline marks the subtitle: Audit your first screen and compare its conversion potential with your industry benchmark.",
-    "finding": "The subtitle leaves visitors guessing which fixes they’ll get in the report.",
-    "fixLabel": "Suggested rewrite",
-    "fix": "See what could be costing you leads on your first screen and which fixes to test.",
+    "finding": "An industry benchmark gives visitors a comparison, but leaves them guessing what to change on their site.",
+    "fixLabel": "After",
     "effectLabel": "Effect to test",
-    "effect": "More visitors may start an audit when they know what they’ll get. In an A/B test, measure the share who submit a URL."
+    "effect": "Seeing the benefit before clicking may make visitors more willing to try the audit.",
+    "before": "Before",
+    "result": "Visitors now know the audit will identify obstacles and suggest changes to test.",
+    "metric": "In an A/B test, we expect a higher share of visitors to submit a URL with the new wording."
   },
   "urlPlaceholder": "https://yoursite.com",
   "shopLabel": "Online store",
