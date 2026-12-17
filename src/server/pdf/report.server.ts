@@ -1,6 +1,7 @@
 import type { Locale } from "../../i18n/constants.ts";
 import type { ProReport, PublicReport } from "../../lib/predict-types.ts";
 import { benchmarks, getSegment } from "../../lib/benchmarks.ts";
+import { executiveCheck } from "./executive.ts";
 import { coral, createLayout, darkGray, gray, white } from "./layout.server";
 
 type Input = { locale: Locale; report: ProReport } & (
@@ -213,76 +214,62 @@ export async function renderReportPdf({ locale, report, site, overview }: Input)
     text(4, after, 1222, y, 630, bottom, 28, { emphasizeStart: i !== 3 });
   });
 
-  text(
-    5,
-    t("Как проверить результат\nпосле изменений", "Measuring results\nafter the changes"),
-    64,
-    128,
-    1740,
-    235,
-    72,
-    heading,
-  );
+  text(5, t("Как оценить результат", "How to measure results"), 64, 130, 1792, 183, 72, heading);
   text(
     5,
     t(
-      "МЕТРИКИ ТЕСТА  ·  ЛОГОТИПЫ ИЗ МАКЕТА ИСПОЛЬЗОВАНЫ ДЛЯ ИЛЛЮСТРАЦИИ",
-      "TEST METRICS  ·  TEMPLATE LOGOS ARE FOR ILLUSTRATION ONLY",
+      "Проверяйте по одному изменению за раз. Сравнивайте посетителей из одних и тех же источников.",
+      "Test one change at a time. Compare groups with a similar mix of visitors.",
     ),
     64,
-    325,
-    1780,
-    351,
-    28,
+    215,
+    1792,
+    274,
+    34,
     muted,
   );
-  items.slice(0, 3).forEach((item, i) => {
-    const x = [64, 694, 1324][i];
-    text(5, item.priority?.check || item.action, x, 484, 540, 566, 24, muted);
-  });
-  text(5, t("ПЛАН ВНЕДРЕНИЯ", "IMPLEMENTATION PLAN"), 64, 689, 1500, 710, 28, muted);
-  text(5, t("Команда\nпроекта", "Project\nteam"), 536, 764, 380, 820, 34, heading);
-  const labels = [
-    t("Правка", "Quick win"),
-    t("Доработка", "Section update"),
-    t("Стратегия", "Strategy"),
-  ];
+  text(5, t("Кто отвечает за изменения", "Who owns each change"), 64, 718, 1792, 764, 50, heading);
   const levels =
     locale === "ru"
       ? { high: "высокое", medium: "среднее", low: "низкое" }
       : { high: "high", medium: "medium", low: "low" };
-  const cols = [0, 2, 3];
+  const labels =
+    locale === "ru"
+      ? { low: "Быстрая правка", medium: "Доработка блока", high: "Стратегическое изменение" }
+      : { low: "Quick win", medium: "Section update", high: "Strategic change" };
   items.slice(0, 3).forEach((item, i) => {
-    const col = cols[i],
-      x = [64, 536, 1009, 1482][col],
-      p = item.priority;
+    const x = 64 + 615 * i;
+    const { question, detail } = executiveCheck(item, locale);
+    const priority = item.priority;
+    const label = priority ? labels[priority.effort] : t("Изменение", "Change");
+    text(5, `0${i + 1} · ${label}`, x, 304, 550, 335, 29, { weight: 700, color: coral });
+    text(5, question, x, 375, 552, 451, 40, { weight: 600, leading: 1.12 });
+    text(5, detail, x, 485, 552, 590, 28, { color: darkGray });
     text(
       5,
-      p ? p.owner + "\n" + t("Влияние", "Impact") + " · " + levels[p.impact] : item.title,
+      `0${i + 1} · ${priority?.owner || t("Назначьте исполнителя", "Assign an owner")}`,
       x,
-      948,
-      382,
-      990,
-      24,
-      muted,
+      806,
+      550,
+      844,
+      32,
+      heading,
     );
-    const end = [215, 0, 1200, 1750][col];
-    text(5, labels[rank[p?.effort ?? "medium"]], x, 1012, end - x, 1024, 24, muted);
-    link(5, x, 1012, end - x + 32, 3);
+    text(5, item.title, x, 889, 546, 968, 30, { color: darkGray });
+    text(
+      5,
+      priority
+        ? t("Ожидаемое влияние", "Expected impact") + " · " + levels[priority.impact]
+        : t("К плану", "View plan"),
+      x,
+      1020,
+      550,
+      1048,
+      26,
+      { weight: 600 },
+    );
+    link(5, x, 806, 550, 3);
   });
-  text(
-    5,
-    t(
-      "Сначала проверьте одну правку. Сравните результат с исходной версией при том же источнике трафика.",
-      "Test one change first. Compare with the original using traffic from the same source.",
-    ),
-    536,
-    924,
-    375,
-    1025,
-    24,
-    muted,
-  );
 
   text(6, t("Следующий шаг", "Next step"), 64, 106, 980, 136, 48, muted);
   text(
@@ -300,13 +287,39 @@ export async function renderReportPdf({ locale, report, site, overview }: Input)
     80,
     heading,
   );
+  const first = items[0];
+  const next = sample
+    ? t(
+        "Покажите части посетителей ссылку «Between sizes? Check foot length in cm». Оставьте подсказку, если товар чаще добавляют в корзину, а доля возвратов из-за размера не растёт.",
+        "Show some visitors the link “Between sizes? Check foot length in cm”. Keep it if more visits lead to cart additions without increasing the rate of size-related returns.",
+      )
+    : first
+      ? t("Ответственный за тест", "First test owner") +
+        " · " +
+        (first.priority?.owner || t("Ответственный за страницу", "Page owner")) +
+        "\n" +
+        first.action
+      : brief?.goal || "";
+  text(6, next, 64, 489, 960, 606, 32, { color: darkGray });
+  text(
+    6,
+    variants.length
+      ? t("Варианты для отдельного теста", "Copy for a separate test")
+      : t("Другие изменения", "Other changes"),
+    64,
+    667,
+    960,
+    689,
+    30,
+    { weight: 700, color: coral },
+  );
   const copy = variants.length
     ? variants.map((v) => [v.headline, v.cta])
-    : items.map((i) => [i.title, i.action]);
+    : items.slice(1).map((i) => [i.title, i.action]);
   copy.slice(0, 2).forEach(([headline, cta], i) => {
-    const y = 565 + 128 * i;
+    const y = 728 + 128 * i;
     text(6, headline, 64, y, 955, y + 18, 28, muted);
-    text(6, cta, 64, y + 50, 950, y + (i ? 225 : 82), 40, heading);
+    text(6, cta, 64, y + 50, 950, y + 82, 40, heading);
   });
   text(6, t("К разбору", "Review"), 334, 1013, 156, 1030, 28, muted);
   text(6, t("План", "Plan"), 573, 1013, 68, 1030, 28, muted);
@@ -336,13 +349,53 @@ export async function renderReportPdf({ locale, report, site, overview }: Input)
           ),
         ],
       ]
-    : items.map((item, i) => ["0" + (i + 1), item.priority?.check || item.action]);
+    : [
+        [
+          t("Внедрить", "Roll out"),
+          t(
+            "Если улучшение устойчиво и другие ключевые показатели не снизились, внедрите новую версию для всех.",
+            "If performance is consistently better and other key measures hold steady, show the new version to everyone.",
+          ),
+        ],
+        [
+          t("Продолжить тест", "Keep testing"),
+          t(
+            "Если разница пока неясна, дождитесь запланированного числа наблюдений.",
+            "If there is too little data, keep both versions running until the planned end of the test.",
+          ),
+        ],
+        [
+          t("Вернуть прежнюю версию", "Keep the original"),
+          t(
+            "Если к концу теста улучшения нет, верните прежнюю версию. При заметных потерях остановите тест раньше.",
+            "If there is no improvement or results decline, restore the original and test the next idea.",
+          ),
+        ],
+      ];
   figures.slice(0, 3).forEach(([value, caption], i) => {
-    text(6, value, 1167, [182, 544, 867][i], 650, [209, 574, 907][i], 104, {
-      ...heading,
-      color: white,
-    });
-    text(6, caption, 1167, [239, 601, 938][i], 650, [398, 728, 1020][i], 36, reversed);
+    text(
+      6,
+      value,
+      1167,
+      bench ? [182, 544, 867][i] : [159, 489, 805][i],
+      658,
+      bench ? [209, 574, 907][i] : [174, 504, 820][i],
+      bench ? 104 : 61,
+      {
+        ...heading,
+        color: white,
+      },
+    );
+    text(
+      6,
+      caption,
+      1167,
+      bench ? [239, 601, 938][i] : [225, 555, 871][i],
+      650,
+      bench ? [398, 728, 1020][i] : [382, 701, 1018][i],
+      bench ? 36 : 35,
+      reversed,
+    );
   });
   if (segment) link(6, 1167, 978, 650, new URL("https://www.littledata.io/benchmarks/" + segment));
   return doc.save();

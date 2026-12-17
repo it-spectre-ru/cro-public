@@ -203,6 +203,7 @@ function normalizeForecast(raw: unknown, locale: Locale, screens: Screen[]): Mod
         const priority = {
           evidence: asString(fix.evidence, 350),
           owner: asString(fix.owner, 80),
+          outcome: asString(fix.outcome, 100),
           check: asString(fix.check, 250),
           impact: levels.find(level => level === fix.impact),
           effort: levels.find(level => level === fix.effort),

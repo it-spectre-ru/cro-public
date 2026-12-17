@@ -45,6 +45,7 @@ export type Priority = {
   impact: "high" | "medium" | "low";
   effort: "high" | "medium" | "low";
   owner: string;
+  outcome?: string;
   check: string;
 };
 
