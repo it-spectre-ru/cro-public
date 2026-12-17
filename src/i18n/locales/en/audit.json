@@ -17,11 +17,10 @@
     "freeNow": "Free for now",
     "price": "{{price}} per audit",
     "unavailable": "Currently unavailable",
-    "plan": "3 prioritized fixes and 2–3 headline and button options. We compare desktop and mobile views when screenshots are available.",
+    "plan": "A one-page executive summary, key sections, 3 prioritized tasks and headline and button options. Includes desktop and mobile comparisons and industry top 10% thresholds where data is available.",
     "later": "Once paid access launches, each audit will cost {{price}}.",
-    "example": "Sample button rewrite in Pro",
-    "before": "“Submit”",
-    "after": "“Get a website audit”"
+    "example": "Footwear store · Anonymized product page review",
+    "open": "Open a sample Pro report"
   },
   "preview": {
     "title": "Audit example",

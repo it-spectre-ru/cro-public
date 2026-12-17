@@ -74,6 +74,10 @@ test("keeps measured screens private, validates copy and ranks fixes before expo
     } else assert.equal(typeof content, "string");
     const result = {
       internal_reasoning: ["a", "b", "c", "d"],
+      brief: {
+        goal: "Join", finding: "Private finding", metric: "Signups per visit", segment: "none",
+        blocks: ["Offer", "Proof", "Form"].map(title => ({title, evidence:"Text", friction:"Risk", example:"Change"})),
+      },
       forecast_base: "2.0%",
       summary: "Example forecast",
       variants: ["Trial", "Demo"].slice(0, ++calls === 1 ? 1 : 2).map((headline) => ({
@@ -86,7 +90,7 @@ test("keeps measured screens private, validates copy and ranks fixes before expo
       comparison: "Compare",
       fixes: ["low", "high", "high"].map((impact, i) => ({
         impact,
-        effort: i === 1 ? "high" : "low",
+        effort: ["medium","high","low"][i],
         evidence: "Evidence",
         change: "Fix " + i,
         pattern: "Example",
@@ -102,13 +106,14 @@ test("keeps measured screens private, validates copy and ranks fixes before expo
     forecast.gated.fixes.map((f) => f.change),
     ["Fix 2", "Fix 1", "Fix 0"],
   );
+  assert.equal(forecast.gated.extended?.brief?.blocks.length, 3);
   assert.equal(forecast.gated.extended?.variants.length, 2);
   assert.deepEqual(
     forecast.gated.extended?.screens.map((s) => s.focus),
     [0, -1],
   );
   assert.equal(forecast.gated.extended?.screens[1]?.lcpMs, null);
-  assert.doesNotMatch(JSON.stringify(forecast.public_report), /fixture|Compare|Fix 2/);
+  assert.doesNotMatch(JSON.stringify(forecast.public_report), /fixture|Private finding|Compare|Fix 2/);
   const fallback = await forecastConversion(features, "ru");
   assert.deepEqual(fallback.gated.extended?.screens, []);
   assert.equal(fallback.gated.extended?.comparison, "");

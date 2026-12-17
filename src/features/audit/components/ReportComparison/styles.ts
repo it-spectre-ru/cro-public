@@ -39,7 +39,10 @@ export const Comparison = styled(Panel.withComponent("section"))`
   }
 `;
 
-export const Example = styled.div`
+export const Example = styled.a`
+  display:grid;
+  gap:4px;
+  &:hover strong {text-decoration:underline;}
   padding: ${({ theme }) => theme.space.sm}px ${({ theme }) => theme.space.md}px;
   background: ${({ theme }) => theme.color.accentSoft};
   border-radius: ${({ theme }) => theme.radius.sm}px;

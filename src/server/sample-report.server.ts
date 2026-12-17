@@ -1,0 +1,189 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ExtendedPlan, buildProReportView, reportDocument } from "@features/audit";
+import { resolveLocale } from "@/i18n";
+import type { ProReport } from "@/lib/predict-types";
+
+export function sampleReport(params: URLSearchParams) {
+  const locale = resolveLocale(params.get("lang"));
+  const download = params.get("download") === "1";
+  const t = (ru: string, en: string) => (locale === "ru" ? ru : en);
+  const title = t("Pro · Карточка мужских кроссовок", "Pro · Men’s sneaker product page");
+  const report: ProReport = {
+    unlocked_potential_cr: "—",
+    anti_patterns: [],
+    ready_copy_formulas: [],
+    extended: {
+      screens: [],
+      comparison: "",
+      brief: {
+        segment: "fashion",
+        goal: t(
+          "Помочь покупателю выбрать размер повседневных кроссовок и добавить доступную пару в корзину.",
+          "Help shoppers choose a size for everyday sneakers and add an available pair to their cart.",
+        ),
+        finding: t(
+          "У модели целые размеры. Подсказка о стандартной посадке есть в справочнике, но не отвечает на вопрос покупателя с промежуточным размером. Сохраните таблицу с длиной стопы и дайте доступ к ней прямо из ряда размеров.",
+          "This model comes in whole sizes. The fit guide says most people wear their usual size, leaving half-size shoppers unsure. Keep the length chart and make it accessible from the size selector.",
+        ),
+        metric: t(
+          "Доля сеансов с добавлением пары среди сеансов с просмотром карточки. Отдельно следите за долей возвратов из-за размера среди доставленных пар.",
+          "Sessions with a pair added divided by sessions viewing the product. Monitor size-related returns per delivered pair.",
+        ),
+        blocks: [
+          {
+            title: t("Первый экран · предложение", "First screen · offer"),
+            evidence: t(
+              "В названии указаны тип обуви и материал. В описании ниже раскрыты мягкость шерсти и сценарий ежедневной носки.",
+              "The product name identifies the shoe and material. Details further down explain the softness of the wool and everyday use.",
+            ),
+            friction: t(
+              "По одному названию трудно понять, для каких прогулок подходит эта пара.",
+              "The name alone leaves shoppers guessing what the shoe is best for.",
+            ),
+            example: t(
+              "Название → «Мягкая шерсть мериноса для ежедневных прогулок» → цена → цвет → размер.",
+              "Name → “Soft merino wool for everyday walks” → price → colour → size.",
+            ),
+          },
+          {
+            title: t("Выбор размера", "Choosing a size"),
+            evidence: t(
+              "В руководстве сопоставлены US, UK и сантиметры. Между соседними значениями US шаг в один размер.",
+              "The guide maps US and UK sizes to centimetres. US options are a full size apart.",
+            ),
+            friction: t(
+              "Если привычный размер между двумя вариантами, придётся открыть справочник и запомнить соответствие.",
+              "Shoppers between sizes have to open the guide and remember the conversion.",
+            ),
+            example: t(
+              "Покажите под размерами ссылку «Между размерами? Сверьте длину стопы в см». При открытии сохраните выбранный цвет.",
+              "Place “Between sizes? Check foot length in cm” beside the sizes. Preserve the selected colour when opening the guide.",
+            ),
+          },
+          {
+            title: t("Корзина и наличие", "Cart and availability"),
+            evidence: t(
+              "В карточке предусмотрены выбор размера, добавление в корзину и уведомление о поступлении.",
+              "The page supports size selection, adding to cart and restock alerts.",
+            ),
+            friction: t(
+              "Подписка на уведомление может выглядеть тупиком для тех, кому обувь нужна сейчас.",
+              "A restock alert can feel like a dead end for shoppers who need shoes now.",
+            ),
+            example: t(
+              "Если размера нет, оставьте уведомление и предложите «Показать другие цвета в моём размере» только при наличии альтернатив.",
+              "For an unavailable size, keep the alert and offer “See other colours in my size” only when alternatives exist.",
+            ),
+          },
+        ],
+      },
+      variants: [
+        {
+          evidence: t(
+            "Для тех, кто выбирает обувь на каждый день. Проверить до выбора размера.",
+            "For everyday use. Test before size selection.",
+          ),
+          headline: "Soft merino sneakers for everyday walks",
+          cta: "Choose my size",
+        },
+        {
+          evidence: t(
+            "Для тех, кого беспокоит уход. В описании разрешена машинная стирка. Проверить после выбора размера.",
+            "For shoppers concerned about care. The page confirms machine washing. Test after size selection.",
+          ),
+          headline: "Machine-washable wool sneakers for daily wear",
+          cta: "Add my pair to cart",
+        },
+      ],
+    },
+    action_items: [
+      {
+        title: t(
+          "Подпишите ссылку на таблицу размеров в сантиметрах",
+          "Mention centimetres in the fit guide link",
+        ),
+        action: "Between sizes? Check foot length in cm",
+        expected_lift: "",
+        priority: {
+          impact: "high",
+          effort: "low",
+          owner: t("Редактор", "Copywriter"),
+          evidence: t(
+            "Короткое название справочника скрывает полезную единицу измерения.",
+            "The short guide label hides the available measurement unit.",
+          ),
+          check: t(
+            "Сравнить добавления на сеанс просмотра карточки в группах A/B. Открытия таблицы считать отдельно.",
+            "Compare adds per product session across A/B groups. Track guide opens separately.",
+          ),
+        },
+      },
+      {
+        title: t("Покажите длину стопы в строке выбора", "Show foot length inside the selector"),
+        action: t(
+          "Переключатель US / см меняет подписи размеров и сохраняет выбор. Для US 9 показать 27 см по таблице модели.",
+          "A US / cm toggle changes labels and keeps selection. Display 27 cm for US 9 per the model chart.",
+        ),
+        expected_lift: "",
+        priority: {
+          impact: "medium",
+          effort: "medium",
+          owner: t("Дизайнер и разработчик", "Designer and developer"),
+          evidence: t(
+            "Таблица и выбор размера требуют двух отдельных действий.",
+            "Looking up and choosing a size are separate steps.",
+          ),
+          check: t(
+            "Сравнить долю сеансов с выбором размера среди просмотров карточки на телефонах. Проверить совпадение всех пар значений.",
+            "Compare size-selection sessions per mobile product session. Verify every size mapping.",
+          ),
+        },
+      },
+      {
+        title: t(
+          "Свяжите выбор размера с остатками по цветам",
+          "Connect size selection to inventory by colour",
+        ),
+        action: t(
+          "Размер → доступные цвета → переход к нужной паре с сохранением размера. Если вариантов нет, предложить уведомление.",
+          "Size → available colours → matching pair with size preserved. Offer an alert when no matches exist.",
+        ),
+        expected_lift: "",
+        priority: {
+          impact: "high",
+          effort: "high",
+          owner: t("Продукт и разработка", "Product and engineering"),
+          evidence: t(
+            "Оповещение о поступлении откладывает покупку.",
+            "A restock alert postpones purchase.",
+          ),
+          check: t(
+            "Среди сеансов с недоступным размером сравнить долю заказов другой расцветки. Контролировать отмены из-за отсутствия товара.",
+            "Among sessions with an unavailable size, compare the share ordering another colour. Monitor stock-related cancellations.",
+          ),
+        },
+      },
+    ],
+  };
+  const plan = buildProReportView(report, locale, locale)!;
+  const body = renderToStaticMarkup(createElement(ExtendedPlan, { plan, locale, sample: true }));
+  const note = t(
+    "Анонимизированный ручной разбор публичной страницы · декабрь 2026. По тексту карточки, без снимков, аналитики и результатов экспериментов.",
+    "Anonymized manual review of public product copy · December 2026. No screenshots, store analytics or experiment results.",
+  );
+  const links = download
+    ? ""
+    : `<nav class="sample-actions"><a href="./">← ${t("Проверить свой сайт", "Audit your site")}</a><a href="?lang=${locale}&amp;download=1" download>${t("Скачать пример", "Download sample")}</a></nav>`;
+  return new Response(
+    reportDocument(locale, title, `<div class="meta">${note}</div>${links}${body}`),
+    {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        ...(download
+          ? { "content-disposition": `attachment; filename="convertly-sample-${locale}.html"` }
+          : {}),
+      },
+    },
+  );
+}

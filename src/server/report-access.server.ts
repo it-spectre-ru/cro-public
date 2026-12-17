@@ -31,7 +31,7 @@ export function downloadAuditReport(audit: StoredAudit, lang: string | null): Re
   const view = buildAuditReportView(audit.publicReport, audit.targetUrl, locale)!;
   const proView = buildProReportView(pro, view.contentLocale, locale)!;
   const safeHost = view.host.replace(/[^a-z0-9.-]+/gi, "_");
-  const extendedHtml = renderToStaticMarkup(createElement(ExtendedPlan, { plan: proView, locale }));
+  const extendedHtml = renderToStaticMarkup(createElement(ExtendedPlan, { plan: proView, locale, forecast: view.predictedDisplay }));
   return new Response(buildProPlanHtml(view, proView, audit.targetUrl, locale, extendedHtml), {
     headers: {
       ...headers,

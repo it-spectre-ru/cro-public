@@ -48,7 +48,16 @@ export type Priority = {
   check: string;
 };
 
+export type Brief = {
+  goal: string;
+  finding: string;
+  metric: string;
+  segment?: import("./benchmarks.ts").Segment;
+  blocks: { title: string; evidence: string; friction: string; example: string }[];
+};
+
 export type ExtendedAudit = {
+  brief?: Brief;
   variants: { evidence: string; headline: string; cta: string }[];
   screens: (Screen & { observation: string; focus: number })[];
   comparison: string;

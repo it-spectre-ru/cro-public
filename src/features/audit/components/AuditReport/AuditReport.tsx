@@ -211,7 +211,7 @@ export function AuditReport({ report, delivery, resultRef, onReset, pro, onUnloc
         {proView ? (
           <ProPlan className="pro-print">
             <h3>{t("proPotential", { rate: proView.unlockedPotentialCr })}</h3>
-            <ExtendedPlan plan={proView} locale={locale} />
+            <ExtendedPlan plan={proView} locale={locale} forecast={viewModel.predictedDisplay} />
             {!proView.extended && proView.actionItems.map((item) => (
               <ProItem as="article" key={item.key} lang={viewModel.contentLocale}>
                 <h4>{item.title}</h4>

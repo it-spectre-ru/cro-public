@@ -1,9 +1,10 @@
+import { resolveLocale } from "@/i18n";
 import type { ReportOffer } from "@/lib/predict-types";
 import { useTranslation } from "react-i18next";
 import { Comparison, Example } from "./styles";
 
 export function ReportComparison({ offer }: { offer: ReportOffer }) {
-  const { t } = useTranslation("audit", { keyPrefix: "comparison" });
+  const { t, i18n } = useTranslation("audit", { keyPrefix: "comparison" });
 
   return (
     <Comparison aria-labelledby="report-comparison">
@@ -16,7 +17,11 @@ export function ReportComparison({ offer }: { offer: ReportOffer }) {
         <dt>
           {t("pro")}
           <span>
-            {offer.free ? t("freeNow") : offer.price ? t("price", { price: offer.price }) : t("unavailable")}
+            {offer.free
+              ? t("freeNow")
+              : offer.price
+                ? t("price", { price: offer.price })
+                : t("unavailable")}
           </span>
         </dt>
         <dd>
@@ -24,11 +29,11 @@ export function ReportComparison({ offer }: { offer: ReportOffer }) {
           {offer.free && <small>{t("later", { price: offer.price })}</small>}
         </dd>
       </dl>
-      <Example>
+      <Example
+        href={`${import.meta.env.BASE_URL}example-report?lang=${resolveLocale(i18n.language)}`}
+      >
         <span>{t("example")}</span>
-        <p>
-          {t("before")} <span aria-hidden="true">→</span> <strong>{t("after")}</strong>
-        </p>
+        <strong>{t("open")} →</strong>
       </Example>
     </Comparison>
   );

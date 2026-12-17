@@ -1,3 +1,4 @@
+import { getSegment } from "../lib/benchmarks.ts";
 import { getLocaleInstance, type Locale } from "../i18n/index.ts";
 import { DEFAULT_LOCALE } from "../i18n/constants.ts";
 import { ZONE_STATUS_KEYS, ZONE_TITLE_KEYS } from "../i18n/report-keys.ts";
@@ -177,6 +178,22 @@ function normalizeForecast(raw: unknown, locale: Locale, screens: Screen[]): Mod
       },
   );
 
+  const rawBrief = data.brief as Record<string, unknown> | undefined;
+  if (!rawBrief || !Array.isArray(rawBrief.blocks)) return null;
+  const brief = {
+    goal: asString(rawBrief.goal, 180),
+    finding: asString(rawBrief.finding, 350),
+    metric: asString(rawBrief.metric, 200),
+    segment: getSegment(rawBrief.segment),
+    blocks: rawBrief.blocks.slice(0,4).map(block => ({
+      title: asString(block?.title, 80),
+      evidence: asString(block?.evidence, 260),
+      friction: asString(block?.friction, 280),
+      example: asString(block?.example, 320),
+    })).filter(block => Object.values(block).every(Boolean)),
+  };
+  if (!brief.goal || !brief.finding || !brief.metric || brief.blocks.length < 3) return null;
+
   const fixes = Array.isArray(data.fixes)
     ? data.fixes.slice(0, 3).flatMap((item): GatedFix[] => {
         if (!item || typeof item !== "object") return [];
@@ -191,12 +208,12 @@ function normalizeForecast(raw: unknown, locale: Locale, screens: Screen[]): Mod
           effort: levels.find(level => level === fix.effort),
         };
         const { impact, effort } = priority;
-        if (!change || !priority.evidence || !priority.owner || !priority.check || !impact || !effort) return [];
+        if (!change || !asString(fix.pattern, 320) || !priority.evidence || !priority.owner || !priority.check || !impact || !effort) return [];
         return [
           {
             priority: { ...priority, impact, effort },
             change,
-            pattern: asString(fix.pattern, 180),
+            pattern: asString(fix.pattern, 320),
             expected_lift: asString(fix.expected_lift, 80),
             do_not: asString(fix.do_not, 180),
           },
@@ -221,7 +238,7 @@ function normalizeForecast(raw: unknown, locale: Locale, screens: Screen[]): Mod
     return { ...screen, observation: asString(review?.observation, 460), focus };
   });
   const comparison = screens.length === 2 ? asString(data.comparison, 650) : "";
-  if (variants.length < 2 || fixes.length !== 3 || reviewed.some(s => !s.observation) ||
+  if (variants.length < 2 || fixes.length !== 3 || new Set(fixes.map(fix => fix.priority?.effort)).size !== 3 || reviewed.some(s => !s.observation) ||
       (screens.length === 2 && !comparison)) return null;
 
   const highLabel = formatPercent(high);
@@ -243,7 +260,7 @@ function normalizeForecast(raw: unknown, locale: Locale, screens: Screen[]): Mod
       paywall_hook: hook,
     },
     gated: {
-      extended: { variants, screens: reviewed, comparison },
+      extended: { brief, variants, screens: reviewed, comparison },
       fixes,
       antipatterns: stringList(data.antipatterns, 4),
       revenue_note: asString(data.revenue_note, 400),
@@ -321,7 +338,7 @@ async function callModel(user: string, mode: "json_schema" | "json_object", temp
       body: JSON.stringify({
         model,
         temperature,
-        max_tokens: 4800,
+        max_tokens: 6200,
         reasoning_effort: "low",
         response_format: responseFormat,
         messages: [

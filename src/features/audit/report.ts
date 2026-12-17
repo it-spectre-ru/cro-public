@@ -81,8 +81,8 @@ export function buildProReportView(pro: ProReport | null, contentLocale: Locale,
     actionItems: pro.action_items.map((item) => ({
       priority: item.priority,
       key: item.title,
-      title: readerText(item.title, contentLocale),
-      action: readerText(item.action, contentLocale),
+      title: item.title,
+      action: item.action,
       expectedLift: item.expected_lift ? readerText(item.expected_lift, contentLocale) : null,
     })),
     antiPatterns: pro.anti_patterns.map((item) => ({
@@ -124,42 +124,55 @@ export function buildProPlanHtml(
   const formulasHtml = proView.readyCopyFormulas
     .map((item) => `<li lang="${viewModel.contentLocale}">${escapeHtml(item.text)}</li>`)
     .join("");
-  return `<!doctype html>
-<html lang="${locale}">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${escapeHtml(APP_NAME)} — ${escapeHtml(t("exportTitle"))} — ${escapeHtml(viewModel.host)}</title>
-<style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #18181b; max-width: 780px; margin: 32px auto; padding: 0 20px; line-height: 1.55; }
-  h1 { font-size: 24px; margin-bottom: 4px; }
-  h2 { font-size: 18px; margin-top: 28px; border-bottom: 1px solid #e4e4e7; padding-bottom: 6px; }
-  h3 { font-size: 15px; margin: 0 0 6px; }
-  .meta { color: #52525b; font-size: 14px; margin-bottom: 20px; }
-  .kpi { background: #f4f4f5; border-radius: 10px; padding: 14px 18px; margin: 16px 0; }
-  .card { border: 1px solid #e4e4e7; border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
-  .lift { color: #0f766e; font-weight: 600; margin-top: 6px; }
-  ul { padding-left: 20px; }
-  li { margin-bottom: 8px; }
-  @media print { body { margin: 0; } }
-</style>
-</head>
-<body>
-  <img src="${escapeHtml(convertlyLogo)}" alt="${escapeHtml(APP_NAME)}" width="162" height="38" />
-  <h1>${escapeHtml(t("exportTitle"))} — ${escapeHtml(viewModel.host)}</h1>
-  <div class="meta">URL: ${escapeHtml(inputUrl)} · ${escapeHtml(t("exportCategory"))}: <span lang="${viewModel.contentLocale}">${escapeHtml(viewModel.categoryLabel)}</span></div>
+  return reportDocument(
+    locale,
+    t("exportTitle") + " — " + viewModel.host,
+    `  <div class="meta">URL: ${escapeHtml(inputUrl)} · ${escapeHtml(t("exportCategory"))}: <span lang="${viewModel.contentLocale}">${escapeHtml(viewModel.categoryLabel)}</span></div>
   <div class="kpi">
     <strong>${escapeHtml(t("exportEstimate"))}:</strong> ${escapeHtml(viewModel.predictedDisplay)} &nbsp;|&nbsp;
     <strong>${escapeHtml(t("exportPotential"))}:</strong> ${escapeHtml(proView.unlockedPotentialCr)}
     ${viewModel.nicheMedianDisplay ? `&nbsp;|&nbsp; <strong>${escapeHtml(t("benchmark"))}:</strong> ${escapeHtml(viewModel.nicheMedianDisplay)}` : ""}
   </div>
-  <p>${escapeHtml(viewModel.verdict)}</p>
+  ${proView.extended?.brief ? extendedHtml : `<p>${escapeHtml(viewModel.verdict)}</p>`}
   <h2>${escapeHtml(t("exportDiagnosis"))}</h2>
   ${zonesHtml}
-  <h2>${escapeHtml(t("exportPlan"))}</h2>
-  ${extendedHtml || actionsHtml}
+  ${
+    proView.extended?.brief
+      ? ""
+      : `<h2>${escapeHtml(t("exportPlan"))}</h2>
+  ${extendedHtml || actionsHtml}`
+  }
   ${antiHtml ? `<h2>${escapeHtml(t("antiPatterns"))}</h2><ul>${antiHtml}</ul>` : ""}
   ${formulasHtml ? `<h2>${escapeHtml(t("copyFormulas"))}</h2><ul>${formulasHtml}</ul>` : ""}
+`,
+  );
+}
+
+export function reportDocument(locale: Locale, title: string, content: string) {
+  return `<!doctype html>
+<html lang="${locale}">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${escapeHtml(APP_NAME)} — ${escapeHtml(title)}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #18181b; max-width: 780px; margin: 32px auto; padding: 0 20px; line-height: 1.55; }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  h2 { font-size: 18px; margin-top: 28px; border-bottom: 1px solid #e4e4e7; padding-bottom: 6px; }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  .meta { overflow-wrap:anywhere; color: #52525b; font-size: 14px; margin-bottom: 20px; }
+  .kpi { background: #f4f4f5; border-radius: 10px; padding: 14px 18px; margin: 16px 0; }
+  .card { border: 1px solid #e4e4e7; border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+  .lift { color: #0f766e; font-weight: 600; margin-top: 6px; }
+  ul { padding-left: 20px; }
+  li { margin-bottom: 8px; }
+  .sample-actions {display:flex;gap:20px;flex-wrap:wrap;margin:16px 0} a {color:#11685f} h2,h3,h4 {break-after:avoid} .card {break-inside:avoid} @media print { .sample-actions {display:none} body { margin: 0; } }
+</style>
+</head>
+<body>
+  <img src="${escapeHtml(convertlyLogo)}" alt="${escapeHtml(APP_NAME)}" width="162" height="38" />
+  <h1>${escapeHtml(title)}</h1>
+  ${content}
 </body>
 </html>`;
 }
