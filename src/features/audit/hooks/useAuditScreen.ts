@@ -158,6 +158,11 @@ export function useAuditScreen() {
     setClientError(null);
   }
 
+  function selectExample(value: string) {
+    changeUrl(value);
+    inputRef.current?.focus();
+  }
+
   const unlockReport = useCallback(
     (unlockedPro: ProReport, auditId: string, downloadUrl: string) => {
       setReport((current) =>
@@ -183,6 +188,7 @@ export function useAuditScreen() {
   return {
     url,
     changeUrl,
+    selectExample,
     phase,
     report,
     pro,

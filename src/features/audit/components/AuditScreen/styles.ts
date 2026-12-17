@@ -37,9 +37,6 @@ export const Brand = styled.header`
 `;
 
 export const Intro = styled.section`
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
   border-radius: ${({ theme }) => theme.radius.xl}px;
   padding: 26px clamp(19px, 5vw, 29px) 25px;
   background: ${({ theme }) => theme.color.night};
@@ -57,25 +54,11 @@ export const Headline = styled.h1`
 `;
 
 export const Lead = styled.p`
-  max-width: min(31ch, 84%);
+  max-width: 40ch;
   margin-top: ${({ theme }) => theme.space.md}px;
   color: ${({ theme }) => theme.color.nightMuted};
   font-size: ${({ theme }) => theme.font.body}px;
   line-height: 1.58;
-`;
-
-export const ScanGraphic = styled.canvas`
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  color: ${({ theme }) => theme.color.signal};
-  mask-image: linear-gradient(105deg, transparent 16%, #0002 50%, #000 79%);
-  @media (max-width: 430px) {
-    mask-image: linear-gradient(115deg, transparent 28%, #0002 60%, #000 84%);
-  }
 `;
 
 export const Form = styled.form`
@@ -115,6 +98,12 @@ export const Submit = styled(Button)`
   }
 `;
 
+export const SubmitNote = styled.p`
+  color: ${({ theme }) => theme.color.muted};
+  font-size: ${({ theme }) => theme.font.caption}px;
+  text-align: center;
+`;
+
 export const Examples = styled.section`
   margin-top: ${({ theme }) => theme.space.xl}px;
   & > h2 {
@@ -144,7 +133,9 @@ export const ExampleButton = styled.button`
   color: ${({ theme }) => theme.color.ink};
   background: ${({ theme }) => theme.color.surface};
   ${focusRing};
-  transition: box-shadow 180ms ease-out, transform 180ms ease-out;
+  transition:
+    box-shadow 180ms ease-out,
+    transform 180ms ease-out;
   @media (hover: hover) and (pointer: fine) {
     &:hover {
       box-shadow: 0 5px 14px ${({ theme }) => rgba(theme.color.ink, 0.08)};
@@ -167,7 +158,9 @@ export const ExampleButton = styled.button`
     transition-duration: 90ms;
   }
   @media (prefers-reduced-motion: reduce) {
-    &, &:hover, &:active {
+    &,
+    &:hover,
+    &:active {
       transform: none;
       transition: none;
     }
@@ -198,9 +191,12 @@ export const ExampleIcon = styled.span`
   width: 32px;
   height: 32px;
   overflow: hidden;
-  &::before, & > svg {
+  &::before,
+  & > svg {
     grid-area: 1 / 1;
-    transition: transform 230ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease-out;
+    transition:
+      transform 230ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 150ms ease-out;
     @media (prefers-reduced-motion: reduce) {
       transition: none;
     }
@@ -300,13 +296,4 @@ export const Message = styled(Panel)`
     flex-shrink: 0;
     margin-top: 2px;
   }
-`;
-
-export const ScreenFooter = styled.footer`
-  margin-top: ${({ theme }) => theme.space.xl}px;
-  padding-top: ${({ theme }) => theme.space.md}px;
-  border-top: 1px solid ${({ theme }) => theme.color.line};
-  color: ${({ theme }) => theme.color.muted};
-  font-size: ${({ theme }) => theme.font.caption}px;
-  line-height: 1.55;
 `;

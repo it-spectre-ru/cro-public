@@ -3,7 +3,8 @@ import { AlertCircle, ArrowRight, ArrowUpLeft, Link2 } from "lucide-react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { APP_NAME } from "@/constants";
 import { Status } from "@/ui";
-import { useAuditScreen, useVortex } from "@features/audit/hooks";
+import { useAuditScreen } from "@features/audit/hooks";
+import { AuditPreview } from "../AuditPreview";
 import { AuditReport } from "../AuditReport";
 import { examples } from "./constants";
 import {
@@ -24,22 +25,17 @@ import {
   Progress,
   ProgressHeading,
   ProgressTrack,
-  ScanGraphic,
-  ScreenFooter,
   Submit,
+  SubmitNote,
   UrlField,
 } from "./styles";
-
-function Vortex() {
-  const ref = useVortex();
-  return <ScanGraphic ref={ref} aria-hidden="true" />;
-}
 
 export function AuditScreen() {
   const { t } = useTranslation("audit");
   const {
     url,
     changeUrl,
+    selectExample,
     phase,
     report,
     pro,
@@ -74,7 +70,6 @@ export function AuditScreen() {
       ) : (
         <>
           <Intro aria-labelledby="audit-title">
-            <Vortex />
             <Headline id="audit-title">{t("headline")}</Headline>
             <Lead>{t("intro")}</Lead>
           </Intro>
@@ -99,61 +94,37 @@ export function AuditScreen() {
                 >
                   <span style={{ width: analysis.percent + "%" }} />
                 </ProgressTrack>
-                <Status>{t("duration")}</Status>
               </Progress>
             ) : (
-              <>
-                <FormFields>
-                  <FieldLabel htmlFor="page-url">{t("urlLabel")}</FieldLabel>
-                  <InputWrap>
-                    <Link2 size={18} aria-hidden="true" />
-                    <UrlField
-                      ref={inputRef}
-                      id="page-url"
-                      name="url"
-                      type="url"
-                      inputMode="url"
-                      autoComplete="url"
-                      spellCheck={false}
-                      placeholder={t("urlPlaceholder")}
-                      value={url}
-                      aria-invalid={Boolean(clientError)}
-                      aria-describedby={clientError ? "url-error" : undefined}
-                      onChange={(event) => changeUrl(event.currentTarget.value)}
-                    />
-                  </InputWrap>
-                  {clientError && (
-                    <Status role="alert" id="url-error">
-                      {clientError}
-                    </Status>
-                  )}
-                  <Submit type="submit">
-                    {t("submit")} <ArrowRight size={17} aria-hidden="true" />
-                  </Submit>
-                </FormFields>
-
-                <Examples aria-labelledby="examples-title">
-                  <h2 id="examples-title">{t("examples")}</h2>
-                  <ExampleGrid>
-                    {examples.map(({ label, hint, url: exampleUrl, tone, Icon }) => (
-                      <ExampleButton
-                        key={exampleUrl}
-                        type="button"
-                        onClick={() => changeUrl(exampleUrl)}
-                      >
-                        <ExampleIcon data-tone={tone}>
-                          <Icon size={16} aria-hidden="true" />
-                          <ArrowUpLeft size={18} aria-hidden="true" />
-                        </ExampleIcon>
-                        <span>
-                          <strong>{t(label)}</strong>
-                          <small>{t(hint)}</small>
-                        </span>
-                      </ExampleButton>
-                    ))}
-                  </ExampleGrid>
-                </Examples>
-              </>
+              <FormFields>
+                <FieldLabel htmlFor="page-url">{t("urlLabel")}</FieldLabel>
+                <InputWrap>
+                  <Link2 size={18} aria-hidden="true" />
+                  <UrlField
+                    ref={inputRef}
+                    id="page-url"
+                    name="url"
+                    type="url"
+                    inputMode="url"
+                    autoComplete="url"
+                    spellCheck={false}
+                    placeholder={t("urlPlaceholder")}
+                    value={url}
+                    aria-invalid={Boolean(clientError)}
+                    aria-describedby={clientError ? "url-error" : undefined}
+                    onChange={(event) => changeUrl(event.currentTarget.value)}
+                  />
+                </InputWrap>
+                {clientError && (
+                  <Status role="alert" id="url-error">
+                    {clientError}
+                  </Status>
+                )}
+                <Submit type="submit">
+                  {t("submit")} <ArrowRight size={17} aria-hidden="true" />
+                </Submit>
+                <SubmitNote>{t("noCardRequired")}</SubmitNote>
+              </FormFields>
             )}
           </Form>
 
@@ -167,7 +138,32 @@ export function AuditScreen() {
             </Message>
           )}
 
-          <ScreenFooter>{t("footer")}</ScreenFooter>
+          {phase === "idle" && !confirming && (
+            <>
+              <AuditPreview />
+              <Examples aria-labelledby="examples-title">
+                <h2 id="examples-title">{t("examples")}</h2>
+                <ExampleGrid>
+                  {examples.map(({ label, host, url: exampleUrl, tone, Icon }) => (
+                    <ExampleButton
+                      key={exampleUrl}
+                      type="button"
+                      onClick={() => selectExample(exampleUrl)}
+                    >
+                      <ExampleIcon data-tone={tone}>
+                        <Icon size={16} aria-hidden="true" />
+                        <ArrowUpLeft size={18} aria-hidden="true" />
+                      </ExampleIcon>
+                      <span>
+                        <strong>{t(label)}</strong>
+                        <small>{host}</small>
+                      </span>
+                    </ExampleButton>
+                  ))}
+                </ExampleGrid>
+              </Examples>
+            </>
+          )}
         </>
       )}
     </Page>

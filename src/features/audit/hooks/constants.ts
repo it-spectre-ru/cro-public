@@ -1,6 +1,6 @@
 export const STATUS_STEPS = [
   { at: 0, key: "progressScan" },
-  { at: 3, key: "progressCompare" },
+  { at: 3, key: "progressReview" },
   { at: 6, key: "progressEstimate" },
   { at: 9, key: "progressFinalize" },
 ] as const;
