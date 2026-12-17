@@ -379,7 +379,7 @@ export async function handleAuditStatus(auditId: string, query: URLSearchParams)
     );
   }
   if (query.get("download") === "1") {
-    return downloadAuditReport(audit, query.get("lang"));
+    return downloadAuditReport(audit, query.get("lang"), query.get("format") === "html");
   }
 
   const orderId = query.get("order_id");

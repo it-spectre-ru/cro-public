@@ -245,9 +245,14 @@ export function AuditReport({ report, delivery, resultRef, onReset, pro, onUnloc
             )}
             <ProActions>
               {downloadUrl && (
-                <DownloadButton data-block href={downloadUrl} download>
-                  {t("download")}
-                </DownloadButton>
+                <>
+                  <DownloadButton data-block href={downloadUrl} download>
+                    {t("download")}
+                  </DownloadButton>
+                  <DownloadButton data-block data-variant="secondary" href={downloadUrl + "&format=html"} download>
+                    {t("downloadHtml")}
+                  </DownloadButton>
+                </>
               )}
               <Button type="button" data-block data-variant="secondary" onClick={printProPlan}>
                 {t("print")}
@@ -334,9 +339,14 @@ export function AuditReport({ report, delivery, resultRef, onReset, pro, onUnloc
                 </Button>
               </PaymentPanel>
             ) : downloadUrl ? (
-              <DownloadButton data-block href={downloadUrl} download>
-                {t("getPlan")} <ArrowRight size={16} aria-hidden="true" />
-              </DownloadButton>
+              <>
+                <DownloadButton data-block href={downloadUrl} download>
+                  {t("getPlan")} <ArrowRight size={16} aria-hidden="true" />
+                </DownloadButton>
+                <DownloadButton data-block data-variant="secondary" href={downloadUrl + "&format=html"} download>
+                  {t("downloadHtml")}
+                </DownloadButton>
+              </>
             ) : (
               <>
                 <Button type="button" data-block disabled={paying} onClick={handleCheckout}>

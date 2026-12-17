@@ -4,7 +4,7 @@ import { ExtendedPlan, buildProReportView, reportDocument } from "@features/audi
 import { resolveLocale } from "@/i18n";
 import type { ProReport } from "@/lib/predict-types";
 
-export function sampleReport(params: URLSearchParams) {
+export async function sampleReport(params: URLSearchParams) {
   const locale = resolveLocale(params.get("lang"));
   const download = params.get("download") === "1";
   const t = (ru: string, en: string) => (locale === "ru" ? ru : en);
@@ -27,7 +27,7 @@ export function sampleReport(params: URLSearchParams) {
           "This model comes in whole sizes. The fit guide says most people wear their usual size, leaving half-size shoppers unsure. Keep the length chart and make it accessible from the size selector.",
         ),
         metric: t(
-          "Доля сеансов с добавлением пары среди сеансов с просмотром карточки. Отдельно следите за долей возвратов из-за размера среди доставленных пар.",
+          "Измерьте, в какой доле сеансов с просмотром карточки товар добавили в корзину. Следите за возвратами из-за размера.",
           "Sessions with a pair added divided by sessions viewing the product. Monitor size-related returns per delivered pair.",
         ),
         blocks: [
@@ -53,7 +53,7 @@ export function sampleReport(params: URLSearchParams) {
               "The guide maps US and UK sizes to centimetres. US options are a full size apart.",
             ),
             friction: t(
-              "Если привычный размер между двумя вариантами, придётся открыть справочник и запомнить соответствие.",
+              "Без таблицы трудно сопоставить размер US с длиной стопы.",
               "Shoppers between sizes have to open the guide and remember the conversion.",
             ),
             example: t(
@@ -68,7 +68,7 @@ export function sampleReport(params: URLSearchParams) {
               "The page supports size selection, adding to cart and restock alerts.",
             ),
             friction: t(
-              "Подписка на уведомление может выглядеть тупиком для тех, кому обувь нужна сейчас.",
+              "Покупатель, которому нужна обувь сейчас, может уйти.",
               "A restock alert can feel like a dead end for shoppers who need shoes now.",
             ),
             example: t(
@@ -100,7 +100,7 @@ export function sampleReport(params: URLSearchParams) {
     action_items: [
       {
         title: t(
-          "Подпишите ссылку на таблицу размеров в сантиметрах",
+          "Укажите в ссылке, что в таблице есть длина стопы",
           "Mention centimetres in the fit guide link",
         ),
         action: "Between sizes? Check foot length in cm",
@@ -114,7 +114,7 @@ export function sampleReport(params: URLSearchParams) {
             "The short guide label hides the available measurement unit.",
           ),
           check: t(
-            "Сравнить добавления на сеанс просмотра карточки в группах A/B. Открытия таблицы считать отдельно.",
+            "Сравните доли добавлений в корзину в группах A и B. Отдельно считайте открытия таблицы.",
             "Compare adds per product session across A/B groups. Track guide opens separately.",
           ),
         },
@@ -135,7 +135,7 @@ export function sampleReport(params: URLSearchParams) {
             "Looking up and choosing a size are separate steps.",
           ),
           check: t(
-            "Сравнить долю сеансов с выбором размера среди просмотров карточки на телефонах. Проверить совпадение всех пар значений.",
+            "Проверьте, как часто на телефоне выбирают размер после просмотра карточки.",
             "Compare size-selection sessions per mobile product session. Verify every size mapping.",
           ),
         },
@@ -159,13 +159,17 @@ export function sampleReport(params: URLSearchParams) {
             "A restock alert postpones purchase.",
           ),
           check: t(
-            "Среди сеансов с недоступным размером сравнить долю заказов другой расцветки. Контролировать отмены из-за отсутствия товара.",
+            "Если размера нет, измерьте долю заказов другого цвета. Отслеживайте отмены из-за отсутствия товара.",
             "Among sessions with an unavailable size, compare the share ordering another colour. Monitor stock-related cancellations.",
           ),
         },
       },
     ],
   };
+  if (download && params.get("format") !== "html") {
+    const { pdfDownload } = await import("./pdf/report.server");
+    return pdfDownload({ locale, report }, `convertly-sample-${locale}`);
+  }
   const plan = buildProReportView(report, locale, locale)!;
   const body = renderToStaticMarkup(createElement(ExtendedPlan, { plan, locale, sample: true }));
   const note = t(
@@ -174,7 +178,7 @@ export function sampleReport(params: URLSearchParams) {
   );
   const links = download
     ? ""
-    : `<nav class="sample-actions"><a href="./">← ${t("Проверить свой сайт", "Audit your site")}</a><a href="?lang=${locale}&amp;download=1" download>${t("Скачать пример", "Download sample")}</a></nav>`;
+    : `<nav class="sample-actions"><a href="./">← ${t("Проверить свой сайт", "Audit your site")}</a><a href="?lang=${locale}&amp;download=1" download>${t("Скачать PDF", "Download PDF")}</a><a href="?lang=${locale}&amp;download=1&amp;format=html" download>${t("Скачать HTML", "Download HTML")}</a></nav>`;
   return new Response(
     reportDocument(locale, title, `<div class="meta">${note}</div>${links}${body}`),
     {

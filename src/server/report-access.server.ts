@@ -20,7 +20,7 @@ export function reportDownloadUrl(auditId: string): string {
   return `${import.meta.env.BASE_URL}api/v1/audits/${encodeURIComponent(auditId)}?download=1`;
 }
 
-export function downloadAuditReport(audit: StoredAudit, lang: string | null): Response {
+export async function downloadAuditReport(audit: StoredAudit, lang: string | null, html = false): Promise<Response> {
   const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
   if (!audit.isPaid && !freeReportDownloads()) {
     return Response.json({ error: { code: "PAYMENT_REQUIRED" } }, { status: 403, headers });
@@ -31,6 +31,10 @@ export function downloadAuditReport(audit: StoredAudit, lang: string | null): Re
   const view = buildAuditReportView(audit.publicReport, audit.targetUrl, locale)!;
   const proView = buildProReportView(pro, view.contentLocale, locale)!;
   const safeHost = view.host.replace(/[^a-z0-9.-]+/gi, "_");
+  if (!html) {
+    const { pdfDownload } = await import("./pdf/report.server");
+    return pdfDownload({ locale, report: pro, site: view.host, overview: audit.publicReport }, `${APP_NAME.toLowerCase()}-pro-audit-${safeHost}`);
+  }
   const extendedHtml = renderToStaticMarkup(createElement(ExtendedPlan, { plan: proView, locale, forecast: view.predictedDisplay }));
   return new Response(buildProPlanHtml(view, proView, audit.targetUrl, locale, extendedHtml), {
     headers: {
