@@ -2,6 +2,14 @@ import { resolveLocale } from "../i18n/locale.ts";
 import type { PredictEvent, PredictResponse } from "@/lib/predict-types";
 import { STEP_MESSAGES } from "./constants.ts";
 import { runPrediction, statusFor } from "./pipeline.server.ts";
+import { freeReportDownloads, reportDownloadUrl } from "./report-access.server.ts";
+
+function withDownload(result: PredictResponse): PredictResponse {
+  return {
+    ...result,
+    download_url: result.report_id && freeReportDownloads() ? reportDownloadUrl(result.report_id) : null,
+  };
+}
 
 function clientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -49,7 +57,7 @@ export async function handlePredictRequest(request: Request): Promise<Response> 
     const ip = clientIp(request);
     if (!accept.includes("application/x-ndjson")) {
       const result = await runPrediction(url, ip, undefined, locale);
-      return Response.json(result, {
+      return Response.json(withDownload(result), {
         status: result.error ? statusFor(result.error.code) : 200,
         headers: { "cache-control": "no-store" },
       });
@@ -68,7 +76,7 @@ export async function handlePredictRequest(request: Request): Promise<Response> 
           if (!controller.desiredSize && controller.desiredSize !== 0) {
             /* closed */
           }
-          send({ type: "result", payload: result });
+          send({ type: "result", payload: withDownload(result) });
         } catch (error) {
           console.error("[predict] stream failed", error);
           send({

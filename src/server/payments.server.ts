@@ -1,18 +1,17 @@
-import { resolveLocale } from "../i18n/locale.ts";
 import { env } from "@/lib/env.server";
 import type { AuditStatus } from "@/lib/predict-types";
-import { getAudit, markAuditPaid, type StoredAudit } from "./audits.server.ts";
+import { getAudit, hasPstOrder, markAuditPaid, recentPstOrders, savePstOrder, type StoredAudit } from "./audits.server.ts";
 import { PRO_AMOUNT_CENTS, PST_API_BASE_DEFAULT } from "./constants.ts";
 import {
   hasPstSignatures,
   isAuditId,
   parsePstPublicOrderNotice,
-  readPaidNotice,
   verifyGenericSignature,
   verifyPstSignatures,
   verifyStripeSignature,
 } from "./payment-signature.ts";
 import { toProReport } from "./pro-report.ts";
+import { downloadAuditReport, freeReportDownloads, paymentsEnabled, reportDownloadUrl } from "./report-access.server.ts";
 
 export { hasPstSignatures, verifyGenericSignature, verifyPstSignatures, verifyStripeSignature };
 
@@ -32,18 +31,21 @@ export function publicAudit(audit: StoredAudit): AuditStatus {
     is_paid: audit.isPaid,
     free_report: audit.publicReport,
     pro_report: audit.isPaid ? toProReport(audit.publicReport, audit.gated) : null,
+    download_url: audit.isPaid || freeReportDownloads() ? reportDownloadUrl(audit.id) : null,
   };
 }
 
-function originOf(request: Request): string {
-  const url = new URL(request.url);
-  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || url.protocol.replace(":", "");
-  const host = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || request.headers.get("host") || url.host;
-  return `${proto}://${host}`;
-}
-
-function pstApiBase(): string {
-  return (env("PST_API_BASE_URL") ?? PST_API_BASE_DEFAULT).replace(/\/+$/, "");
+function pstConfig() {
+  const secret = env("PST_SECRET_KEY")?.replace(/^Bearer\s+/i, "").trim();
+  const merchantUuid = env("PST_MERCHANT_UUID");
+  const base = URL.parse(env("PST_API_BASE_URL") ?? PST_API_BASE_DEFAULT);
+  if (!secret || !merchantUuid || !isAuditId(merchantUuid) || base?.protocol !== "https:") {
+    return null;
+  }
+  if (base.username || base.password || base.search || base.hash) {
+    return null;
+  }
+  return { secret, merchantUuid, base: base.href.replace(/\/+$/, "") };
 }
 
 function buildPstOrderPayload(audit: StoredAudit, email: string): Record<string, unknown> {
@@ -99,14 +101,20 @@ export function createStripeCheckoutStub(): Response {
 }
 
 export async function handleCreateCheckout(request: Request): Promise<Response> {
-  let body: { audit_id?: unknown; target_url?: unknown; customer_email?: unknown; provider?: unknown; lang?: unknown };
+  if (!paymentsEnabled()) {
+    return Response.json(
+      { error: { code: "PAYMENTS_DISABLED" } },
+      { status: 409, headers: { "cache-control": "no-store" } },
+    );
+  }
+  let body: { audit_id?: unknown; target_url?: unknown; customer_email?: unknown; provider?: unknown } | null;
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return Response.json({ error: { code: "BAD_REQUEST", message: "Нужен JSON с audit_id." } }, { status: 400 });
   }
-  const auditId = typeof body.audit_id === "string" ? body.audit_id : "";
-  if (!isAuditId(auditId)) {
+  const auditId = typeof body?.audit_id === "string" ? body.audit_id : "";
+  if (!body || !isAuditId(auditId)) {
     return Response.json({ error: { code: "BAD_REQUEST", message: "Некорректный audit_id." } }, { status: 400 });
   }
   const audit = await getAudit(auditId);
@@ -124,63 +132,43 @@ export async function handleCreateCheckout(request: Request): Promise<Response> 
     return Response.json({ error: { code: "BAD_REQUEST", message: "Почта указана неверно." } }, { status: 400 });
   }
   if (audit.isPaid) {
-    const back = `${originOf(request)}${import.meta.env.BASE_URL}?payment=success&audit_id=${encodeURIComponent(audit.id)}&lang=${resolveLocale(body.lang)}`;
-    return Response.json({ payment_id: audit.paymentId ?? `pay_${audit.id}`, checkout_url: back, status: "paid" });
+    return Response.json({ status: "paid" }, { headers: { "cache-control": "no-store" } });
   }
 
   if (body.provider === "stripe") {
     return createStripeCheckoutStub();
   }
 
-  const pstSecret = env("PST_SECRET_KEY")?.replace(/^Bearer\s+/i, "").trim();
-  const merchantUuid = env("PST_MERCHANT_UUID")?.trim();
-  if (!pstSecret || !merchantUuid) {
+  const config = pstConfig();
+  if (!config) {
     return Response.json(
       {
         error: {
           code: "PAYMENT_NOT_CONFIGURED",
-          message:
-            "Платёжный шлюз PST.NET ещё не настроен (нужны PST_SECRET_KEY и PST_MERCHANT_UUID в Netlify). Деньги не списываем, отчёт остаётся закрытым.",
+          message: "Оплата сейчас недоступна. Попробуйте позже.",
         },
       },
       { status: 503 },
     );
   }
 
-  const base = pstApiBase();
+  const { base, merchantUuid, secret } = config;
   const orderPayload = buildPstOrderPayload(audit, email);
-  const candidatePrefixes = env("PST_API_BASE_URL")
-    ? [`${base}`, `${base}/api`]
-    : [`${base}`, "https://app.pst.net/api", `${base}/api/v1`];
-
-  let createRes: Response | null = null;
-  let activePrefix = candidatePrefixes[0]!;
-  let lastError: unknown = null;
-
-  for (const prefix of candidatePrefixes) {
-    try {
-      const res = await fetch(`${prefix}/merchant/${encodeURIComponent(merchantUuid)}/order`, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${pstSecret}`,
-          "content-type": "application/json",
-          accept: "application/json",
-        },
-        body: JSON.stringify(orderPayload),
-        signal: AbortSignal.timeout(15_000),
-      });
-      createRes = res;
-      activePrefix = prefix;
-      if (res.status !== 404) break;
-      console.warn("[payment] pst 404 on prefix, trying next:", prefix);
-    } catch (error) {
-      lastError = error;
-      console.error("[payment] pst order request failed on", prefix, error);
-    }
-  }
-
-  if (!createRes) {
-    console.error("[payment] pst order request failed on all prefixes", lastError);
+  let createRes: Response;
+  try {
+    createRes = await fetch(`${base}/merchant/${encodeURIComponent(merchantUuid)}/order`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${secret}`,
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify(orderPayload),
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (error) {
+    console.error("[payment] pst order request failed", error);
     return Response.json(
       { error: { code: "PAYMENT_UPSTREAM", message: "Не удалось связаться с PST.NET. Попробуйте ещё раз." } },
       { status: 502 },
@@ -189,13 +177,9 @@ export async function handleCreateCheckout(request: Request): Promise<Response> 
 
   const createText = await createRes.text().catch(() => "");
   let createJson: {
-    success?: boolean;
-    message?: string;
-    error?: string;
     uuid?: string;
     id?: string;
     data?: { uuid?: string; id?: string; status?: string };
-    errors?: Record<string, unknown>;
   } = {};
   try {
     createJson = JSON.parse(createText) as typeof createJson;
@@ -204,33 +188,24 @@ export async function handleCreateCheckout(request: Request): Promise<Response> 
   }
 
   const orderUuid = createJson.data?.uuid ?? createJson.uuid ?? createJson.data?.id ?? createJson.id;
-  if (!createRes.ok || !orderUuid) {
-    console.error("[payment] pst create order failed", createRes.status, createText.slice(0, 400));
-    const detail =
-      createJson.message ??
-      createJson.error ??
-      (createJson.errors ? JSON.stringify(createJson.errors) : "") ??
-      createText.slice(0, 160);
-    const shortDetail = String(detail || createText.slice(0, 160)).trim().slice(0, 200);
-    const hint =
-      createRes.status === 401 || createRes.status === 403
-        ? `PST.NET отклонил ключ или UUID мерчанта (HTTP ${createRes.status}${shortDetail ? `: ${shortDetail}` : ""}). Проверьте PST_SECRET_KEY и PST_MERCHANT_UUID.`
-        : createRes.status === 404
-          ? `Мерчант или эндпоинт не найден в PST.NET (HTTP 404). Проверьте PST_MERCHANT_UUID.`
-          : createRes.status === 422
-            ? `PST.NET отклонил параметры заказа (HTTP 422${shortDetail ? `: ${shortDetail}` : ""}). Проверьте режим магазина PST_STORE_MODE.`
-            : `Не удалось создать платёж в PST.NET (HTTP ${createRes.status}${shortDetail ? `: ${shortDetail}` : ""}). Деньги не списаны.`;
-    return Response.json({ error: { code: "PAYMENT_UPSTREAM", message: hint } }, { status: 502 });
+  if (!createRes.ok || typeof orderUuid !== "string" || !isAuditId(orderUuid) || !(await savePstOrder(auditId, orderUuid))) {
+    console.error("[payment] pst create order failed", createRes.status);
+    return Response.json(
+      { error: { code: "PAYMENT_UPSTREAM", message: "Не удалось создать счёт в PST.NET." } },
+      { status: 502 },
+    );
   }
 
   // Fetch public order details and payment variants (deposit addresses + amounts per network/token)
   const [variantsRes, publicOrderRes] = await Promise.all([
-    fetch(`${activePrefix}/merchant/public/${encodeURIComponent(orderUuid)}/payment-variants`, {
-      headers: { accept: "application/json", authorization: `Bearer ${pstSecret}` },
+    fetch(`${base}/merchant/public/${encodeURIComponent(orderUuid)}/payment-variants`, {
+      headers: { accept: "application/json", authorization: `Bearer ${secret}` },
+      redirect: "error",
       signal: AbortSignal.timeout(10_000),
     }).catch(() => null),
-    fetch(`${activePrefix}/merchant/public/${encodeURIComponent(orderUuid)}`, {
-      headers: { accept: "application/json", authorization: `Bearer ${pstSecret}` },
+    fetch(`${base}/merchant/public/${encodeURIComponent(orderUuid)}`, {
+      headers: { accept: "application/json", authorization: `Bearer ${secret}` },
+      redirect: "error",
       signal: AbortSignal.timeout(10_000),
     }).catch(() => null),
   ]);
@@ -295,7 +270,6 @@ export async function handleCreateCheckout(request: Request): Promise<Response> 
     console.warn(
       "[payment] pst payment-variants empty",
       variantsRes?.status ?? "no-response",
-      variantsText.slice(0, 500),
     );
   }
 
@@ -323,123 +297,106 @@ export async function handleCreateCheckout(request: Request): Promise<Response> 
     currency: displayCurrency,
     expires_at: expiresAt,
     variants,
+  }, { headers: { "cache-control": "no-store" } });
+}
+
+async function checkPstOrder(auditId: string, orderId: string, config: NonNullable<ReturnType<typeof pstConfig>>) {
+  const response = await fetch(`${config.base}/merchant/public/${encodeURIComponent(orderId)}`, {
+    headers: { accept: "application/json", authorization: `Bearer ${config.secret}` },
+    redirect: "error",
+    signal: AbortSignal.timeout(8_000),
   });
+  if (!response.ok) return null;
+  const json = (await response.json()) as Record<string, unknown>;
+  // Some merchant API deployments return the order directly instead of wrapping it in data.
+  const order = json.data && typeof json.data === "object" ? json.data as Record<string, unknown> : json;
+  if (order.merchant_uuid !== config.merchantUuid) return null;
+  const status = typeof order.status === "string" ? order.status.toLowerCase() : null;
+  const parsed = parsePstPublicOrderNotice(order, orderId);
+  if (!("notice" in parsed) || parsed.notice.auditId !== auditId || parsed.notice.paymentId !== orderId) {
+    return { status, confirmed: false };
+  }
+  await markAuditPaid(parsed.notice);
+  return { status, confirmed: true };
 }
 
 export async function handlePaymentWebhook(request: Request): Promise<Response> {
   const raw = await request.text();
   if (raw.length > 1_000_000) {
-    return Response.json({ error: { code: "BAD_REQUEST", message: "Слишком большое тело." } }, { status: 413 });
+    return Response.json({ error: { code: "BAD_REQUEST" } }, { status: 413 });
+  }
+  const config = pstConfig();
+  if (!config) {
+    return Response.json({ error: { code: "PAYMENT_NOT_CONFIGURED" } }, { status: 503 });
+  }
+  const rotationSecrets = (env("PST_WEBHOOK_SECRET") ?? "").split(",").map((key) => key.trim());
+  if (!verifyPstSignatures(raw, [config.secret, ...rotationSecrets], env("PST_KEY_ID"))) {
+    return Response.json({ error: { code: "BAD_SIGNATURE" } }, { status: 401 });
   }
 
-  const stripeHeader = request.headers.get("stripe-signature");
-  if (stripeHeader) {
-    return Response.json(
-      { error: { code: "PAYMENT_PROVIDER_STUB", message: "Stripe webhook оставлен как заглушка. Используйте PST.NET." } },
-      { status: 501 },
-    );
+  const { data } = JSON.parse(raw) as { data?: Record<string, unknown> };
+  if (data?.merchant_uuid !== config.merchantUuid) {
+    return Response.json({ error: { code: "PAYMENT_MERCHANT_MISMATCH" } }, { status: 400 });
   }
-
-  // PST.NET uses the exact same API secret key (PST_SECRET_KEY) for both Bearer auth and webhook HMAC-SHA256 signing.
-  // Also support comma-separated rotation keys or optional PST_WEBHOOK_SECRET / PAYMENT_WEBHOOK_SECRET fallbacks.
-  const pstSecrets = [env("PST_SECRET_KEY"), env("PST_WEBHOOK_SECRET"), env("PAYMENT_WEBHOOK_SECRET")]
-    .filter((v): v is string => Boolean(v))
-    .flatMap((v) => v.split(","))
-    .map((v) => v.replace(/^Bearer\s+/i, "").trim())
-    .filter(Boolean);
-
-  const pstKeyId = env("PST_KEY_ID");
-  const genericHeader = request.headers.get("x-signature") ?? request.headers.get("x-payment-signature");
-
-  let trusted = false;
-  if (hasPstSignatures(raw)) {
-    if (pstSecrets.length === 0) {
-      return Response.json(
-        { error: { code: "PAYMENT_NOT_CONFIGURED", message: "Секрет PST (PST_SECRET_KEY) не задан." } },
-        { status: 503 },
-      );
-    }
-    trusted = verifyPstSignatures(raw, pstSecrets, pstKeyId);
-  } else if (genericHeader) {
-    const genericSecret = pstSecrets[0];
-    if (!genericSecret) {
-      return Response.json(
-        { error: { code: "PAYMENT_NOT_CONFIGURED", message: "Секрет вебхука (PST_SECRET_KEY / PAYMENT_WEBHOOK_SECRET) не задан." } },
-        { status: 503 },
-      );
-    }
-    trusted = verifyGenericSignature(raw, genericHeader, genericSecret);
-  }
-
-  if (!trusted) {
-    return Response.json({ error: { code: "BAD_SIGNATURE", message: "Подпись вебхука не сошлась." } }, { status: 401 });
-  }
-
-  const parsed = readPaidNotice(raw);
+  const parsed = parsePstPublicOrderNotice(data);
   if ("ignore" in parsed) return Response.json({ received: true, applied: false });
-  if ("error" in parsed) return Response.json({ error: { code: "BAD_REQUEST", message: parsed.error } }, { status: 400 });
-
-  const result = await markAuditPaid(parsed.notice);
-  if (result === "missing") {
-    return Response.json({ error: { code: "REPORT_NOT_FOUND", message: "Отчёт для этого платежа не найден." } }, { status: 404 });
+  if ("error" in parsed) {
+    return Response.json({ error: { code: "BAD_REQUEST", message: parsed.error } }, { status: 400 });
   }
-  return Response.json({ received: true, applied: true });
+
+  if (typeof data.uuid === "string") {
+    if (!(await hasPstOrder(parsed.notice.auditId, parsed.notice.paymentId))) {
+      return Response.json({ error: { code: "PAYMENT_ORDER_MISMATCH" } }, { status: 404 });
+    }
+    const applied = await markAuditPaid(parsed.notice);
+    return Response.json({ received: true, applied });
+  }
+
+  // Some signed notifications omit the order UUID. Confirm against a locally stored PST order.
+  const audit = await getAudit(parsed.notice.auditId);
+  if (audit?.isPaid) return Response.json({ received: true, applied: false });
+  const orders = await recentPstOrders(parsed.notice.auditId);
+  if (orders.length === 0) {
+    return Response.json({ error: { code: "PAYMENT_ORDER_MISMATCH" } }, { status: 404 });
+  }
+  const results = await Promise.allSettled(orders.map((orderId) => checkPstOrder(parsed.notice.auditId, orderId, config)));
+  if (results.some((result) => result.status === "fulfilled" && result.value?.confirmed)) {
+    return Response.json({ received: true, applied: true });
+  }
+  return Response.json({ error: { code: "PAYMENT_CONFIRMATION_PENDING" } }, { status: 503 });
 }
 
-/**
- * Checks audit payment status. If `orderId` (PST order UUID) is provided and the audit
- * is not yet marked paid, also queries PST's public order endpoint directly so the user
- * gets instant unlock even if the webhook is slightly delayed.
- */
-export async function handleAuditStatus(auditId: string, orderId?: string | null): Promise<Response> {
+export async function handleAuditStatus(auditId: string, query: URLSearchParams): Promise<Response> {
+  const headers = { "cache-control": "private, no-store" };
   if (!isAuditId(auditId)) {
-    return Response.json({ error: { code: "BAD_REQUEST", message: "Некорректный audit_id." } }, { status: 400 });
+    return Response.json({ error: { code: "BAD_REQUEST", message: "Некорректный audit_id." } }, { status: 400, headers });
   }
   let audit = await getAudit(auditId);
   if (!audit) {
     return Response.json(
       { error: { code: "REPORT_NOT_FOUND", message: "Отчёт не найден или устарел. Запустите проверку ещё раз." } },
-      { status: 404, headers: { "cache-control": "no-store" } },
+      { status: 404, headers },
     );
   }
+  if (query.get("download") === "1") {
+    return downloadAuditReport(audit, query.get("lang"));
+  }
 
+  const orderId = query.get("order_id");
+  const config = paymentsEnabled() ? pstConfig() : null;
   let pstStatus: string | null = null;
-  if (!audit.isPaid && orderId && isAuditId(orderId)) {
+  if (!audit.isPaid && config && orderId && isAuditId(orderId) && await hasPstOrder(auditId, orderId)) {
     try {
-      const base = pstApiBase();
-      const statusPrefixes = env("PST_API_BASE_URL")
-        ? [base, `${base}/api`]
-        : [base, "https://app.pst.net/api", `${base}/api/v1`];
-      let res: Response | null = null;
-      for (const prefix of statusPrefixes) {
-        const candidate = await fetch(`${prefix}/merchant/public/${encodeURIComponent(orderId)}`, {
-          headers: { accept: "application/json" },
-          signal: AbortSignal.timeout(8_000),
-        });
-        res = candidate;
-        if (candidate.status !== 404) break;
-      }
-      if (res?.ok) {
-        const json = (await res.json()) as Record<string, unknown>;
-        const orderObj =
-          json.data && typeof json.data === "object" && !Array.isArray(json.data)
-            ? (json.data as Record<string, unknown>)
-            : json;
-        if (typeof orderObj.status === "string") pstStatus = orderObj.status;
-        const parsed = parsePstPublicOrderNotice(orderObj, orderId);
-        if ("notice" in parsed && parsed.notice.auditId === auditId) {
-          await markAuditPaid(parsed.notice);
-          const refreshed = await getAudit(auditId);
-          if (refreshed) audit = refreshed;
-        }
-      }
+      const result = await checkPstOrder(auditId, orderId, config);
+      pstStatus = result?.status ?? null;
+      if (result?.confirmed) audit = await getAudit(auditId) ?? audit;
     } catch (error) {
-      console.error("[payment] pst public status sync failed", error);
+      console.error("[payment] pst status sync failed", error);
     }
   }
 
   return Response.json(
     { ...publicAudit(audit), ...(pstStatus ? { order_status: pstStatus } : {}) },
-    { headers: { "cache-control": "no-store" } },
+    { headers },
   );
 }

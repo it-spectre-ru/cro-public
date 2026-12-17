@@ -23,6 +23,7 @@
   "creatingInvoice": "Creating invoice…",
   "opening": "Opening…",
   "getPlan": "Get the plan",
+  "freeDownload": "Free",
   "visitVolume": "At {{visits}} monthly visits",
   "lossAmount": "Estimated minimum loss: ~<number/> {{unit}} per month",
   "proPotential": "Potential up to {{rate}}",

@@ -10,6 +10,7 @@ import { planFeatures, trafficPresets } from "./constants";
 import {
   BottomBar,
   Category,
+  DownloadButton,
   FeatureList,
   Group,
   Loss,
@@ -48,7 +49,7 @@ type AuditReportProps = {
   resultRef: RefObject<HTMLElement | null>;
   onReset: () => void;
   pro: ProReport | null;
-  onUnlocked: (report: ProReport, auditId: string) => void;
+  onUnlocked: (report: ProReport, auditId: string, downloadUrl: string) => void;
 };
 
 export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: AuditReportProps) {
@@ -65,7 +66,7 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
     updateVisits,
     offerLabel,
     locale,
-    handleDownloadProPlan,
+    downloadUrl,
     printProPlan,
   } = useAuditReport(report, pro);
   const {
@@ -232,9 +233,11 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
               </ProItem>
             )}
             <ProActions>
-              <Button type="button" data-block onClick={handleDownloadProPlan}>
-                {t("download")}
-              </Button>
+              {downloadUrl && (
+                <DownloadButton data-block href={downloadUrl} download>
+                  {t("download")}
+                </DownloadButton>
+              )}
               <Button type="button" data-block data-variant="secondary" onClick={printProPlan}>
                 {t("print")}
               </Button>
@@ -319,6 +322,10 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
                   {checkingPayment ? t("checkingPayment") : t("checkPayment")}
                 </Button>
               </PaymentPanel>
+            ) : downloadUrl ? (
+              <DownloadButton data-block href={downloadUrl} download>
+                {t("getPlan")} <ArrowRight size={16} aria-hidden="true" />
+              </DownloadButton>
             ) : (
               <>
                 <Button type="button" data-block disabled={paying} onClick={handleCheckout}>
@@ -336,11 +343,15 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
       {!proView && !pstOrder && (
         <BottomBar aria-label={t("proAudit")}>
           <div>
-            {t("proAudit")} <strong>$19</strong>
+            {t("proAudit")} <strong>{downloadUrl ? t("freeDownload") : "$19"}</strong>
           </div>
-          <Button type="button" disabled={paying} onClick={handleCheckout}>
-            {paying ? t("opening") : t("getPlan")}
-          </Button>
+          {downloadUrl ? (
+            <DownloadButton href={downloadUrl} download>{t("getPlan")}</DownloadButton>
+          ) : (
+            <Button type="button" disabled={paying} onClick={handleCheckout}>
+              {paying ? t("opening") : t("getPlan")}
+            </Button>
+          )}
         </BottomBar>
       )}
     </ReportSection>

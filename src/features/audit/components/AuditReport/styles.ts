@@ -245,6 +245,9 @@ export const ProActions = styled.div`
     display: none;
   }
 `;
+
+export const DownloadButton = Button.withComponent("a");
+
 export const ProItem = styled.div`
   display: grid;
   gap: ${({ theme }) => theme.space.xs}px;

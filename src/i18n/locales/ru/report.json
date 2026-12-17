@@ -23,6 +23,7 @@
   "creatingInvoice": "Создаём счёт…",
   "opening": "Открываем…",
   "getPlan": "Забрать план",
+  "freeDownload": "Бесплатно",
   "visitVolume": "При объёме {{visits}} визитов",
   "lossAmount": "Теряете минимум: ~<number/> {{unit}} в месяц",
   "proPotential": "Потенциал до {{rate}}",

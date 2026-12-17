@@ -48,18 +48,6 @@ export function validateUrl(value: string) {
   return null;
 }
 
-export function safeCheckoutUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    if (url.protocol === "https:") return true;
-    return (
-      url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost")
-    );
-  } catch {
-    return false;
-  }
-}
-
 export function readerText(value: string, locale: Locale): string {
   const filtered = value
     .split(SENTENCE_SPLIT_RE)

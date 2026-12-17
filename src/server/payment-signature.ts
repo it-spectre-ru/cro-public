@@ -187,8 +187,11 @@ export function parsePstPublicOrderNotice(
   }
 
   const tx = asRecord(order.transaction);
-  const currency = asString(order.target_currency) ?? asString(tx?.asset) ?? "usd";
-  const amountCents = parseAmountCents(order.amount ?? tx?.amount_usd ?? tx?.amount_usdt);
+  const currency = asString(order.target_currency) ?? "";
+  const amount = typeof order.amount === "number" ? String(order.amount) : asString(order.amount);
+  const amountCents = amount && /^\d+(?:\.\d{1,2})?$/.test(amount)
+    ? Math.round(Number(amount) * 100)
+    : Number.NaN;
   if (!moneyOk(amountCents, currency)) {
     return { error: "Сумма или валюта платежа PST не совпадает с Pro-аудитом ($19)." };
   }

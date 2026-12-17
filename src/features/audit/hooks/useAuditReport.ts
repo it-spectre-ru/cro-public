@@ -1,9 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { resolveLocale } from "@/i18n";
 import { useMemo, useState } from "react";
-import { APP_NAME } from "@/constants";
 import type { PredictResponse, ProReport } from "@/lib/predict-types";
-import { buildAuditReportView, buildProPlanHtml, buildProReportView } from "../report";
+import { buildAuditReportView, buildProReportView } from "../report";
 import { computeLossView, formatInt } from "../utils";
 
 export function useAuditReport(report: PredictResponse, pro: ProReport | null) {
@@ -32,21 +31,7 @@ export function useAuditReport(report: PredictResponse, pro: ProReport | null) {
     [viewModel, visitsRaw, t],
   );
 
-  function handleDownloadProPlan() {
-    if (!viewModel || !proView) return;
-
-    const html = buildProPlanHtml(viewModel, proView, inputUrl, locale);
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const blobUrl = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = blobUrl;
-    const safeHost = viewModel.host.replace(/[^a-z0-9.-]+/gi, "_");
-    link.download = `${APP_NAME.toLowerCase()}-pro-audit-${safeHost}.html`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-  }
+  const downloadUrl = report.download_url ? `${report.download_url}&lang=${locale}` : null;
 
   const image = body?.preview_image;
   const previewImage = image && failedImageUrl !== image ? image : null;
@@ -81,7 +66,7 @@ export function useAuditReport(report: PredictResponse, pro: ProReport | null) {
     updateVisits,
     offerLabel,
     locale,
-    handleDownloadProPlan,
+    downloadUrl,
     printProPlan,
   };
 }

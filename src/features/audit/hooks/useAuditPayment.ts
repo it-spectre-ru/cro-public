@@ -1,8 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { resolveLocale } from "@/i18n";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuditStatus, PredictResponse, ProReport } from "@/lib/predict-types";
-import { safeCheckoutUrl } from "../utils";
 import { PAYMENT_STATUS_INTERVAL_MS } from "./constants";
 
 type InvoiceMessage =
@@ -42,31 +40,43 @@ function startPaymentStatusPolling(checkStatus: () => Promise<boolean>) {
 export function useAuditPayment(
   report: PredictResponse,
   pro: ProReport | null,
-  onUnlocked: (report: ProReport, auditId: string) => void,
+  onUnlocked: (report: ProReport, auditId: string, downloadUrl: string) => void,
 ) {
-  const { t, i18n } = useTranslation("report");
-  const locale = resolveLocale(i18n.language);
+  const { t } = useTranslation("report");
   const [gateMessage, setGateMessage] = useState<InvoiceMessage | null>(null);
   const [paying, setPaying] = useState(false);
   const [pstOrder, setPstOrder] = useState<PstOrderState | null>(null);
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const [copiedField, setCopiedField] = useState<"address" | "amount" | null>(null);
   const [checkingPayment, setCheckingPayment] = useState(false);
+  const paymentCheck = useRef<AbortController | null>(null);
+  const checkoutRequest = useRef<AbortController | null>(null);
+
+  useEffect(function cancelPaymentRequestsOnUnmount() {
+    return () => {
+      paymentCheck.current?.abort();
+      checkoutRequest.current?.abort();
+    };
+  }, []);
 
   const checkPstPaymentStatus = useCallback(
     async (auditId: string, orderUuid: string, manual = false) => {
+      if (paymentCheck.current) return false;
+      const controller = new AbortController();
+      paymentCheck.current = controller;
       if (manual) setCheckingPayment(true);
       try {
         const res = await fetch(
           `${import.meta.env.BASE_URL}api/v1/audits/${encodeURIComponent(auditId)}?order_id=${encodeURIComponent(orderUuid)}`,
-          { cache: "no-store" },
+          { cache: "no-store", signal: controller.signal },
         );
-        if (!res.ok) return false;
+        if (!res.ok) throw new Error("Could not check payment");
         const data = (await res.json()) as AuditStatus & { order_status?: string };
-        if (data.is_paid && data.pro_report) {
+        if (controller.signal.aborted) return false;
+        if (data.is_paid && data.pro_report && data.download_url) {
           setPstOrder(null);
           setGateMessage(null);
-          onUnlocked(data.pro_report, auditId);
+          onUnlocked(data.pro_report, auditId, data.download_url);
           return true;
         }
         if (data.order_status === "expired" || data.order_status === "failed") {
@@ -78,9 +88,10 @@ export function useAuditPayment(
           setGateMessage("invoicePending");
         }
       } catch {
-        if (manual) setGateMessage("invoiceCheckFailed");
+        if (manual && !controller.signal.aborted) setGateMessage("invoiceCheckFailed");
       } finally {
-        if (manual) setCheckingPayment(false);
+        paymentCheck.current = null;
+        if (manual && !controller.signal.aborted) setCheckingPayment(false);
       }
       return false;
     },
@@ -113,21 +124,23 @@ export function useAuditPayment(
   }, []);
 
   const handleCheckout = useCallback(async () => {
-    setPaying(true);
-    setGateMessage(null);
+    if (checkoutRequest.current) return;
     if (!report.report_id) {
       setGateMessage("invoiceNeedsReport");
-      setPaying(false);
       return;
     }
+    const controller = new AbortController();
+    checkoutRequest.current = controller;
+    setPaying(true);
+    setGateMessage(null);
     try {
       const response = await fetch(`${import.meta.env.BASE_URL}api/v1/payments/create-checkout`, {
         method: "POST",
+        signal: controller.signal,
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           audit_id: report.report_id,
           target_url: report.input_url,
-          lang: locale,
         }),
       });
       const payload = (await response.json()) as {
@@ -139,8 +152,12 @@ export function useAuditPayment(
         expires_at?: string | null;
         status?: string;
         variants?: PstVariant[];
-        checkout_url?: string;
       };
+      if (controller.signal.aborted) return;
+      if (!response.ok) {
+        setGateMessage("invoiceUnavailable");
+        return;
+      }
       if (payload.status === "paid") {
         await checkPstPaymentStatus(report.report_id, payload.order_uuid ?? "", true);
         return;
@@ -157,17 +174,14 @@ export function useAuditPayment(
         });
         return;
       }
-      if (payload.checkout_url && safeCheckoutUrl(payload.checkout_url)) {
-        window.location.assign(payload.checkout_url);
-        return;
-      }
       setGateMessage("invoiceUnavailable");
     } catch {
-      setGateMessage("invoiceNetworkError");
+      if (!controller.signal.aborted) setGateMessage("invoiceNetworkError");
     } finally {
-      setPaying(false);
+      checkoutRequest.current = null;
+      if (!controller.signal.aborted) setPaying(false);
     }
-  }, [report.input_url, report.report_id, checkPstPaymentStatus, locale]);
+  }, [report.input_url, report.report_id, checkPstPaymentStatus]);
 
   const activeVariant = pstOrder?.variants[selectedVariantIdx] ?? pstOrder?.variants[0];
 

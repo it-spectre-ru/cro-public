@@ -83,7 +83,7 @@ export function useAuditScreen() {
   const showRestoredAudit = useCallback(
     (restoredReport: PredictResponse, restoredPro: ProReport | null) => {
       setReport(restoredReport);
-      if (restoredPro) setPro(restoredPro);
+      setPro(restoredPro);
       setPhase("done");
     },
     [],
@@ -159,7 +159,10 @@ export function useAuditScreen() {
   }
 
   const unlockReport = useCallback(
-    (unlockedPro: ProReport, auditId: string) => {
+    (unlockedPro: ProReport, auditId: string, downloadUrl: string) => {
+      setReport((current) =>
+        current?.report_id === auditId ? { ...current, download_url: downloadUrl } : current,
+      );
       setPro(unlockedPro);
       void navigate({
         to: "/",

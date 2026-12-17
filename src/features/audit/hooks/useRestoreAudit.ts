@@ -45,6 +45,7 @@ function toRestoredReport(audit: AuditStatus): PredictResponse {
     input_url: audit.target_url,
     report_id: audit.audit_id,
     public_report: audit.free_report,
+    download_url: audit.download_url,
     error: null,
   };
 }

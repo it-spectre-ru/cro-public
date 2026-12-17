@@ -61,6 +61,7 @@ export type AuditStatus = {
   is_paid: boolean;
   free_report: PublicReport;
   pro_report: ProReport | null;
+  download_url: string | null;
 };
 
 export type PredictError = {
@@ -72,6 +73,7 @@ export type PredictResponse = {
   input_url: string;
   report_id: string | null;
   public_report: PublicReport | null;
+  download_url?: string | null;
   error: PredictError | null;
 };
 

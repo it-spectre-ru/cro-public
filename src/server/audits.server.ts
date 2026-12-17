@@ -1,5 +1,6 @@
 import { getSql } from "@/lib/db";
 import type { GatedReport, PublicReport } from "@/lib/predict-types";
+import type { PaidNotice } from "./payment-signature.ts";
 
 export type StoredAudit = {
   id: string;
@@ -74,32 +75,52 @@ export async function getAudit(id: string): Promise<StoredAudit | null> {
   return row ? mapRow(row) : null;
 }
 
-export async function markAuditPaid(input: {
-  auditId: string;
-  eventId: string;
-  paymentId: string;
-  amountCents: number;
-  currency: string;
-  email: string | null;
-  transactionId: string | null;
-}): Promise<"paid" | "missing"> {
+export async function savePstOrder(auditId: string, orderId: string): Promise<boolean> {
+  const sql = await getSql();
+  const rows = await sql<{ order_id: string }>`
+    insert into pst_orders (order_id, audit_id) values (${orderId}, ${auditId})
+    on conflict (order_id) do update set audit_id = excluded.audit_id
+    where pst_orders.audit_id = excluded.audit_id
+    returning order_id
+  `;
+  return rows.length > 0;
+}
+
+export async function hasPstOrder(auditId: string, orderId: string): Promise<boolean> {
+  const sql = await getSql();
+  const rows = await sql`select 1 from pst_orders where order_id = ${orderId} and audit_id = ${auditId}`;
+  return rows.length > 0;
+}
+
+export async function recentPstOrders(auditId: string): Promise<string[]> {
+  const sql = await getSql();
+  const rows = await sql<{ order_id: string }>`
+    select order_id from pst_orders where audit_id = ${auditId} order by created_at desc limit 5
+  `;
+  return rows.map(({ order_id }) => order_id);
+}
+
+export async function markAuditPaid(input: PaidNotice): Promise<boolean> {
   const sql = await getSql();
   const updated = await sql<{ id: string }>`
+    with recorded_event as (
+      insert into payment_events (event_id, audit_id)
+      select ${input.eventId}, audit_id from pst_orders
+      where order_id = ${input.paymentId} and audit_id = ${input.auditId}
+      on conflict (event_id) do nothing
+      returning audit_id
+    )
     update audits set
       is_paid = true,
-      paid_at = coalesce(paid_at, now()),
-      payment_id = coalesce(payment_id, ${input.paymentId}),
-      amount_cents = coalesce(amount_cents, ${input.amountCents}),
-      currency = coalesce(currency, ${input.currency}),
-      customer_email = coalesce(customer_email, ${input.email}),
-      transaction_id = coalesce(transaction_id, ${input.transactionId})
-    where id = ${input.auditId}
-    returning id
+      paid_at = now(),
+      payment_id = ${input.paymentId},
+      amount_cents = ${input.amountCents},
+      currency = ${input.currency},
+      customer_email = ${input.email},
+      transaction_id = ${input.transactionId}
+    from recorded_event
+    where audits.id = recorded_event.audit_id and not audits.is_paid
+    returning audits.id
   `;
-  await sql`
-    insert into payment_events (event_id, audit_id)
-    values (${input.eventId}, ${input.auditId})
-    on conflict (event_id) do nothing
-  `;
-  return updated.length > 0 ? "paid" : "missing";
+  return updated.length > 0;
 }
