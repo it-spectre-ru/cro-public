@@ -126,13 +126,21 @@ export const Examples = styled.section`
   & > h2 {
     font-size: ${({ theme }) => theme.font.body}px;
     font-weight: 800;
-    margin-bottom: ${({ theme }) => theme.space.sm}px;
+  }
+  & > p {
+    margin: ${({ theme }) => theme.space.xs}px 0 ${({ theme }) => theme.space.md}px;
+    color: ${({ theme }) => theme.color.muted};
+    font-size: ${({ theme }) => theme.font.body}px;
+    line-height: 1.5;
   }
 `;
 
 export const ExampleGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  @media (max-width: 359px) {
+    grid-template-columns: 1fr;
+  }
   gap: ${({ theme }) => theme.space.sm}px;
 `;
 
@@ -198,7 +206,8 @@ export const ExampleButton = styled.button`
     font-size: ${({ theme }) => theme.font.caption}px;
     line-height: 1.4;
   }
-  @media (max-width: 360px) {
+  @media (max-width: 480px) {
+    padding-inline: 10px;
     gap: ${({ theme }) => theme.space.sm}px;
   }
 `;

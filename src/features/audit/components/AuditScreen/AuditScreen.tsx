@@ -154,10 +154,12 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
               <AuditPreview />
               <Examples aria-labelledby="examples-title">
                 <h2 id="examples-title">{t("examples")}</h2>
+                <p id="examples-hint">{t("examplesHint", { submit: t("submit") })}</p>
                 <ExampleGrid>
                   {examples.map(({ label, host, url: exampleUrl, tone, Icon }) => (
                     <ExampleButton
                       key={exampleUrl}
+                      aria-describedby="examples-hint"
                       type="button"
                       onClick={() => selectExample(exampleUrl)}
                     >
@@ -166,8 +168,8 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
                         <ArrowUpLeft size={18} aria-hidden="true" />
                       </ExampleIcon>
                       <span>
-                        <strong>{t(label)}</strong>
-                        <small>{host}</small>
+                        <strong>{host}</strong>
+                        <small>{t(label)}</small>
                       </span>
                     </ExampleButton>
                   ))}

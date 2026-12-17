@@ -5,7 +5,8 @@
   "progress": "Analysis progress",
   "urlLabel": "Page URL",
   "submit": "Get a website audit",
-  "examples": "Try an example",
+  "examples": "Choose a site to audit",
+  "examplesHint": "Select a site to fill in its URL, then click “{{submit}}”.",
   "predictionFailed": "Could not generate an estimate",
   "noCardRequired": "No card is required for the audit.",
   "comparison": {
@@ -19,8 +20,8 @@
     "unavailable": "Currently unavailable",
     "plan": "A one-page executive summary, key sections, 3 prioritized tasks and headline and button options. Includes desktop and mobile comparisons and industry top 10% thresholds where data is available.",
     "later": "Once paid access launches, each audit will cost {{price}}.",
-    "example": "Footwear store · Anonymized product page review",
-    "open": "Open a sample Pro report"
+    "example": "Footwear store · Sneaker product page",
+    "open": "View the sample Pro audit"
   },
   "preview": {
     "title": "Audit example",
@@ -35,10 +36,10 @@
     "metric": "In an A/B test, we expect a higher share of visitors to submit a URL with the new wording."
   },
   "urlPlaceholder": "https://yoursite.com",
-  "shopLabel": "Online store",
-  "saasLabel": "B2B SaaS",
-  "mobileLabel": "Mobile services",
-  "coursesLabel": "Online courses",
+  "shopLabel": "Footwear store",
+  "saasLabel": "Issue tracking",
+  "mobileLabel": "Sleep and meditation",
+  "coursesLabel": "Language learning",
   "urlMissing": "Enter a page URL.",
   "urlInvalid": "Enter a full URL starting with https://",
   "urlInsecure": "Enter a secure URL starting with https://",
