@@ -1,6 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
 import { AuditScreen } from "@features/audit";
 
-export const Route = createFileRoute("/")({
-  component: AuditScreen,
+const getReportOffer = createServerFn({ method: "GET" }).handler(async () => {
+  const { freeReportDownloads, paymentsEnabled } = await import("@/server/report-access.server");
+  const { PRO_AMOUNT_CENTS } = await import("@/server/constants");
+  const free = freeReportDownloads();
+  return {
+    free,
+    price: paymentsEnabled() || free ? `$${PRO_AMOUNT_CENTS / 100}` : null,
+  };
 });
+
+export const Route = createFileRoute("/")({
+  loader: () => getReportOffer(),
+  component: Home,
+});
+
+function Home() {
+  const offer = Route.useLoaderData();
+  return <AuditScreen offer={offer} />;
+}

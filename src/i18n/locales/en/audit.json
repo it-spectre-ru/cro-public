@@ -8,6 +8,21 @@
   "examples": "Try an example",
   "predictionFailed": "Could not generate an estimate",
   "noCardRequired": "No card is required for the audit.",
+  "comparison": {
+    "title": "What’s in each report",
+    "basic": "Basic report",
+    "free": "Free",
+    "diagnosis": "A conversion estimate and a breakdown of what may stop visitors from getting in touch.",
+    "pro": "Pro report",
+    "freeNow": "Free for now",
+    "price": "{{price}} per audit",
+    "unavailable": "Currently unavailable",
+    "plan": "3 prioritized fixes and 2–3 headline and button options. We compare desktop and mobile views when screenshots are available.",
+    "later": "Once paid access launches, each audit will cost {{price}}.",
+    "example": "Sample button rewrite in Pro",
+    "before": "“Submit”",
+    "after": "“Get a website audit”"
+  },
   "preview": {
     "title": "Audit example",
     "source": "Convertly · manual review",

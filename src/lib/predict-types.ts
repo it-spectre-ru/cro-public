@@ -108,3 +108,5 @@ export type PredictResponse = {
 export type PredictEvent =
   | { type: "step"; step: StepIndex; message: string }
   | { type: "result"; payload: PredictResponse };
+
+export type ReportOffer = { free: boolean; price: string | null };

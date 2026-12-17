@@ -1,3 +1,5 @@
+import { ReportComparison } from "../ReportComparison";
+import type { ReportOffer } from "@/lib/predict-types";
 import { useTranslation } from "react-i18next";
 import { AlertCircle, ArrowRight, ArrowUpLeft, Link2 } from "lucide-react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -36,7 +38,7 @@ function Vortex() {
   return <ScanGraphic ref={ref} aria-hidden="true" />;
 }
 
-export function AuditScreen() {
+export function AuditScreen({ offer }: { offer: ReportOffer }) {
   const { t } = useTranslation("audit");
   const {
     url,
@@ -147,6 +149,7 @@ export function AuditScreen() {
 
           {phase === "idle" && !confirming && (
             <>
+              <ReportComparison offer={offer} />
               <AuditPreview />
               <Examples aria-labelledby="examples-title">
                 <h2 id="examples-title">{t("examples")}</h2>
