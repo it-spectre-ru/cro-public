@@ -154,7 +154,7 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
               <AuditPreview />
               <Examples aria-labelledby="examples-title">
                 <h2 id="examples-title">{t("examples")}</h2>
-                <p id="examples-hint">{t("examplesHint", { submit: t("submit") })}</p>
+                <p id="examples-hint">{t("examplesHint")}</p>
                 <ExampleGrid>
                   {examples.map(({ label, host, url: exampleUrl, tone, Icon }) => (
                     <ExampleButton

@@ -8,6 +8,8 @@ import { useAnalysisProgress } from "./useAnalysisProgress";
 import { PREDICTION_ERRORS } from "./constants";
 import { useRestoreAudit } from "./useRestoreAudit";
 
+const EXAMPLE_CACHE_MS = 30 * 60 * 1000;
+
 async function readPrediction(
   response: Response,
   onStep?: (step: StepIndex) => void,
@@ -60,6 +62,7 @@ export function useAuditScreen() {
   const [report, setReport] = useState<PredictResponse | null>(null);
   const [pro, setPro] = useState<ProReport | null>(null);
   const analysis = useAnalysisProgress(phase === "loading");
+  const examples = useRef(new Map<string, { report: PredictResponse; expires: number }>());
   const inputRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLElement>(null);
   const focusTimerRef = useRef<number | null>(null);
@@ -80,7 +83,7 @@ export function useAuditScreen() {
     };
   }, []);
 
-  const showRestoredAudit = useCallback(
+  const showAudit = useCallback(
     (restoredReport: PredictResponse, restoredPro: ProReport | null) => {
       setReport(restoredReport);
       setPro(restoredPro);
@@ -88,15 +91,31 @@ export function useAuditScreen() {
     },
     [],
   );
-  const { confirming, payNote } = useRestoreAudit(showRestoredAudit);
+  const { confirming, payNote } = useRestoreAudit(showAudit);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const problem = validateUrl(url);
+    void runAudit(url);
+  }
+
+  function selectExample(value: string) {
+    setUrl(value);
+    void runAudit(value, true);
+  }
+
+  async function runAudit(value: string, isExample = false) {
+    if (predictAbortRef.current || confirming) return;
+    const problem = validateUrl(value);
     setClientError(problem);
     if (problem) return;
-    const trimmedUrl = url.trim();
-    predictAbortRef.current?.abort();
+    const trimmedUrl = value.trim();
+    const cacheKey = isExample ? `${locale}:${trimmedUrl}` : null;
+    const cached = cacheKey && examples.current.get(cacheKey);
+    if (cached && cached.expires > Date.now()) {
+      showAudit(cached.report, null);
+      scheduleFocus(() => resultRef.current, 50);
+      return;
+    }
     const controller = new AbortController();
     predictAbortRef.current = controller;
     setPhase("loading");
@@ -117,8 +136,10 @@ export function useAuditScreen() {
       if (payload.public_report) {
         await analysis.finish();
         if (controller.signal.aborted) return;
-        setReport(payload);
-        setPhase("done");
+        if (cacheKey) {
+          examples.current.set(cacheKey, { report: payload, expires: Date.now() + EXAMPLE_CACHE_MS });
+        }
+        showAudit(payload, null);
         scheduleFocus(() => resultRef.current, 50);
       } else {
         setReport(payload);
@@ -136,6 +157,8 @@ export function useAuditScreen() {
         },
       });
       setPhase("idle");
+    } finally {
+      if (predictAbortRef.current === controller) predictAbortRef.current = null;
     }
   }
 
@@ -158,13 +181,11 @@ export function useAuditScreen() {
     setClientError(null);
   }
 
-  function selectExample(value: string) {
-    changeUrl(value);
-    inputRef.current?.focus();
-  }
-
   const unlockReport = useCallback(
     (unlockedPro: ProReport, auditId: string, downloadUrl: string) => {
+      for (const [key, entry] of examples.current) {
+        if (entry.report.report_id === auditId) examples.current.delete(key);
+      }
       setReport((current) =>
         current?.report_id === auditId ? { ...current, download_url: downloadUrl } : current,
       );
