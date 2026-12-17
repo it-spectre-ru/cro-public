@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { fetch } from "undici";
 import type { Browser, Route } from "playwright-core";
 import type { Screen } from "../lib/predict-types.ts";
+import { MIN_PAGE_TEXT_LENGTH } from "./constants.ts";
 import { pinnedAgent } from "./scrape.server.ts";
 import { resolvePublicUrl } from "./ssrf.server.ts";
 
@@ -65,9 +66,11 @@ function proxy(signal: AbortSignal) {
 function observe() {
   const metrics = { lcpMs: null as number | null, cls: null as number | null };
   Object.defineProperty(window, "__audit", { value: metrics });
-  new PerformanceObserver((list) => {
-    for (const entry of list.getEntries()) metrics.lcpMs = Math.round(entry.startTime);
-  }).observe({ type: "largest-contentful-paint", buffered: true });
+  if (PerformanceObserver.supportedEntryTypes.includes("largest-contentful-paint")) {
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) metrics.lcpMs = Math.round(entry.startTime);
+    }).observe({ type: "largest-contentful-paint", buffered: true });
+  }
   let first = 0,
     last = 0,
     sum = 0;
@@ -108,7 +111,12 @@ async function capture(browser: Browser, url: string, device: Screen["device"], 
     const page = await context.newPage();
     await page.goto(url, { waitUntil: "commit", timeout: 6000 });
     await page.waitForLoadState("load", { timeout: 4000 }).catch(() => {});
-    await page.waitForTimeout(1200);
+    await page.waitForFunction(
+      (minimum) => (document.body?.innerText.trim().length ?? 0) >= minimum,
+      MIN_PAGE_TEXT_LENGTH,
+      { timeout: 2000, polling: 150 },
+    ).catch(() => {});
+    await page.waitForTimeout(800);
     const data = await page.evaluate(() => {
       const { lcpMs, cls } = (window as unknown as { __audit: Pick<Screen, "lcpMs" | "cls"> }).__audit;
       const regions = [];
@@ -123,6 +131,7 @@ async function capture(browser: Browser, url: string, device: Screen["device"], 
         if (text)
           regions.push({
             text,
+            element: el.getAttribute("role") === "button" ? "button" : el.localName,
             x: x / innerWidth,
             y: y / innerHeight,
             width: w / innerWidth,
@@ -130,7 +139,12 @@ async function capture(browser: Browser, url: string, device: Screen["device"], 
           });
         if (regions.length === 30) break;
       }
-      return { regions, lcpMs, cls, text: document.body.innerText.trim().slice(0, 4000) };
+      const dom = document.documentElement.outerHTML;
+      return {
+        regions, lcpMs, cls,
+        text: document.body.innerText.trim().slice(0, 4000),
+        dom: dom.length <= 1_000_000 ? dom : "",
+      };
     });
     if (!data.text || !Array.isArray(data.regions)) throw Error();
     const jpeg = (await page.screenshot({ type: "jpeg", quality: 72, timeout: 2500 })).toString("base64");
@@ -143,6 +157,7 @@ async function capture(browser: Browser, url: string, device: Screen["device"], 
       lcpMs: metric(data.lcpMs),
       cls: metric(data.cls),
       text: data.text,
+      dom: data.dom,
     };
   } finally {
     await context.close();

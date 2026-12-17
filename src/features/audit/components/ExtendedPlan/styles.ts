@@ -15,5 +15,12 @@ export const styles = `
 .audit-detail small {font-size:.87em;opacity:.85}
 .audit-detail .rating {display:flex;flex-wrap:wrap;gap:6px 16px;font-weight:600;font-size:.92em}
 .audit-detail .pair {background:#14807412;border-left:3px solid #148074;padding:10px 14px}
+.audit-detail .comparison {padding:12px 14px;border-left:3px solid #148074;background:#14807412}
+.audit-detail .matrix {width:100%;border-collapse:collapse;table-layout:fixed;font-size:.9em}
+.audit-detail .matrix caption {text-align:left;margin-bottom:8px}
+.audit-detail .matrix th,.audit-detail .matrix td {border:1px solid #939ca766;padding:2px 4px;vertical-align:middle;text-align:center}
+.audit-detail .matrix th {background:#939ca716}
+.audit-detail .matrix a {display:inline-grid;place-items:center;min-height:44px;min-width:28px;padding:0 6px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.audit-detail article:target {outline:2px solid #148074;outline-offset:2px;scroll-margin-block:16px}
 @media(max-width:620px){.audit-detail .screens {grid-template-columns:minmax(0,1fr)}}
 `;

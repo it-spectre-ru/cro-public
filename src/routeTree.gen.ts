@@ -16,6 +16,10 @@ import { Route as ApiV1UnlockRouteImport } from './routes/api/v1/unlock'
 import { Route as ApiV1AuditsAuditIdRouteImport } from './routes/api/v1/audits/$auditId'
 import { Route as ApiV1PaymentsCreateCheckoutRouteImport } from './routes/api/v1/payments/create-checkout'
 import { Route as ApiV1PaymentsWebhookRouteImport } from './routes/api/v1/payments/webhook'
+import { Route as ApiV1ReportDeliveryCancelRouteImport } from './routes/api/v1/report-delivery/cancel'
+import { Route as ApiV1ReportDeliveryEmailRouteImport } from './routes/api/v1/report-delivery/email'
+import { Route as ApiV1ReportDeliveryRemindRouteImport } from './routes/api/v1/report-delivery/remind'
+import { Route as ApiV1ReportDeliveryTelegramRouteImport } from './routes/api/v1/report-delivery/telegram'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -54,6 +58,30 @@ const ApiV1PaymentsWebhookRoute = ApiV1PaymentsWebhookRouteImport.update({
   path: '/api/v1/payments/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1ReportDeliveryCancelRoute =
+  ApiV1ReportDeliveryCancelRouteImport.update({
+    id: '/api/v1/report-delivery/cancel',
+    path: '/api/v1/report-delivery/cancel',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1ReportDeliveryEmailRoute =
+  ApiV1ReportDeliveryEmailRouteImport.update({
+    id: '/api/v1/report-delivery/email',
+    path: '/api/v1/report-delivery/email',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1ReportDeliveryRemindRoute =
+  ApiV1ReportDeliveryRemindRouteImport.update({
+    id: '/api/v1/report-delivery/remind',
+    path: '/api/v1/report-delivery/remind',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1ReportDeliveryTelegramRoute =
+  ApiV1ReportDeliveryTelegramRouteImport.update({
+    id: '/api/v1/report-delivery/telegram',
+    path: '/api/v1/report-delivery/telegram',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -63,6 +91,10 @@ export interface FileRoutesByFullPath {
   '/api/v1/audits/$auditId': typeof ApiV1AuditsAuditIdRoute
   '/api/v1/payments/create-checkout': typeof ApiV1PaymentsCreateCheckoutRoute
   '/api/v1/payments/webhook': typeof ApiV1PaymentsWebhookRoute
+  '/api/v1/report-delivery/cancel': typeof ApiV1ReportDeliveryCancelRoute
+  '/api/v1/report-delivery/email': typeof ApiV1ReportDeliveryEmailRoute
+  '/api/v1/report-delivery/remind': typeof ApiV1ReportDeliveryRemindRoute
+  '/api/v1/report-delivery/telegram': typeof ApiV1ReportDeliveryTelegramRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -72,6 +104,10 @@ export interface FileRoutesByTo {
   '/api/v1/audits/$auditId': typeof ApiV1AuditsAuditIdRoute
   '/api/v1/payments/create-checkout': typeof ApiV1PaymentsCreateCheckoutRoute
   '/api/v1/payments/webhook': typeof ApiV1PaymentsWebhookRoute
+  '/api/v1/report-delivery/cancel': typeof ApiV1ReportDeliveryCancelRoute
+  '/api/v1/report-delivery/email': typeof ApiV1ReportDeliveryEmailRoute
+  '/api/v1/report-delivery/remind': typeof ApiV1ReportDeliveryRemindRoute
+  '/api/v1/report-delivery/telegram': typeof ApiV1ReportDeliveryTelegramRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -82,6 +118,10 @@ export interface FileRoutesById {
   '/api/v1/audits/$auditId': typeof ApiV1AuditsAuditIdRoute
   '/api/v1/payments/create-checkout': typeof ApiV1PaymentsCreateCheckoutRoute
   '/api/v1/payments/webhook': typeof ApiV1PaymentsWebhookRoute
+  '/api/v1/report-delivery/cancel': typeof ApiV1ReportDeliveryCancelRoute
+  '/api/v1/report-delivery/email': typeof ApiV1ReportDeliveryEmailRoute
+  '/api/v1/report-delivery/remind': typeof ApiV1ReportDeliveryRemindRoute
+  '/api/v1/report-delivery/telegram': typeof ApiV1ReportDeliveryTelegramRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -93,6 +133,10 @@ export interface FileRouteTypes {
     | '/api/v1/audits/$auditId'
     | '/api/v1/payments/create-checkout'
     | '/api/v1/payments/webhook'
+    | '/api/v1/report-delivery/cancel'
+    | '/api/v1/report-delivery/email'
+    | '/api/v1/report-delivery/remind'
+    | '/api/v1/report-delivery/telegram'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -102,6 +146,10 @@ export interface FileRouteTypes {
     | '/api/v1/audits/$auditId'
     | '/api/v1/payments/create-checkout'
     | '/api/v1/payments/webhook'
+    | '/api/v1/report-delivery/cancel'
+    | '/api/v1/report-delivery/email'
+    | '/api/v1/report-delivery/remind'
+    | '/api/v1/report-delivery/telegram'
   id:
     | '__root__'
     | '/'
@@ -111,6 +159,10 @@ export interface FileRouteTypes {
     | '/api/v1/audits/$auditId'
     | '/api/v1/payments/create-checkout'
     | '/api/v1/payments/webhook'
+    | '/api/v1/report-delivery/cancel'
+    | '/api/v1/report-delivery/email'
+    | '/api/v1/report-delivery/remind'
+    | '/api/v1/report-delivery/telegram'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -121,6 +173,10 @@ export interface RootRouteChildren {
   ApiV1AuditsAuditIdRoute: typeof ApiV1AuditsAuditIdRoute
   ApiV1PaymentsCreateCheckoutRoute: typeof ApiV1PaymentsCreateCheckoutRoute
   ApiV1PaymentsWebhookRoute: typeof ApiV1PaymentsWebhookRoute
+  ApiV1ReportDeliveryCancelRoute: typeof ApiV1ReportDeliveryCancelRoute
+  ApiV1ReportDeliveryEmailRoute: typeof ApiV1ReportDeliveryEmailRoute
+  ApiV1ReportDeliveryRemindRoute: typeof ApiV1ReportDeliveryRemindRoute
+  ApiV1ReportDeliveryTelegramRoute: typeof ApiV1ReportDeliveryTelegramRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -174,6 +230,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1PaymentsWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/report-delivery/cancel': {
+      id: '/api/v1/report-delivery/cancel'
+      path: '/api/v1/report-delivery/cancel'
+      fullPath: '/api/v1/report-delivery/cancel'
+      preLoaderRoute: typeof ApiV1ReportDeliveryCancelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/report-delivery/email': {
+      id: '/api/v1/report-delivery/email'
+      path: '/api/v1/report-delivery/email'
+      fullPath: '/api/v1/report-delivery/email'
+      preLoaderRoute: typeof ApiV1ReportDeliveryEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/report-delivery/remind': {
+      id: '/api/v1/report-delivery/remind'
+      path: '/api/v1/report-delivery/remind'
+      fullPath: '/api/v1/report-delivery/remind'
+      preLoaderRoute: typeof ApiV1ReportDeliveryRemindRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/report-delivery/telegram': {
+      id: '/api/v1/report-delivery/telegram'
+      path: '/api/v1/report-delivery/telegram'
+      fullPath: '/api/v1/report-delivery/telegram'
+      preLoaderRoute: typeof ApiV1ReportDeliveryTelegramRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -185,6 +269,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1AuditsAuditIdRoute: ApiV1AuditsAuditIdRoute,
   ApiV1PaymentsCreateCheckoutRoute: ApiV1PaymentsCreateCheckoutRoute,
   ApiV1PaymentsWebhookRoute: ApiV1PaymentsWebhookRoute,
+  ApiV1ReportDeliveryCancelRoute: ApiV1ReportDeliveryCancelRoute,
+  ApiV1ReportDeliveryEmailRoute: ApiV1ReportDeliveryEmailRoute,
+  ApiV1ReportDeliveryRemindRoute: ApiV1ReportDeliveryRemindRoute,
+  ApiV1ReportDeliveryTelegramRoute: ApiV1ReportDeliveryTelegramRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

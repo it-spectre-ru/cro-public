@@ -1,5 +1,5 @@
 import { ReportComparison } from "../ReportComparison";
-import type { ReportOffer } from "@/lib/predict-types";
+import type { ReportDeliveryOptions, ReportOffer } from "@/lib/predict-types";
 import { useTranslation } from "react-i18next";
 import { AlertCircle, ArrowRight, ArrowUpLeft, Link2 } from "lucide-react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -38,7 +38,7 @@ function Vortex() {
   return <ScanGraphic ref={ref} aria-hidden="true" />;
 }
 
-export function AuditScreen({ offer }: { offer: ReportOffer }) {
+export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery: ReportDeliveryOptions }) {
   const { t } = useTranslation("audit");
   const {
     url,
@@ -69,6 +69,7 @@ export function AuditScreen({ offer }: { offer: ReportOffer }) {
 
       {phase === "done" && report?.public_report ? (
         <AuditReport
+          delivery={delivery}
           report={report}
           resultRef={resultRef}
           pro={pro}

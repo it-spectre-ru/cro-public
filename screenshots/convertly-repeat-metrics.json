@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-17T19:00:53.636Z",
+  "results": [
+    {
+      "name": "desktop",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "status": 200,
+      "cls": 0,
+      "lcp": 9848,
+      "element": "IMG",
+      "ttfb": 53.69999980926514,
+      "fcp": 9828,
+      "button": {
+        "x": 476,
+        "y": 406.78125,
+        "width": 488,
+        "height": 50,
+        "top": 406.78125,
+        "right": 964,
+        "bottom": 456.78125,
+        "left": 476
+      },
+      "preview": 523.78125,
+      "overflow": false
+    }
+  ]
+}

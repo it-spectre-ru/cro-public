@@ -52,6 +52,7 @@
   "progressDone": "Done!",
   "paymentCancelled": "Payment was canceled. The Pro report is still locked.",
   "paymentPending": "Payment is still pending. If you already sent the transfer, refresh in a minute.",
+  "savedReportUnavailable": "Couldn’t open the saved report. Refresh the page or run a new audit.",
   "errorUnavailable": "The forecasting service is temporarily unavailable. Try again later.",
   "errorTarget": "We couldn’t load the page. Check the URL and try again.",
   "errorRateLimit": "Too many audits in a row. Try again in a few minutes.",

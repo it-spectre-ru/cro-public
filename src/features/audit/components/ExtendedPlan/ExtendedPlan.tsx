@@ -3,6 +3,8 @@ import type { buildProReportView } from "../../report";
 import { styles } from "./styles";
 
 type Props = { plan: NonNullable<ReturnType<typeof buildProReportView>>; locale: Locale };
+const impactOrder = ["high", "medium", "low"] as const;
+const effortOrder = ["low", "medium", "high"] as const;
 
 export function ExtendedPlan({ plan, locale }: Props) {
   const audit = plan.extended;
@@ -11,7 +13,11 @@ export function ExtendedPlan({ plan, locale }: Props) {
   const levels = ru
     ? { high: "высокая", medium: "средняя", low: "низкая" }
     : { high: "high", medium: "medium", low: "low" };
+  const impactLevels = ru ? { high: "высокое", medium: "среднее", low: "низкое" } : levels;
   const missing = ru ? "нет данных" : "unavailable";
+  const actions = plan.actionItems.flatMap((item) =>
+    item.priority ? [{ ...item, priority: item.priority }] : [],
+  );
   return (
     <section className="audit-detail">
       <style>{styles}</style>
@@ -21,7 +27,8 @@ export function ExtendedPlan({ plan, locale }: Props) {
           <div className="screens">
             {audit.screens.map((screen) => {
               const region = screen.regions[screen.focus];
-              const name = screen.device === "desktop" ? (ru ? "ПК" : "Desktop") : ru ? "Телефон" : "Mobile";
+              const name =
+                screen.device === "desktop" ? (ru ? "ПК" : "Desktop") : ru ? "Телефон" : "Mobile";
               return (
                 <figure key={screen.device}>
                   <b>
@@ -32,7 +39,12 @@ export function ExtendedPlan({ plan, locale }: Props) {
                   </details>
                   <div className="frame">
                     <div className="shot" style={{ width: screen.width }}>
-                      <img alt={name} src={"data:image/jpeg;base64," + screen.jpeg} />
+                      <img
+                        alt={name}
+                        src={"data:image/jpeg;base64," + screen.jpeg}
+                        width={screen.width}
+                        height={screen.height}
+                      />
                       {region && (
                         <span
                           style={{
@@ -79,8 +91,8 @@ export function ExtendedPlan({ plan, locale }: Props) {
             : "Both captures are required for a device comparison. At least one was unavailable."}
         </p>
       )}
-      {audit.comparison && <p>{audit.comparison}</p>}
-      <h3>{ru ? "Заголовок и кнопка для проверки" : "Headline and button tests"}</h3>
+      {audit.comparison && <p className="comparison">{audit.comparison}</p>}
+      <h3>{ru ? "Готовые заголовки и кнопки" : "Ready-to-test headlines and buttons"}</h3>
       {audit.variants.map((pair, i) => (
         <article key={i}>
           <p>{pair.evidence}</p>
@@ -92,40 +104,75 @@ export function ExtendedPlan({ plan, locale }: Props) {
         </article>
       ))}
       <h3>{ru ? "Матрица приоритетов" : "Priority matrix"}</h3>
+      {actions.length > 0 && (
+        <table className="matrix">
+          <caption>
+            {ru
+              ? "Влияние на конверсию × сложность внедрения"
+              : "Conversion impact × implementation effort"}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{ru ? "Влияние" : "Impact"}</th>
+              {effortOrder.map((effort) => (
+                <th scope="col" key={effort}>
+                  {levels[effort]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {impactOrder.map((impact) => (
+              <tr key={impact}>
+                <th scope="row">{impactLevels[impact]}</th>
+                {effortOrder.map((effort) => {
+                  const matches = actions.flatMap(({ priority, title }, i) =>
+                    priority.impact === impact && priority.effort === effort
+                      ? [
+                          <a key={i} href={`#audit-fix-${i + 1}`} aria-label={`${i + 1}. ${title}`}>
+                            {i + 1}
+                          </a>,
+                        ]
+                      : [],
+                  );
+                  return <td key={effort}>{matches.length > 0 ? matches : "–"}</td>;
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       <small>
         {ru
           ? "Влияние на конверсию и ожидаемый прирост — гипотезы для проверки."
           : "Impact and lift are hypotheses to test."}
       </small>
-      {plan.actionItems.map(
-        ({ priority, title, action, expectedLift }, i) =>
-          priority && (
-            <article key={i}>
-              <p>{priority.evidence}</p>
-              <b>
-                {i + 1}. {title}
-              </b>
-              {title !== action && <p>{action}</p>}
-              <div className="rating">
-                <span>
-                  {ru ? "Сила влияния" : "Impact"} · {levels[priority.impact]}
-                </span>
-                <span>
-                  {ru ? "Сложность" : "Effort"} · {levels[priority.effort]}
-                </span>
-                <span>{priority.owner}</span>
-              </div>
-              <p>
-                {ru ? "Проверка" : "Check"} · {priority.check}
-              </p>
-              {expectedLift && (
-                <small>
-                  {ru ? "Гипотеза" : "Hypothesis"} · {expectedLift}
-                </small>
-              )}
-            </article>
-          ),
-      )}
+      {actions.map(({ priority, title, action, expectedLift }, i) => (
+        <article key={i} id={`audit-fix-${i + 1}`}>
+          <p>{priority.evidence}</p>
+          <b>
+            {i + 1}. {title}
+          </b>
+          {title !== action && <p>{action}</p>}
+          <div className="rating">
+            <span>
+              {ru ? "Влияние" : "Impact"} · {impactLevels[priority.impact]}
+            </span>
+            <span>
+              {ru ? "Сложность" : "Effort"} · {levels[priority.effort]}
+            </span>
+            <span>{priority.owner}</span>
+          </div>
+          <p>
+            {ru ? "Проверка" : "Check"} · {priority.check}
+          </p>
+          {expectedLift && (
+            <small>
+              {ru ? "Гипотеза" : "Hypothesis"} · {expectedLift}
+            </small>
+          )}
+        </article>
+      ))}
     </section>
   );
 }

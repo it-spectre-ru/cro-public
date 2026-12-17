@@ -10,6 +10,16 @@ GitHub передаёт SHA через SSH. На OVH [deploy.sh](deploy.sh) св
 
 ## Обслуживание
 
+### Ссылки на сохранённые отчёты
+
+Для возврата к отчёту после перезапуска и отправки напоминаний используйте постоянный PostgreSQL через `DATABASE_URL`. Миграция `0004_report_deliveries.sql` берётся из общего каталога миграций.
+
+В переменных сервиса задайте внешний HTTPS-адрес приложения в `REPORT_PUBLIC_URL` с завершающим слешем (для VPS это адрес с `/stas/`) и отдельный случайный 32-байтовый ключ в hex-формате в `REPORT_CONTACT_KEY`. Сохраняйте этот ключ между релизами. Адрес получателя хранится в зашифрованном виде до отправки или отмены напоминания. Записи для дедупликации удаляются через семь дней.
+
+- Для почты задайте `RESEND_API_KEY` и `REPORT_EMAIL_FROM` с подтверждённого домена. [Resend Send Email](https://resend.com/docs/api-reference/emails/send-email)
+- Для Telegram задайте `REPORT_TELEGRAM_BOT_NAME` без `@`, `REPORT_TELEGRAM_BOT_TOKEN` и `REPORT_TELEGRAM_WEBHOOK_SECRET` длиной от 32 символов. Зарегистрируйте webhook на `api/v1/report-delivery/telegram` относительно `REPORT_PUBLIC_URL` с этим `secret_token` и типом обновлений `message`. [Telegram setWebhook](https://core.telegram.org/bots/api#setwebhook)
+- Для напоминаний задайте отдельный `CRON_SECRET` длиной от 32 символов. Планировщик должен вызывать `GET api/v1/report-delivery/remind` относительно `REPORT_PUBLIC_URL` с заголовком `Authorization: Bearer <CRON_SECRET>`, например каждые пять минут. Запуск обрабатывает до пяти готовых напоминаний. Проверки оплаты и отмены выполняются перед отправкой. В ответе `processed` показывает число взятых записей, `sent` — число отправок, принятых провайдером.
+
 - Ключ из секрета Actions `STAS_MAIN_DEPLOY_KEY` привязан к пользователю `stas-deploy`. В его `authorized_keys` используется `restrict,command="/usr/local/libexec/stas-live/deploy.sh"`. Файл и домашний каталог принадлежат root. Через sudo доступен только `/usr/bin/systemctl restart stas-cro.service`. Публичный ключ хоста закреплён в workflow.
 - При изменении серверных скриптов администратор обновляет копии `deploy.sh` и `smoke.mjs` в `/usr/local/libexec/stas-live/`. Они принадлежат root. Приложение загружается из GitHub при каждом новом релизе.
 - Сервис использует `/stas/https-release`, который указывает на `/stas/live/current`. Релизы хранятся в `/stas/live/releases/<sha>`. После успешного переключения удаляются каталоги старше недели, кроме текущего и предыдущего. Первый ручной релиз сохранён отдельно в `/stas/releases/pre-ci-3a23981`.

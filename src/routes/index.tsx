@@ -4,11 +4,13 @@ import { AuditScreen } from "@features/audit";
 
 const getReportOffer = createServerFn({ method: "GET" }).handler(async () => {
   const { freeReportDownloads, paymentsEnabled } = await import("@/server/report-access.server");
+  const { deliveryOptions } = await import("@/server/report-delivery-config.server");
   const { PRO_AMOUNT_CENTS } = await import("@/server/constants");
   const free = freeReportDownloads();
   return {
     free,
     price: paymentsEnabled() || free ? `$${PRO_AMOUNT_CENTS / 100}` : null,
+    delivery: deliveryOptions(),
   };
 });
 
@@ -19,5 +21,5 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const offer = Route.useLoaderData();
-  return <AuditScreen offer={offer} />;
+  return <AuditScreen offer={offer} delivery={offer.delivery} />;
 }

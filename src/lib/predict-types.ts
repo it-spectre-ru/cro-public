@@ -27,6 +27,7 @@ export type PublicReport = {
   paywall_hook: string;
   preview_image?: string | null;
   noscript_fallback?: boolean;
+  capture_status?: "both" | "desktop" | "mobile" | "unavailable";
 };
 
 export type Screen = {
@@ -36,7 +37,7 @@ export type Screen = {
   jpeg: string;
   lcpMs: number | null;
   cls: number | null;
-  regions: { text: string; x: number; y: number; width: number; height: number }[];
+  regions: { text: string; element?: string; x: number; y: number; width: number; height: number }[];
 };
 
 export type Priority = {
@@ -110,3 +111,10 @@ export type PredictEvent =
   | { type: "result"; payload: PredictResponse };
 
 export type ReportOffer = { free: boolean; price: string | null };
+
+export type ReportDeliveryOptions = {
+  email: boolean;
+  telegramBot: string | null;
+  reminder: boolean;
+  publicUrl: string | null;
+};

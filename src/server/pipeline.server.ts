@@ -58,13 +58,13 @@ async function run(
   }
 
   onStep?.(2, STEP_MESSAGES[1]);
-  const features = extractFeatures(page);
   const captures = await inspectScreens(page.finalUrl);
   const rendered = captures.find(screen => screen.text.length >= MIN_PAGE_TEXT_LENGTH);
-  if (features.thin_html && rendered) {
+  const features = extractFeatures(rendered?.dom ? { ...page, html: rendered.dom } : page);
+  if (rendered) {
     features.text_excerpt = rendered.text;
-    features.hero.text_excerpt = rendered.text.slice(0, 900);
     features.thin_html = false;
+    features.notes = features.notes.filter(note => !note.startsWith("Видимого текста почти нет"));
   }
   if (features.thin_html) {
     return {
@@ -79,7 +79,7 @@ async function run(
 
   onStep?.(3, STEP_MESSAGES[2]);
   try {
-    const forecast = await forecastConversion(features, locale, captures.map(({ text, ...screen }) => screen));
+    const forecast = await forecastConversion(features, locale, captures.map(({ text, dom, ...screen }) => screen));
     console.info(
       JSON.stringify({
         event: "cro_internal_reasoning",
@@ -93,6 +93,7 @@ async function run(
       public_report: {
         ...forecast.public_report,
         preview_image: features.preview_image,
+        capture_status: captures.length === 2 ? "both" : captures[0]?.device ?? "unavailable",
         ...(page.usedNoscript && { noscript_fallback: true }),
       },
       error: null,

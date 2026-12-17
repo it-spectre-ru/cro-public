@@ -53,7 +53,7 @@ function toRestoredReport(audit: AuditStatus): PredictResponse {
 export function useRestoreAudit(onRestore: RestoreAudit) {
   const { t } = useTranslation("audit");
   const [confirming, setConfirming] = useState(false);
-  const [payNote, setPayNote] = useState<"paymentPending" | "paymentCancelled" | null>(null);
+  const [payNote, setPayNote] = useState<"paymentPending" | "paymentCancelled" | "savedReportUnavailable" | null>(null);
 
   const restoreAuditFromUrl = useCallback(
     async (signal: AbortSignal) => {
@@ -77,8 +77,8 @@ export function useRestoreAudit(onRestore: RestoreAudit) {
 
       if (audit) {
         onRestore(toRestoredReport(audit), audit.is_paid ? audit.pro_report : null);
-      } else if (waitForPayment) {
-        setPayNote("paymentPending");
+      } else {
+        setPayNote(waitForPayment ? "paymentPending" : "savedReportUnavailable");
       }
       if (waitForPayment) setConfirming(false);
     },

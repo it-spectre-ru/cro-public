@@ -1,9 +1,10 @@
 import { ExtendedPlan } from "../ExtendedPlan";
+import { SaveReport } from "../SaveReport";
 import { resolveLocale } from "@/i18n";
 import { Trans, useTranslation } from "react-i18next";
 import { memo, type RefObject } from "react";
 import { ArrowLeft, ArrowRight, Check, Gauge } from "lucide-react";
-import type { PredictResponse, ProReport } from "@/lib/predict-types";
+import type { PredictResponse, ProReport, ReportDeliveryOptions } from "@/lib/predict-types";
 import { Badge, Button, Range, Status } from "@/ui";
 import { useAuditPayment, useAuditReport, useCountUp } from "@features/audit/hooks";
 import { formatInt } from "../../utils";
@@ -47,13 +48,14 @@ const AnimatedLossCount = memo(function AnimatedLossCount({ count }: { count: nu
 
 type AuditReportProps = {
   report: PredictResponse;
+  delivery: ReportDeliveryOptions;
   resultRef: RefObject<HTMLElement | null>;
   onReset: () => void;
   pro: ProReport | null;
   onUnlocked: (report: ProReport, auditId: string, downloadUrl: string) => void;
 };
 
-export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: AuditReportProps) {
+export function AuditReport({ report, delivery, resultRef, onReset, pro, onUnlocked }: AuditReportProps) {
   const { t } = useTranslation("report");
   const {
     viewModel,
@@ -125,6 +127,9 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
       <Group aria-labelledby="diagnosis">
         {locale !== viewModel.contentLocale && <Status>{t("originalLanguage")}</Status>}
         <SectionTitle id="diagnosis">{t("diagnosis")}</SectionTitle>
+        {report.public_report?.capture_status && (
+          <Status>{t(`captureStatus.${report.public_report.capture_status}`)}</Status>
+        )}
         <ZoneList>
           {viewModel.zones.map(({ id, title, view }) => (
             <Zone key={id}>
@@ -139,6 +144,10 @@ export function AuditReport({ report, resultRef, onReset, pro, onUnlocked }: Aud
           ))}
         </ZoneList>
       </Group>
+
+      {report.report_id && !pro && (
+        <SaveReport key={report.report_id} auditId={report.report_id} locale={locale} options={delivery} />
+      )}
 
       <TrafficPanel as="section" aria-labelledby="traffic-title">
         <TrafficTitle>
