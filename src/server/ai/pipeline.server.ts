@@ -1,3 +1,4 @@
+import { reportV2Enabled } from "../reports/version.ts";
 import { AuditTrace, metricsEnabled, record } from "../metrics.server.ts";
 import { empty, steps } from "./prediction-copy.ts";
 import { saveAudit } from "../reports/audits.server.ts";
@@ -110,7 +111,7 @@ async function predict(
   for (const [key, entry] of cache) {
     if (now - entry.at >= CACHE_MS) cache.delete(key);
   }
-  const key = `${process.env.REPORT_V2 === "true" ? "v2" : "v1"}:${locale}:${cacheKey(trimmed)}`;
+  const key = `${reportV2Enabled() ? "v2" : "v1"}:${locale}:${cacheKey(trimmed)}`;
   const cached = cache.get(key);
   if (cached) {
     if (trace) trace.forecastHit = true;

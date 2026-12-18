@@ -1,3 +1,5 @@
+import { makeSnapshot, AuditSnapshotSchema } from "./snapshot.ts";
+import { reportV2Enabled } from "./version.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { assess, speed, type Vision } from "./assessment.ts";
@@ -11,8 +13,8 @@ import type { Screen } from "../../lib/predict-types.ts";
 const h1 = "Фрески по размерам стены";
 const subheadline = "Для вашего интерьера. Макет за два дня";
 const f = extractFeatures({
-  requestedUrl: "https://example.ru/",
-  finalUrl: "https://example.ru/",
+  requestedUrl: "https://art-fresco.ru/",
+  finalUrl: "https://art-fresco.ru/",
   status: 200,
   htmlBytes: 500,
   ttfbMs: 100,
@@ -53,6 +55,7 @@ const vision: Vision = {
   businessModel: "custom_production",
   geoProfile: "RU_CIS",
   guestCheckout: false,
+  offerClarityGrade: "strong",
   product: "Фрески",
   benefit: "Для вашего интерьера",
   specifics: "Макет за два дня",
@@ -127,12 +130,12 @@ test("zero tracking caps a perfect technical result and consent can expose regio
   assert.equal(result.score, 100);
   assert.equal(result.cap, "");
   both[1].observationData!.coverage = 0.15;
-  assert.equal(assess(f, both, good, [], "ru").criteria.cta.score, 13);
+  assert.equal(assess(f, both, good, [], "ru").criteria.cta.score, 20);
 });
 test("thresholds, missing captures, header-only actions and indirect proof", () => {
   assert.deepEqual(
     [null, 0, 1999, 2000, 2499, 2500, 4000, 4001].map(speed),
-    [0, 0, 20, 13, 13, 6, 6, 0],
+    [0, 0, 20, 13, 13, 13, 6, 0],
   );
   assert.equal(assess(f, [], vision, [], "ru").score, 0);
   const d = { ...facts, heroCtas: [], indirectTrust: ["Доставка"] };
@@ -164,8 +167,16 @@ test("rejects repeated actions, mismatched promises, cross-profile words and uns
   assert.throws(() => validateCopy(inconsistent, copy), /Missing evidence/);
 });
 test("regional and business profiles are scoped", () => {
-  for (const s of ["₽", "8-800", "Москва", "+7 495", "yandex.ru/maps"])
+  for (const s of [
+    "Москва ₽",
+    "Москва 8-800",
+    "Москва +7 495",
+    "Москва и Санкт-Петербург yandex.ru/maps",
+  ])
     assert.equal(geoFor("https://a.com", s, []), "RU_CIS");
+  assert.equal(geoFor("https://a.com", "Москва", []), "GLOBAL");
+  assert.equal(geoFor("https://a.com", "Shop ₽", []), "GLOBAL");
+  assert.equal(geoFor("https://пример.рф", "", []), "RU_CIS");
   assert.equal(geoFor("https://a.com", "Shop", []), "GLOBAL");
   assert.ok(!trackingProfile("GLOBAL", "local_services").rows.includes("LinkedIn"));
   assert.ok(trackingProfile("GLOBAL", "b2b_services").rows.includes("LinkedIn"));
@@ -198,8 +209,8 @@ test("Vision receives both screenshots, copy sees a locked snapshot, a bad CTA g
   assert.equal(requests[1].response_format.json_schema.name, "ReportCopySchema");
   assert.equal(JSON.parse(requests[1].messages[1].content).business_model, "custom_production");
   assert.equal(result.public_report.readiness_score, audit.score);
-  assert.deepEqual(result.gated.extended?.assessment, audit);
-  assert.equal(result.gated.extended?.copy?.experiments.length, 4);
+  assert.deepEqual(result.gated.extended?.snapshot, makeSnapshot(audit, copy));
+  assert.equal(result.gated.extended?.snapshot?.generatedCopy.experiments.length, 4);
 });
 test("GLOBAL uses only applicable ad networks and requires advanced evidence for 20", () => {
   const site = {
@@ -253,4 +264,73 @@ test("HTML candidates remain in their own zones without browser captures", (t) =
   const a = assess(page, [], vision, [], "ru");
   assert.equal(a.criteria.cta.score, 0);
   assert.equal(a.criteria.tracking.score, 6);
+});
+
+test("Art-Fresco snapshot validates evidence, CTA, geography, consent and funnel", () => {
+  const snapshot = makeSnapshot(audit, copy);
+  assert.equal(snapshot.meta.tripwirePriceDisplay, "790 ₽");
+  assert.deepEqual(
+    snapshot.heroAndUx.heroCtasDesktop.map((v) => v.text),
+    heroCtas,
+  );
+  assert.deepEqual(snapshot.heroAndUx.trustMarkersDesktop, ["5.0 Яндекс Карты"]);
+  assert.deepEqual(snapshot.heroAndUx.trustMarkersMobile, []);
+  assert.equal(snapshot.heroAndUx.mobileOverlapPct, 24);
+  assert.ok(snapshot.tracking.signals.some((t) => t.label === "Яндекс.Директ"));
+  for (const change of [
+    (s: typeof snapshot) => s.heroAndUx.trustMarkersDesktop.pop(),
+    (s: typeof snapshot) => (s.generatedCopy.heroVariants.coldTraffic.cta = "Заказать звонок"),
+    (s: typeof snapshot) => (s.generatedCopy.experiments[0].linkedIssueId = "offer"),
+    (s: typeof snapshot) => (s.generatedCopy.experiments[0].hypothesis = "Сократить поля формы"),
+    (s: typeof snapshot) => (s.generatedCopy.verificationFunnelChain = "SAL"),
+    (s: typeof snapshot) => (s.scoring.finalTotal = 80),
+    (s: typeof snapshot) => (s.tracking.consentClicked = true),
+  ]) {
+    const s = structuredClone(snapshot);
+    change(s);
+    assert.equal(AuditSnapshotSchema.safeParse(s).success, false);
+  }
+  const clicked = structuredClone(screens);
+  clicked[1].observationData!.consentClicked = true;
+  const noTags = makeSnapshot(assess(f, clicked, vision, [], "ru"), copy);
+  assert.equal(noTags.scoring.criteria[4].score, 0);
+  assert.equal(noTags.scoring.capApplied, true);
+  assert.equal(noTags.scoring.finalTotal, 59);
+  assert.ok(
+    signalNames("https://metrics.test.com/g/collect", "https://test.com").includes(
+      "Server-side / CAPI",
+    ),
+  );
+  assert.ok(
+    !signalNames("https://other.com/g/collect", "https://test.com").includes("Server-side / CAPI"),
+  );
+});
+test("two invalid copies block automatic delivery and mark manual review", async (t) => {
+  const old = process.env.XAI_API_KEY;
+  process.env.XAI_API_KEY = "fixture";
+  t.after(() => {
+    if (old === undefined) delete process.env.XAI_API_KEY;
+    else process.env.XAI_API_KEY = old;
+  });
+  const log = t.mock.method(console, "error", () => {});
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      choices: [{ message: { content: JSON.stringify(calls++ === 0 ? vision : {}) } }],
+    }),
+  );
+  await assert.rejects(structuredForecast(f, "ru", screens, []), /manual review/);
+  assert.equal(calls, 3);
+  assert.equal(JSON.parse(log.mock.calls[0].arguments[0]).status, "pending_review");
+});
+test("v2 default and explicit rollback", (t) => {
+  const old = process.env.REPORT_V2;
+  t.after(() => {
+    if (old === undefined) delete process.env.REPORT_V2;
+    else process.env.REPORT_V2 = old;
+  });
+  delete process.env.REPORT_V2;
+  assert.ok(reportV2Enabled());
+  process.env.REPORT_V2 = "false";
+  assert.equal(reportV2Enabled(), false);
 });

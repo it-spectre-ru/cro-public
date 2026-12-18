@@ -1,3 +1,11 @@
+import {
+  checkVocabulary,
+  sameAction,
+  promiseMatches,
+  normalize,
+  unsupportedExperiment,
+} from "./guards.ts";
+import { makeSnapshot, snapshotFacts, metric } from "./snapshot.ts";
 import { z } from "zod";
 import { keys, type Assessment, type CriterionId } from "./assessment.ts";
 import { getSegment } from "../../lib/benchmarks.ts";
@@ -31,37 +39,12 @@ export const ReportCopySchema = z.strictObject({
   ),
 });
 export type ReportCopy = z.infer<typeof ReportCopySchema>;
-const mockup = /макет|визуализац|эскиз|mockup|preview|sketch/i;
-const intents = [
-  /каталог|ассортимент|коллекци|catalog|browse|collection/i,
-  /консультац|проконсульт|связаться|обсудить|звонок|перезвон|позвон|consult|contact|call|discuss/i,
-  /рассчит|посчитат|расч[её]т|смет|стоимост|цен[ауые]|калькулят|quote|estimat|pric/i,
-  mockup,
-  /образец|образц|sample/i,
-  /фактур|материал|finish|texture/i,
-  /корзин|cart|basket/i,
-  /купить|покупк|buy|purchase/i,
-  /демо|демонстрац|demo/i,
-  /запис|брони|book|appointment/i,
-  /попроб|триал|trial|try/i,
-  /регистр|аккаунт|sign.?up|account|register/i,
-  /аудит|audit/i,
-  /предложени|\bproposal\b|кп/i,
-  /врем|слот|time/i,
-  /товар|product/i,
-  /возможност|feature/i,
-];
-const normalize = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/ё/g, "е")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-export function sameAction(a: string, b: string) {
-  return normalize(a) === normalize(b) || intents.some((re) => re.test(a) && re.test(b));
+export { sameAction } from "./guards.ts";
+function existing(a: Assessment) {
+  return [...a.hero.existingHeroCtas, ...a.devices.flatMap((d) => d.headerCtas)];
 }
 export function availableActions(a: Assessment) {
-  return a.actions.filter((cta) => !a.hero.existingHeroCtas.some((old) => sameAction(old, cta)));
+  return a.actions.filter((cta) => !existing(a).some((old) => sameAction(old, cta)));
 }
 export function copyContext(a: Assessment) {
   return {
@@ -72,7 +55,7 @@ export function copyContext(a: Assessment) {
     hero: a.hero,
     allowed_ctas: availableActions(a),
     verified_issues: a.verifiedIssues.map((id) => ({ id, ...a.criteria[id] })),
-    controls: a.verifiedIssues.length ? [] : keys,
+    ...snapshotFacts(a),
     devices: a.devices,
   };
 }
@@ -95,17 +78,7 @@ export function validateCopy(a: Assessment, raw: unknown) {
     ...copy.variants.flatMap((v) => Object.values(v)),
     ...copy.experiments.map((e) => e.hypothesis),
   ].join(" ");
-  if (
-    a.forbidden.some((term) =>
-      new RegExp(
-        "(?<![\\p{L}\\p{N}])" +
-          term +
-          (term === "SAL" || term === "SQL" ? "(?![\\p{L}\\p{N}])" : ""),
-        "iu",
-      ).test(text),
-    )
-  )
-    fail("Forbidden terminology");
+  checkVocabulary(a.forbidden, text);
   if (
     !copy.goal.trim() ||
     !copy.category.trim() ||
@@ -123,31 +96,23 @@ export function validateCopy(a: Assessment, raw: unknown) {
   for (const variant of copy.variants) {
     if (Object.values(variant).some((s) => !s.trim() || s.length > 240) || variant.cta.length > 55)
       fail("Invalid variant");
-    if (a.hero.existingHeroCtas.some((old) => sameAction(variant.cta, old))) fail("Existing CTA");
+    if (existing(a).some((old) => sameAction(variant.cta, old))) fail("Existing CTA");
     if (allowed.length >= 2 && /^(ru|en)$/.test(a.language) && !allowed.includes(variant.cta))
       fail("Unknown CTA");
   }
   const [first, second] = copy.variants;
   if (sameAction(first.cta, second.cta)) fail("Duplicate CTA");
-  const promises = intents.filter((re) => re.test(second.subtitle));
-  if (
-    !(
-      promises.some((re) => re.test(second.cta)) ||
-      normalize(second.subtitle).includes(normalize(second.cta))
-    ) ||
-    (mockup.test(second.subtitle) && !mockup.test(second.cta))
-  )
-    fail("CTA B promise mismatch");
+  if (!promiseMatches(second.subtitle, second.cta)) fail("CTA B promise mismatch");
   if (new Set(copy.experiments.map((e) => normalize(e.hypothesis))).size !== 4)
     fail("Duplicate experiment");
   for (const e of copy.experiments) {
-    if (a.verifiedIssues.length && !a.verifiedIssues.includes(e.issue)) fail("Unknown issue");
+    if (!a.verifiedIssues.includes(e.issue)) fail("Unknown issue");
     if (/(?:cookie|куки)/iu.test(e.hypothesis) && !a.hasConsentBanner)
       fail("Unobserved cookie banner");
     if (
       !topics[e.issue].test(e.hypothesis) ||
       e.hypothesis.length > 140 ||
-      /пол(?:я|ей|е)\b|\bform\b|форм[ауые]\s|форм[ауые]$/iu.test(e.hypothesis)
+      unsupportedExperiment(e.hypothesis)
     )
       fail("Unsupported experiment");
   }
@@ -170,9 +135,7 @@ export function validateCopy(a: Assessment, raw: unknown) {
 }
 
 export function funnelMetric(a: Assessment, id: CriterionId) {
-  const last = a.stages.length - 1;
-  const start = id === "tracking" ? last - 1 : 0;
-  return a.stages[start] + " → " + a.stages[start + 1];
+  return metric(a.stages, id);
 }
 
 export function buildForecast(a: Assessment, copy: ReportCopy, screens: Screen[]) {
@@ -237,10 +200,9 @@ export function buildForecast(a: Assessment, copy: ReportCopy, screens: Screen[]
     friction: a.criteria[e.issue].caption,
     example: e.hypothesis,
   }));
-  const { variants, ...details } = copy;
+  const { variants } = copy;
   const extended: ExtendedAudit = {
-    assessment: a,
-    copy: details,
+    snapshot: makeSnapshot(a, copy),
     variants,
     screens: reviewed,
     comparison: "",

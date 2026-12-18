@@ -1,3 +1,4 @@
+import { reportV2Enabled } from "../reports/version.ts";
 import { detectTracking, siteLanguage } from "./readiness.ts";
 import * as cheerio from "cheerio";
 import type { PageCapture } from "./scrape.server.ts";
@@ -336,7 +337,7 @@ export function extractFeatures(
   const heroForm = forms.find((form) => form.in_hero) ?? null;
   // For pages where Chromium is unavailable, keep candidates separate from visibility evidence.
   let staticZones: FeatureVector["staticZones"];
-  if (process.env.REPORT_V2 === "true") {
+  if (reportV2Enabled()) {
     const consent = $(
       '[id*="cookie" i],[class*="cookie" i],[id*="consent" i],[role="dialog"]',
     ).filter((_, el) => /cookie|куки/i.test($(el).text()) && $(el).find("button").length > 0);

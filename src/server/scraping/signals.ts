@@ -1,6 +1,7 @@
 import { z } from "zod";
 const patterns = {
   "Яндекс.Метрика": /mc\.yandex\.(?:ru|com)|\bym\s*\(\s*\d+\s*,\s*['"]init|Ya\.Metrika/i,
+  "Яндекс.Директ": /an\.yandex\.ru/i,
   "VK / Top.Mail.Ru":
     /top-fwz1\.mail\.ru|vk\.com\/(?:js\/api\/openapi|rtrg)|VK\.Retargeting|_tmr\.push/i,
   "Calltouch / Roistat": /calltouch\.|roistat\.|roistatProjectId/i,
@@ -10,7 +11,7 @@ const patterns = {
   GA4: /\bG-[A-Z0-9]{6,}\b|google-analytics\.com\/(?:g\/collect|analytics\.js)|gtag\s*\(\s*["']config["']\s*,\s*["']G-/i,
   GTM: /\bGTM-[A-Z0-9]{4,}|googletagmanager\.com\/gtm\.js/i,
   "Meta Pixel": /fbevents\.js|fbq\s*\(\s*['"]init/i,
-  "Google Ads": /\bAW-\d+|google_conversion_id|googleadservices\.com\/pagead/i,
+  "Google Ads": /\bAW-\d+|google_conversion_id|googleadservices\.com/i,
   LinkedIn: /snap\.licdn\.com|linkedin_partner_id|px\.ads\.linkedin\.com/i,
   TikTok: /analytics\.tiktok\.com|ttq\.load/i,
   "Server-side / CAPI":
@@ -18,19 +19,29 @@ const patterns = {
 };
 
 export type Signal = keyof typeof patterns;
-export function signalNames(source: string) {
+export function signalNames(source: string, site?: string) {
   const detected: string[] = (Object.keys(patterns) as Signal[]).filter((name) =>
     patterns[name].test(source),
   );
   if (/yandex\.(ru|by|kz|com)\/(?:maps|sprav|map-widget)/i.test(source))
     detected.push("Yandex Maps");
+  if (site && /^https?:/.test(source)) {
+    const url = new URL(source);
+    const domain = new URL(site).hostname.replace(/^www\./, "");
+    if (
+      (url.hostname === domain || url.hostname.endsWith("." + domain)) &&
+      /^(?:\/g\/collect|\/gtm\.js|\/capi)(?:\/|$)/.test(url.pathname)
+    )
+      detected.push("Server-side / CAPI");
+  }
   return detected;
 }
 
 const labels = z.array(z.string().max(160)).max(20);
 export const observationSchema = z.strictObject({
-  header: z.strictObject({ ctas: labels, phone: z.boolean() }),
+  header: z.strictObject({ text: z.string().optional(), ctas: labels, phone: z.boolean() }),
   hero: z.strictObject({
+    positions: z.array(z.object({ text: z.string(), yPx: z.number() })).optional(),
     h1: z.string().max(160),
     subheadline: z.string().max(160),
     text: z.string().max(1600),
@@ -45,7 +56,7 @@ export const observationSchema = z.strictObject({
 export type Observation = z.infer<typeof observationSchema>;
 
 // Serialized into the isolated browser. Do not reference module state.
-export function observeZones() {
+export function observeZones(limit = innerHeight) {
   const clean = (s?: string | null) => s?.replace(/\s+/g, " ").trim().slice(0, 160) || "";
   const visible = (el: Element) => {
     const r = el.getBoundingClientRect();
@@ -66,9 +77,11 @@ export function observeZones() {
       ),
     );
   };
-  const header = document.querySelector(
-    "body > header, [role=banner],header:not(main header),.header",
-  );
+  const header = [
+    ...document.querySelectorAll<HTMLElement>(
+      "body > header, [role=banner],header:not(main header),.header",
+    ),
+  ].find(visible);
   const main = document.querySelector("main,[role=main]") ?? document.body;
   const banner = [
     ...document.querySelectorAll<HTMLElement>(
@@ -93,38 +106,46 @@ export function observeZones() {
         el.innerText.trim() &&
         (el.querySelector("h1,h2,p,button") || el.innerText.length > 60) &&
         el.getBoundingClientRect().bottom > 0 &&
-        el.getBoundingClientRect().top < innerHeight &&
+        el.getBoundingClientRect().top < limit &&
         el.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
     ) ?? main;
-  const actions = (root: Element | null | undefined, filter = false) =>
+  const positioned = (root: Element | null | undefined, filter = false) =>
     [...(root?.querySelectorAll("button,a,input[type=submit],[role=button]") ?? [])]
       .filter(
         (el) =>
           (!filter || !excluded(el)) &&
+          el.getBoundingClientRect().top >= 0 &&
           visible(el) &&
-          el.getBoundingClientRect().bottom <= innerHeight,
+          el.getBoundingClientRect().bottom <= (root === banner ? innerHeight : limit),
       )
-      .map((el) =>
-        clean(
+      .map((el) => ({
+        yPx: Math.round(el.getBoundingClientRect().top),
+        text: clean(
           el instanceof HTMLInputElement
             ? el.value
             : el.textContent || el.getAttribute("aria-label"),
         ),
-      )
-      .filter(Boolean)
+      }))
+      .filter((v) => v.text)
       .slice(0, 20);
+  const actions = (root: Element | null | undefined) => positioned(root).map((v) => v.text);
+  const positions = positioned(hero, true).filter(
+    ({ text }) => !/^(?:пауза|pause|play|next|prev)$/i.test(text),
+  );
   const text = (selector: string) =>
     clean(
-      [...hero.querySelectorAll(selector)].find((el) => !excluded(el) && visible(el))?.textContent,
+      [...hero.querySelectorAll(selector)].find(
+        (el) => !excluded(el) && visible(el) && el.getBoundingClientRect().bottom <= limit,
+      )?.textContent,
     );
   const overlays = [
     ...document.querySelectorAll(
-      "nav,footer,[role=navigation],[class*=bottom i],[class*=sticky i],[class*=menu i]",
+      "nav,footer,[role=navigation],[class*=bottom i],[class*=sticky i],[class*=menu i],[class*=chat i],iframe,[role=dialog]",
     ),
   ].filter(
     (el) =>
       /fixed|sticky/.test(getComputedStyle(el).position) &&
-      el.getBoundingClientRect().bottom >= innerHeight - 50,
+      el.getBoundingClientRect().bottom >= innerHeight - 120,
   );
   if (banner) overlays.push(banner);
   let covered = 0;
@@ -146,20 +167,23 @@ export function observeZones() {
     .slice(0, 1600);
   return {
     header: {
+      text: header?.innerText.replace(/\s+/g, " ").trim().slice(0, 800) ?? "",
       ctas: actions(header),
       phone:
         !!header &&
         [...header.querySelectorAll("a,span,p,div")].some(
           (el) =>
             visible(el) &&
-            (el.matches('a[href^="tel:"]') || /\+7|8[\s-]*800/.test(el.textContent ?? "")),
+            (el.matches('a[href^="tel:"]') ||
+              /\+7|8[\s(-]*800/.test((el as HTMLElement).innerText ?? "")),
         ),
     },
     hero: {
       h1: text("h1"),
       subheadline: text("p,h2,[class*=subtitle i]"),
       text: heroText,
-      ctas: actions(hero, true),
+      positions,
+      ctas: positions.map((v) => v.text),
     },
     cookieBanner: { visible: !!banner, buttons: actions(banner) },
     coverage: covered / 800,
@@ -175,12 +199,7 @@ export function browserSignals() {
   if (w.Comagic || w.mangooffice) tags.push("Mango / CoMagic");
   if (w.google_tag_manager && Object.keys(w.google_tag_manager).some((k) => k.startsWith("GTM-")))
     tags.push("GTM");
-  if (
-    w.gtag &&
-    w.google_tag_manager &&
-    Object.keys(w.google_tag_manager).some((k) => k.startsWith("G-"))
-  )
-    tags.push("GA4");
+  if (w.gtag) tags.push("GA4");
   if (w.fbq) tags.push("Meta Pixel");
   if (w.ttq) tags.push("TikTok");
   if (w.lintrk) tags.push("LinkedIn");

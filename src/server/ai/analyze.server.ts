@@ -1,3 +1,4 @@
+import { reportV2Enabled } from "../reports/version.ts";
 import { signalNames } from "../scraping/signals.ts";
 import { record, type AuditTrace } from "../metrics.server.ts";
 import type { Locale } from "../../i18n/constants.ts";
@@ -59,16 +60,15 @@ export async function analyze(
   onStep?.(3, messages[2]);
   try {
     const screens = captures.map(({ text: _text, dom: _dom, ...screen }) => screen);
-    const forecast =
-      process.env.REPORT_V2 === "true"
-        ? await structuredForecast(
-            features,
-            locale,
-            screens,
-            signalNames([page.html, ...captures.map((c) => c.dom)].join("\n")),
-            trace,
-          )
-        : await forecastConversion(features, locale, screens, trace);
+    const forecast = reportV2Enabled()
+      ? await structuredForecast(
+          features,
+          locale,
+          screens,
+          signalNames(page.html).filter((name) => name === "Yandex Maps"),
+          trace,
+        )
+      : await forecastConversion(features, locale, screens, trace);
     if (trace) record("llm_ready", { trace_id: trace.trace_id, llm_ms: trace.durations.llm });
     if (forecast.internal_reasoning.length)
       console.info(

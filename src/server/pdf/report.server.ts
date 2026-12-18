@@ -1,3 +1,6 @@
+import { AuditSnapshotSchema } from "../reports/snapshot.ts";
+import { checkVocabulary } from "../reports/guards.ts";
+import { snapshotView } from "./snapshot-view.ts";
 import { keys } from "../reports/assessment.ts";
 import { funnelMetric, validateCopy } from "../reports/report-copy.ts";
 import { embedScreenshot } from "./screenshot.ts";
@@ -18,14 +21,21 @@ const navy = rgb(0.055, 0.105, 0.21),
   red = rgb(0.77, 0.15, 0.19);
 
 export async function renderReportPdf({ locale, report, site }: Input) {
+  const snapshot =
+    report.extended?.snapshot === undefined
+      ? undefined
+      : AuditSnapshotSchema.parse(report.extended.snapshot);
+  if (snapshot) locale = snapshot.meta.locale;
+  const copyV2 = snapshot?.generatedCopy;
   const t = (ru: string, en: string) => (locale === "ru" ? ru : en);
   const plan = report.extended;
-  const a = plan?.preAudit;
-  const audit = plan?.assessment;
+  const a = snapshot ? undefined : plan?.preAudit;
+  const audit = snapshot ? snapshotView(snapshot) : plan?.assessment;
   if (audit && report.readiness_score !== audit.score) throw Error("Inconsistent report score");
-  const generated = audit
-    ? validateCopy(audit, { ...plan?.copy, variants: plan?.variants })
-    : undefined;
+  const generated =
+    !snapshot && plan?.assessment
+      ? validateCopy(plan.assessment, { ...plan?.copy, variants: plan?.variants })
+      : undefined;
   const local = audit?.geoProfile === "RU_CIS";
   const stages = audit?.stages;
   const current = audit
@@ -42,7 +52,7 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   const title = audit?.title || a?.title || site || t("Мужские кроссовки", "Men’s sneakers");
   const { doc, text, link } = await createLayout("Convertly · " + title, locale);
   const pages = doc.getPages();
-  const date = new Date().toISOString().slice(0, 10);
+  const date = snapshot?.meta.auditedAt ?? new Date().toISOString().slice(0, 10);
   const telegram = new URL("https://t.me/adsmachine1");
   function box(p: number, x: number, y: number, w: number, h: number, color = pale) {
     pages[p - 1].drawRectangle({ x, y: 740 - y - h, width: w, height: h, color });
@@ -58,6 +68,7 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     color = navy,
     bold = false,
   ) {
+    if (snapshot && p >= 4) checkVocabulary(snapshot.classification.forbiddenTerms, str);
     text(p, str, x, y + 0.72 * size, w, y + h, size, {
       color,
       weight: bold ? 700 : 400,
@@ -81,8 +92,15 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     label(
       p,
       site
-        ? "PERFORMANCE   /   PRE-AUDIT"
-        : t("ПРИМЕР   /   РАЗБОР ТЕКСТА", "SAMPLE   /   COPY REVIEW"),
+        ? snapshot
+          ? "PERFORMANCE   /   PRE-AUDIT V2"
+          : "PERFORMANCE   /   PRE-AUDIT"
+        : snapshot
+          ? t(
+              "ПРИМЕР   /   PRE-AUDIT V2   /   УСЛОВНЫЕ ДАННЫЕ",
+              "SAMPLE   /   PRE-AUDIT V2   /   ILLUSTRATIVE DATA",
+            )
+          : t("ПРИМЕР   /   РАЗБОР ТЕКСТА", "SAMPLE   /   COPY REVIEW"),
       52,
       36,
       700,
@@ -109,7 +127,8 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   label(1, title, 52, 157, 1096, 57, 31, navy, true);
   label(
     1,
-    a?.url ||
+    snapshot?.meta.url ||
+      a?.url ||
       site ||
       t("Анонимный пример без инструментальных замеров", "Anonymous example without measurements"),
     52,
@@ -171,6 +190,7 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     box(1, 390, y + 39, 758, 1, line);
     if (audit) {
       const c = audit.criteria[keys[i]];
+      box(1, 390, y + 38, 758 * (c.score / 20), 3, colorFor(c.score));
       label(1, names[i], 390, y, 172, 34, 19, navy, true);
       label(1, c.caption, 566, y, 360, 34, 17, muted);
       label(1, levels[c.status], 934, y, 105, 34, 16, colorFor(c.score), true);
@@ -268,15 +288,23 @@ export async function renderReportPdf({ locale, report, site }: Input) {
         true,
       );
       label(2, d?.trust ?? unknown, x, 558, 528, 45, 17, muted);
+      if (!desk && d && d.coverage > 0.2) box(2, x - 4, 592, 535, 41, pale);
       if (!desk && d)
         label(
           2,
-          t("Перекрыто на телефоне", "Mobile overlay") + " · " + Math.round(d.coverage * 100) + "%",
+          d.coverage > 0.2
+            ? t(
+                "Служебные элементы (cookie/меню) перекрывают ~" +
+                  Math.round(d.coverage * 100) +
+                  "% первого экрана",
+                "Overlays obscure ~" + Math.round(d.coverage * 100) + "% of the first screen",
+              )
+            : t("Перекрытие экрана", "Mobile overlay") + " · " + Math.round(d.coverage * 100) + "%",
           x,
-          603,
+          596,
           530,
-          24,
-          16,
+          39,
+          15,
           muted,
         );
       continue;
@@ -345,7 +373,13 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   ];
   cols.forEach((name, i) => {
     const x = 52 + i * 370;
-    const copy = i === 0 ? current : (generated?.variants ?? plan?.variants)?.[i - 1];
+    const v = copyV2?.heroVariants[i === 1 ? "coldTraffic" : "fastStart"];
+    const copy =
+      i === 0
+        ? current
+        : v
+          ? { headline: v.h1, subtitle: v.subheadline, cta: v.cta }
+          : (generated?.variants ?? plan?.variants)?.[i - 1];
     box(3, x, 165, 356, 470, i ? pale : navy);
     label(3, name, x + 22, 194, 312, 44, 22, i ? blue : white, true);
     [copy?.headline, copy?.subtitle, copy?.cta].forEach((value, k) => {
@@ -378,14 +412,19 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   const found = tags.filter((tag) => tag.found).map((tag) => tag.name);
   const noPixel = a && !found.some((name) => ["GA4", "Google Ads", "Meta Pixel"].includes(name));
   const rows = [
-    ...tags.map((tag) => ({
+    ...tags.map((tag, i) => ({
       name: tag.name,
       status:
-        !a && !audit
-          ? unknown
-          : tag.found
-            ? t("Найдено", "Detected")
-            : t("Не обнаружено", "Not detected"),
+        snapshot && audit?.hasConsentBanner
+          ? [
+              audit.tags[i].pre ? t("Да", "Yes") : t("Нет", "No"),
+              audit.consentMeasured ? (audit.tags[i].post ? t("Да", "Yes") : t("Нет", "No")) : "—",
+            ].join("       /       ")
+          : !a && !audit
+            ? unknown
+            : tag.found
+              ? t("Найдено", "Detected")
+              : t("Не обнаружено", "Not detected"),
       color: !a && !audit ? muted : tag.found ? mint : amber,
     })),
     {
@@ -404,8 +443,20 @@ export async function renderReportPdf({ locale, report, site }: Input) {
             : red,
     },
   ];
+  if (snapshot && audit?.hasConsentBanner)
+    label(
+      4,
+      t("До согласия / После согласия", "Before consent / After consent"),
+      337,
+      136,
+      310,
+      24,
+      16,
+      muted,
+      true,
+    );
   rows.forEach(({ name, status, color }, i) => {
-    const y = 166 + i * 54;
+    const y = 173 + i * Math.min(54, Math.floor(489 / rows.length));
     box(4, 52, y + 39, 572, 1, line);
     label(4, name, 52, y, 270, 34, 20, navy, true);
     box(4, 333, y + 5, 10, 10, color);
@@ -490,11 +541,17 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     locale === "ru"
       ? { low: "Низкая", medium: "Средняя", high: "Высокая" }
       : { low: "Low", medium: "Medium", high: "High" };
-  const tests =
-    audit && generated
+  const tests = copyV2
+    ? copyV2.experiments.map((e) => [
+        names[keys.indexOf(e.linkedIssueId)] + " · " + e.hypothesis,
+        e.funnelImpact,
+        effort[e.complexity.toLowerCase() as keyof typeof effort],
+        e.timeToFirstData,
+      ])
+    : plan?.assessment && generated
       ? generated.experiments.map((e) => [
           names[keys.indexOf(e.issue)] + " · " + e.hypothesis,
-          funnelMetric(audit, e.issue),
+          funnelMetric(plan.assessment!, e.issue),
           effort[e.effort],
           e.issue === "tracking" ? "1–3" : e.effort === "high" ? "14–21" : "7–14",
         ])
@@ -545,7 +602,8 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   box(6, 52, 162, 1096, 97, navy);
   label(
     6,
-    stages?.join("  →  ") ??
+    copyV2?.verificationFunnelChain ??
+      stages?.join("  →  ") ??
       t("Визит → Целевое действие → Оплата", "Visit → Target action → Payment"),
     79,
     184,
@@ -602,6 +660,8 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     19,
     muted,
   );
+  const stack = local ? t("Метрика и CRM", "Metrica and CRM") : "GA4 / CAPI";
+  const outcome = stages?.at(-1);
   const steps = [
     [
       t("Самостоятельно за 1–3 дня", "On your own in 1–3 days"),
@@ -613,22 +673,32 @@ export async function renderReportPdf({ locale, report, site }: Input) {
         "Сохраните контрольную версию и проверьте весь путь на реальном телефоне.",
         "Save the control and walk through the journey on a real phone.",
       ),
-      t(
-        "Согласуйте критерии целевого действия и зафиксируйте исходные данные.",
-        "Agree on success criteria with sales and record a baseline.",
-      ),
+      snapshot
+        ? t(
+            `Сверьте этап «${outcome}» с данными аналитики (${stack}).`,
+            `Check “${outcome}” in ${stack}.`,
+          )
+        : t(
+            "Согласуйте критерии целевого действия и зафиксируйте исходные данные.",
+            "Agree on success criteria with sales and record a baseline.",
+          ),
     ],
     [
       t("Для глубокого аудита", "Inside a deeper audit"),
-      local
+      snapshot
         ? t(
-            "Совпадают ли события Яндекс.Метрики с реальными заказами в CRM?",
-            "Do Yandex Metrica events match actual orders in the CRM?",
+            `Как связать этап «${stages?.at(-2)}» с результатом «${outcome}» в ${stack}?`,
+            `Can ${stack} link “${stages?.at(-2)}” to “${outcome}”?`,
           )
-        : t(
-            "Где расходятся события GA4, реальные заявки и оплаты в CRM?",
-            "Where do GA4 events diverge from CRM leads and payments?",
-          ),
+        : local
+          ? t(
+              "Совпадают ли события Яндекс.Метрики с реальными заказами в CRM?",
+              "Do Yandex Metrica events match actual orders in the CRM?",
+            )
+          : t(
+              "Где расходятся события GA4, реальные заявки и оплаты в CRM?",
+              "Where do GA4 events diverge from CRM leads and payments?",
+            ),
       local
         ? t(
             "Можно ли связать звонки и сообщения с источниками трафика и оплатами?",
@@ -656,15 +726,20 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   box(7, 52, 524, 1096, 124, navy);
   label(
     7,
-    local
+    snapshot
       ? t(
-          "Стоимость пре-аудита — 790 ₽. Зачтём все 790 ₽ при заказе глубокого аудита трафика и воронки.",
-          "Pre-audit price — 790 ₽. The full 790 ₽ will be credited toward a full traffic and funnel audit.",
+          `Стоимость пре-аудита — ${snapshot.meta.tripwirePriceDisplay}. Зачтём всю сумму при заказе глубокого аудита трафика и воронки.`,
+          `Pre-audit price — ${snapshot.meta.tripwirePriceDisplay}. The full amount will be credited toward a full traffic and funnel audit.`,
         )
-      : t(
-          "Зачтём оплаченные $19 в счёт глубокого аудита трафика и воронки. За 20 минут разберём отчёт на ваших реальных цифрах.",
-          "We’ll credit your $19 toward a full traffic and funnel audit. Review this report with your actual numbers in 20 minutes.",
-        ),
+      : local
+        ? t(
+            "Стоимость пре-аудита — 790 ₽. Зачтём все 790 ₽ при заказе глубокого аудита трафика и воронки.",
+            "Pre-audit price — 790 ₽. The full 790 ₽ will be credited toward a full traffic and funnel audit.",
+          )
+        : t(
+            "Зачтём оплаченные $19 в счёт глубокого аудита трафика и воронки. За 20 минут разберём отчёт на ваших реальных цифрах.",
+            "We’ll credit your $19 toward a full traffic and funnel audit. Review this report with your actual numbers in 20 minutes.",
+          ),
     78,
     550,
     720,

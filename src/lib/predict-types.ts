@@ -75,6 +75,7 @@ export type Brief = {
 
 export type ExtendedAudit = {
   preAudit?: PreAudit;
+  snapshot?: import("../server/reports/snapshot.ts").AuditSnapshot;
   assessment?: import("../server/reports/assessment.ts").Assessment;
   copy?: Omit<import("../server/reports/report-copy.ts").ReportCopy, "variants">;
   brief?: Brief;

@@ -513,11 +513,31 @@ export async function structuredForecast(
     const run = () => callModel(user, "json_schema", 0.1, locale, images, step);
     return trace ? trace.measure("llm", run) : run();
   };
+  const review = (errors: string[]): never => {
+    console.error(
+      JSON.stringify({
+        event: "report_manual_review",
+        review_id: trace?.trace_id ?? crypto.randomUUID(),
+        domain: new URL(f.final_url).hostname,
+        status: "pending_review",
+        errors,
+      }),
+    );
+    throw new LlmError("LLM_RESPONSE_INVALID", "Report requires manual review");
+  };
+  if (
+    !["desktop", "mobile"].every((device) =>
+      screens.some((s) => s.device === device && s.observationData && s.jpeg),
+    )
+  )
+    return review(["Incomplete browser capture"]);
   const payload = {
+    url: f.final_url,
+    description: f.meta_description,
     host: new URL(f.final_url).hostname,
     title: f.title,
     language: f.language,
-    hero: screens.some((s) => s.observationData) ? undefined : (f.staticZones ?? f.hero),
+
     devices: screens.map((s) => ({ device: s.device, ...s.observationData })),
   };
   const facts = await request(JSON.stringify(payload), screens, {
@@ -532,19 +552,21 @@ export async function structuredForecast(
     a = assess(f, screens, JSON.parse(facts.text), signals, locale);
     end?.(true);
   } catch {
-    throw new LlmError("LLM_RESPONSE_INVALID", "Invalid visual evidence");
+    return review(["Invalid visual evidence"]);
   }
+  if (!a.verifiedIssues.length) return review(["No verified issue for experiments"]);
   const context = JSON.stringify(copyContext(a));
   const system = copyPrompt(locale, f.language);
   let correction = "";
+  const errors: string[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
-    const answer = await request(context, [], {
-      name: "ReportCopySchema",
-      system: system + correction,
-      schema: ReportCopySchema,
-      maxTokens: 2800,
-    });
     try {
+      const answer = await request(context, [], {
+        name: "ReportCopySchema",
+        system: system + correction,
+        schema: ReportCopySchema,
+        maxTokens: 2800,
+      });
       const copy = validateCopy(a, JSON.parse(answer.text));
       if (
         !copy.variants.every((v) =>
@@ -554,12 +576,22 @@ export async function structuredForecast(
         throw Error("Site language mismatch");
       return buildForecast(a, copy, screens);
     } catch (error) {
-      correction =
-        "\nИсправь ошибку проверки: " +
-        (error instanceof Error && !(error instanceof z.ZodError || error instanceof SyntaxError)
-          ? error.message
-          : "Invalid JSON schema");
+      if (error instanceof LlmError && error.code !== "LLM_RESPONSE_INVALID") throw error;
+      const issues =
+        error instanceof z.ZodError
+          ? error.issues.map(
+              (i) => i.path.join(".") + " " + i.code + (i.code === "custom" ? " " + i.message : ""),
+            )
+          : [
+              error instanceof SyntaxError
+                ? "Invalid JSON"
+                : error instanceof Error
+                  ? error.message
+                  : "Invalid copy",
+            ];
+      errors.push(...issues);
+      correction = "\nИсправь ошибки проверки: " + issues.join(", ");
     }
   }
-  throw new LlmError("LLM_RESPONSE_INVALID", "Invalid report copy");
+  return review(errors);
 }

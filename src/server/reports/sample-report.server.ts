@@ -1,3 +1,5 @@
+import { reportV2Enabled } from "./version.ts";
+import { sampleSnapshot } from "./sample-snapshot.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ExtendedPlan, buildProReportView, reportDocument } from "@features/audit";
@@ -10,7 +12,6 @@ export async function sampleReport(params: URLSearchParams) {
   const t = (ru: string, en: string) => (locale === "ru" ? ru : en);
   const title = t("Pro · Карточка мужских кроссовок", "Pro · Men’s sneaker product page");
   const report: ProReport = {
-
     anti_patterns: [],
     ready_copy_formulas: [],
     extended: {
@@ -137,7 +138,10 @@ export async function sampleReport(params: URLSearchParams) {
             "Таблица и выбор размера требуют двух отдельных действий.",
             "Looking up and choosing a size are separate steps.",
           ),
-          outcome: t("Стало ли проще выбрать размер на телефоне?", "Is it easier to select a size on mobile?"),
+          outcome: t(
+            "Стало ли проще выбрать размер на телефоне?",
+            "Is it easier to select a size on mobile?",
+          ),
           check: t(
             "Сравните старую и новую версии по доле посетителей, которые выбрали размер на телефоне.",
             "Among mobile visitors who viewed the product, compare the share who selected a size in each version.",
@@ -173,14 +177,26 @@ export async function sampleReport(params: URLSearchParams) {
   };
   if (download && params.get("format") !== "html") {
     const { pdfDownload } = await import("../pdf/report.server");
+    if (reportV2Enabled() && report.extended) {
+      const snapshot = sampleSnapshot(locale);
+      report.extended.snapshot = snapshot;
+      report.readiness_score = snapshot.scoring.finalTotal;
+    }
     return pdfDownload({ locale, report }, `convertly-sample-${locale}`);
   }
   const plan = buildProReportView(report, locale, locale)!;
   const body = renderToStaticMarkup(createElement(ExtendedPlan, { plan, locale, sample: true }));
-  const note = t(
-    "Анонимизированный ручной разбор публичной страницы · декабрь 2026. По тексту карточки, без снимков, аналитики и результатов экспериментов.",
-    "Anonymized manual review of public product copy · December 2026. No screenshots, store analytics or experiment results.",
-  );
+  const note =
+    (reportV2Enabled()
+      ? t(
+          "PDF демонстрирует методику на условных данных. ",
+          "The PDF illustrates the method with sample data. ",
+        )
+      : "") +
+    t(
+      "Анонимизированный ручной разбор публичной страницы · декабрь 2026. По тексту карточки, без снимков, аналитики и результатов экспериментов.",
+      "Anonymized manual review of public product copy · December 2026. No screenshots, store analytics or experiment results.",
+    );
   const links = download
     ? ""
     : `<nav class="sample-actions"><a href="./">← ${t("Проверить свой сайт", "Audit your site")}</a><a href="?lang=${locale}&amp;download=1" download>${t("Скачать PDF", "Download PDF")}</a><a href="?lang=${locale}&amp;download=1&amp;format=html" download>${t("Скачать HTML", "Download HTML")}</a></nav>`;

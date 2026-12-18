@@ -41,7 +41,7 @@ const profiles = {
     en: ["Visit", "Product page", "Cart", "Checkout", "Payment"],
     actions: ["В корзину", "Купить в один клик", "Смотреть каталог", "Выбрать товар"],
     english: ["Add to cart", "Buy now", "View catalog", "Choose a product"],
-    forbidden: ["демо", "demo", "SAL", "SQL"],
+    forbidden: ["демо", "demo", "активац", "activation", "SAL", "SQL"],
   },
   b2b_saas: {
     ru: ["Визит", "Регистрация или демо", "Активация", "Оплата подписки"],
@@ -58,6 +58,8 @@ const profiles = {
       "доставк",
       "замер",
       "шоурум",
+      "монтаж",
+      "installation",
       "cart",
       "shipping",
       "delivery",
@@ -93,7 +95,8 @@ const profiles = {
       "activation",
       "SAL",
       "SQL",
-      "LTV-подпис",
+      "подпис",
+      "subscription",
       "subscription LTV",
     ],
   },
@@ -113,17 +116,21 @@ export function profile(model: Model, locale: Locale, language: string, guest: b
 }
 
 export function geoFor(url: string, text: string, tags: string[]): Geo {
-  return /\.(ru|by|kz)\.?$/i.test(new URL(url).hostname) ||
-    /[а-яё₽]|\+7\s*\(?\d|8[\s(-]*800|yandex\.(ru|by|kz|com)\/(maps|sprav|map-widget)/i.test(text) ||
-    tags.includes("Яндекс.Метрика") ||
-    tags.includes("Yandex Maps")
+  const cyrillic = text.match(/\p{Script=Cyrillic}/gu)?.length ?? 0;
+  const regional =
+    /₽|\+7\s*\(?\d|8[\s(-]*800|yandex\.(ru|by|kz|com)\/(maps|sprav|map-widget)/i.test(text) ||
+    tags.includes("Yandex Maps");
+  return /\.(ru|xn--p1ai|by|kz)\.?$/i.test(new URL(url).hostname) ||
+    (regional && cyrillic > (text.match(/[a-z]/gi)?.length ?? 0))
     ? "RU_CIS"
     : "GLOBAL";
 }
 export function trackingProfile(geo: Geo, model: Model) {
   const ru = geo === "RU_CIS";
   const analytics: Signal = ru ? "Яндекс.Метрика" : "GA4";
-  const pixels: Signal[] = ru ? ["VK / Top.Mail.Ru"] : ["Meta Pixel", "Google Ads"];
+  const pixels: Signal[] = ru
+    ? ["VK / Top.Mail.Ru", "Яндекс.Директ"]
+    : ["Meta Pixel", "Google Ads"];
   if (!ru && model.startsWith("b2b_")) pixels.push("LinkedIn");
   if (!ru && model === "ecommerce") pixels.push("TikTok");
   const advanced: Signal[] = ru

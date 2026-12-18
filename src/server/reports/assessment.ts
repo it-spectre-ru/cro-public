@@ -17,6 +17,7 @@ export const VisionSchema = z.strictObject({
   businessModel: z.enum(models),
   geoProfile: z.enum(["RU_CIS", "GLOBAL"]),
   guestCheckout: z.boolean(),
+  offerClarityGrade: z.enum(["strong", "partial", "weak", "missing"]),
   product: z.string(),
   benefit: z.string(),
   specifics: z.string(),
@@ -32,7 +33,7 @@ export function speed(lcp: number | null): Points {
     ? 0
     : lcp < 2000
       ? 20
-      : lcp < 2500
+      : lcp <= 2500
         ? 13
         : 6;
 }
@@ -44,7 +45,10 @@ const compact = (v: string[]) => [
   ...new Set(v.map((x) => x.trim()).filter((x) => x && x.length <= 160)),
 ];
 export function assess(
-  f: FeatureVector,
+  f: Pick<
+    FeatureVector,
+    "final_url" | "title" | "language" | "h1" | "subtitle" | "text_excerpt" | "staticZones"
+  > & { hero: Pick<FeatureVector["hero"], "h1" | "cta_texts"> },
   screens: Screen[],
   raw: unknown,
   sourceSignals: string[],
@@ -59,30 +63,48 @@ export function assess(
   ]);
   const after = screens.flatMap((s) => s.observationData?.afterConsent ?? []);
   const signals = new Set([...before, ...after]);
-  const inferred = geoFor(
+  const geo = geoFor(
     f.final_url,
-    [f.title, f.text_excerpt, ...screens.map((s) => s.observationData?.hero.text)].join(" "),
+    [
+      f.title,
+      f.text_excerpt,
+      ...screens.map((s) =>
+        [s.observationData?.header.text, s.observationData?.hero.text].join(" "),
+      ),
+    ].join(" "),
     [...signals],
   );
-  const geo =
-    inferred === "RU_CIS" || (screens.length && vision.geoProfile === "RU_CIS")
-      ? "RU_CIS"
-      : "GLOBAL";
   const dict = profile(model, locale, f.language, vision.guestCheckout);
   const devices = screens.map((s) => {
     const d = s.observationData;
     const v = vision[s.device];
-    const relevant = (x: string) => !d?.cookieBanner.buttons.includes(x);
+    const matches = (list: string[], x: string) =>
+      list.some((v) => v.trim().toLowerCase() === x.trim().toLowerCase());
+    const relevant = (x: string) => !d || !matches(d.cookieBanner.buttons, x);
     const inHeader = (label: string) =>
-      d?.header.ctas.includes(label) && !d.hero.ctas.includes(label);
-    const heroCtas = compact(v.heroCtas).filter((x) => relevant(x) && !inHeader(x));
-    const headerCtas = compact([...v.headerCtas, ...v.heroCtas.filter(inHeader)]).filter(relevant);
-    const proof = compact(v.trust);
+      d && matches(d.header.ctas, label) && !matches(d.hero.ctas, label);
+    const heroCtas = compact(v.heroCtas).filter(
+      (x) => relevant(x) && !inHeader(x) && (!d?.hero.positions || matches(d.hero.ctas, x)),
+    );
+    const headerCtas = compact([
+      ...v.headerCtas,
+      ...v.heroCtas.filter(inHeader),
+      ...(d?.header.ctas.filter((x) =>
+        /звонок|перезвон|call.?back|request a quote|обсудить проект/i.test(x),
+      ) ?? []),
+    ]).filter(relevant);
+    const badges =
+      d?.header.ctas.filter((x) =>
+        /\d[.,]\d.*(?:Яндекс Карты|Google Reviews|2ГИС|Trustpilot)/i.test(x),
+      ) ?? [];
+    const proof = compact(v.trust.length ? v.trust : badges);
     const indirect = compact([
       ...v.indirectTrust,
-      ...(d?.header.phone ? [t("Телефон", "Phone")] : []),
+      ...(d?.header.phone && /8[\s(-]*800/.test(d.header.text ?? "")
+        ? [t("Телефон", "Phone")]
+        : []),
     ]);
-    const coverage = Math.max(d?.coverage ?? 0, Math.min(1, Math.max(0, v.coverage)));
+    const coverage = Math.round(Math.max(d?.coverage ?? 0, v.coverage) * 10000) / 10000;
     const action = heroCtas.length
       ? heroCtas.join(" · ")
       : headerCtas.length
@@ -95,13 +117,19 @@ export function assess(
         : t("Видимых маркеров доверия нет", "No visible trust markers");
     return {
       device: s.device,
+      positions: heroCtas.map((text) => ({
+        text,
+        yPx:
+          d?.hero.positions?.find((v) => matches([v.text], text))?.yPx ??
+          Math.round((s.regions.find((r) => matches([r.text], text))?.y ?? 0) * s.height),
+      })),
       heroCtas,
       headerCtas,
       proof,
       indirect,
       coverage,
       primaryClear: v.primaryClear,
-      h1Visible: v.h1Visible,
+      h1Visible: v.h1Visible && (!d || !!d.hero.h1),
       action,
       trust,
     };
@@ -127,20 +155,21 @@ export function assess(
   const product = quote(vision.product),
     benefit = quote(vision.benefit),
     specifics = quote(vision.specifics);
-  const offer = !headlineVisible
-    ? 0
-    : !product
-      ? 6
-      : benefit && specifics && subheadline && new Set([product, benefit, specifics]).size === 3
-        ? 20
-        : 13;
+  const grade = !headlineVisible
+    ? "missing"
+    : !product || vision.offerClarityGrade === "weak"
+      ? "weak"
+      : benefit && product !== benefit && vision.offerClarityGrade === "strong"
+        ? "strong"
+        : "partial";
+  const offer = ({ missing: 0, weak: 6, partial: 13, strong: 20 } as const)[grade];
   const proof = devices.filter((d) => d.proof.length);
   const trust =
     proof.length === 2 ? 20 : proof.length ? 13 : devices.some((d) => d.indirect.length) ? 6 : 0;
   const actions = devices.filter((d) => d.heroCtas.length);
   const cta =
     actions.length === 2
-      ? mobile && mobile.coverage < 0.15 && actions.every((d) => d.primaryClear)
+      ? mobile && mobile.coverage <= 0.15 && actions.every((d) => d.primaryClear)
         ? 20
         : 13
       : devices.some((d) => d.heroCtas.length || d.headerCtas.length)
@@ -151,27 +180,22 @@ export function assess(
     screens.some((s) => s.observationData?.cookieBanner.visible) ||
     (!available.length && !!f.staticZones?.hasConsentBanner);
   const tracking = trackingProfile(geo, model);
-  const tags = tracking.rows.map((name) => ({ name, found: signals.has(name) }));
+  const tags = tracking.rows.map((name) => ({
+    name,
+    found: signals.has(name),
+    pre: before.has(name),
+    post: after.includes(name),
+  }));
   const consentMeasured = screens.some((s) => s.observationData?.consentClicked);
   const addedAfterConsent = tracking.rows.filter((name) => signals.has(name) && !before.has(name));
   const detected = tags.filter((r) => r.found).map((r) => r.name);
-  const base = signals.has(tracking.analytics);
-  const ads = tracking.pixels.some((name) => signals.has(name));
   const phone = screens.some((s) => s.observationData?.header.phone);
   const callMissing =
     geo === "RU_CIS" &&
     phone &&
     !signals.has("Calltouch / Roistat") &&
     !signals.has("Mango / CoMagic");
-  const advanced = tracking.advanced.some((name) => signals.has(name));
-  const points =
-    base && ads
-      ? advanced && signals.has("GTM") && !callMissing
-        ? 20
-        : 13
-      : detected.length || hasConsentBanner
-        ? 6
-        : 0;
+  const points = trackingPoints(tracking, detected, hasConsentBanner, consentMeasured);
   const missing = t("Нет снимков для проверки", "No captures available");
   const criteria = {
     offer: criterion(
@@ -185,7 +209,7 @@ export function assess(
             ? t("Заголовок не объясняет продукт", "Product unclear")
             : offer === 13
               ? t("Продукт понятен, выгоду стоит уточнить", "Product clear, benefit needs detail")
-              : t("Есть продукт, выгода и конкретика", "Product, benefit and specifics visible"),
+              : t("Есть продукт и конкретная выгода", "Product and benefit visible"),
     ),
     trust: criterion(
       trust,
@@ -213,7 +237,7 @@ export function assess(
         : cta === 20
           ? t("Главное действие видно на обоих экранах", "Clear on both screens")
           : cta === 13
-            ? mobile && mobile.coverage >= 0.15
+            ? mobile && mobile.coverage > 0.15
               ? t("Перекрыто на телефоне", "Mobile overlay") +
                 " · " +
                 Math.round(mobile.coverage * 100) +
@@ -247,7 +271,7 @@ export function assess(
   const cap =
     points === 0
       ? t(
-          "Потолок оценки 65/100: без измеримых конверсий масштабировать трафик небезопасно.",
+          "Потолок оценки 65/100: без измеримых конверсий масштабирование платного трафика ведёт к потере бюджета",
           "Score capped at 65/100. Scaling traffic without measurable conversions is unsafe.",
         )
       : "";
@@ -269,11 +293,15 @@ export function assess(
   return {
     summary,
     version: 2 as const,
+    auditedAt: new Date().toISOString().slice(0, 10),
+    url: f.final_url,
     title: f.title,
+    lcp,
     language: f.language,
     locale,
     businessModel: model,
     geoProfile: geo,
+    grade,
     guestCheckout: vision.guestCheckout,
     ...dict,
     hero: { h1, subheadline, existingHeroCtas, visibleHeroCtas },
@@ -282,6 +310,7 @@ export function assess(
     consentMeasured,
     addedAfterConsent,
     tags,
+    phone,
     callMissing,
     criteria,
     score,
@@ -290,3 +319,14 @@ export function assess(
   };
 }
 export type Assessment = ReturnType<typeof assess>;
+
+export function trackingPoints(
+  stack: ReturnType<typeof trackingProfile>,
+  detected: string[],
+  banner: boolean,
+  clicked: boolean,
+): Points {
+  if (detected.includes(stack.analytics) && stack.pixels.some((name) => detected.includes(name)))
+    return stack.advanced.some((name) => detected.includes(name)) ? 20 : 13;
+  return detected.length || (banner && !clicked) ? 6 : 0;
+}

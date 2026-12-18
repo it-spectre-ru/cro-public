@@ -1,3 +1,4 @@
+import { reportV2Enabled } from "../reports/version.ts";
 import {
   observationSchema,
   browserSignals,
@@ -130,11 +131,11 @@ async function capture(
     await context.route("**/*", proxy(signal));
     await context.addInitScript(observe);
     const page = await context.newPage();
-    const enhanced = process.env.REPORT_V2 === "true";
+    const enhanced = reportV2Enabled();
     const network = new Set<string>();
     if (enhanced)
       page.on("request", (req) => {
-        for (const name of signalNames(req.url().slice(0, 2048))) network.add(name);
+        for (const name of signalNames(req.url(), url)) network.add(name);
       });
     await page.goto(url, { waitUntil: "commit", timeout: 6000 });
     await page.waitForLoadState("load", { timeout: 4000 }).catch(() => {});
@@ -237,7 +238,7 @@ async function capture(
     if (!data.text || !Array.isArray(data.regions)) throw Error();
     let observationData: Observation | undefined;
     if (enhanced) {
-      const zones = await page.evaluate(observeZones);
+      const zones = await page.evaluate(observeZones, mobile ? 600 : 800);
       const collect = async () => [
         ...new Set([...(await page.evaluate(browserSignals)), ...network]),
       ];
@@ -249,7 +250,7 @@ async function capture(
       };
       if (zones.cookieBanner.visible && !signal.aborted) {
         const accept =
-          /^\s*(принять( все| всё)?|согласен|разрешить все|accept( all)?|allow all)( cookies?)?\s*$/i;
+          /^\s*(принять( все| всё)?|согласен|ок|ok|разрешить все|accept( all)?|allow all)( cookies?)?\s*$/i;
         const buttons = page
           .locator(
             '[id*="cookie" i],[class*="cookie" i],[id*="consent" i],[class*="consent" i],[role=dialog]',
@@ -261,9 +262,10 @@ async function capture(
           (await buttons.count()) === 1
         ) {
           try {
+            network.clear();
             await buttons.click({ timeout: 600 });
             observationData.consentClicked = true;
-            await page.waitForTimeout(500);
+            await page.waitForTimeout(3000);
             observationData.afterConsent = await collect();
           } catch {
             /* Preserve the pre-consent measurement. */
@@ -290,13 +292,33 @@ async function capture(
   }
 }
 
-let busy = false;
+// One browser at a time. Give a concurrent capture a slot instead of silently losing both images.
+let active = false;
+const waiting = new Set<() => void>();
+function acquireBrowser(): Promise<boolean> {
+  if (!active) {
+    active = true;
+    return Promise.resolve(true);
+  }
+  if (waiting.size >= 4) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const grant = () => {
+      clearTimeout(timer);
+      waiting.delete(grant);
+      resolve(true);
+    };
+    const timer = setTimeout(() => {
+      waiting.delete(grant);
+      resolve(false);
+    }, 24000);
+    waiting.add(grant);
+  });
+}
 
 export async function inspectScreens(url: string) {
-  if (busy) return [];
-  busy = true;
+  if (!(await acquireBrowser())) return [];
   let browser: Browser | undefined;
-  const signal = AbortSignal.timeout(20000);
+  const signal = AbortSignal.timeout(24000);
   try {
     const dir = resolve(process.env.AUDIT_BROWSER_DIR || "browser");
     const { chromium } = createRequire(resolve(dir, "runtime.cjs"))(
@@ -321,6 +343,8 @@ export async function inspectScreens(url: string) {
     return [];
   } finally {
     await browser?.close().catch(() => {});
-    busy = false;
+    const next = waiting.values().next().value;
+    if (next) next();
+    else active = false;
   }
 }
