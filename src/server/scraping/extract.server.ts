@@ -1,3 +1,4 @@
+import { detectTracking, siteLanguage } from "./readiness.ts";
 import * as cheerio from "cheerio";
 import type { PageCapture } from "./scrape.server.ts";
 import { CHAT_RULES, CTA_RE, FIELD_TYPES, MIN_PAGE_TEXT_LENGTH } from "../constants.ts";
@@ -19,7 +20,10 @@ export type FeatureVector = {
   html_bytes: number;
   title: string;
   meta_description: string;
-  language: string | null;
+  language: string;
+  subtitle: string;
+  social_proof: boolean;
+  tracking_status: ReturnType<typeof detectTracking>;
   viewport: string | null;
   viewport_present: boolean;
   h1: string[];
@@ -142,7 +146,11 @@ function absoluteHttps(base: string, raw: string | undefined): string | null {
   }
 }
 
-export function extractFeatures(page: PageCapture, renderedText?: string): FeatureVector {
+export function extractFeatures(
+  page: PageCapture,
+  renderedText?: string,
+  originalHtml?: string,
+): FeatureVector {
   const $ = cheerio.load(page.html);
   const scriptSrcs = $("script[src]")
     .map((_, el) => $(el).attr("src") ?? "")
@@ -156,7 +164,9 @@ export function extractFeatures(page: PageCapture, renderedText?: string): Featu
     .slice(0, 20);
   const probe = [...scriptSrcs, ...iframeSrcs, ...inlineScripts].join("\n");
 
-  const classHero = $("[class*='hero' i], [id*='hero' i]").filter((_, el) => clean($(el).text()).length > 40).first();
+  const classHero = $("[class*='hero' i], [id*='hero' i]")
+    .filter((_, el) => clean($(el).text()).length > 40)
+    .first();
   const header = $("header").first();
   const mainFirst = $("main section, main > div, body > section").first();
   const heroRoot = classHero.length
@@ -180,6 +190,12 @@ export function extractFeatures(page: PageCapture, renderedText?: string): Featu
 
   const pageText = stripNonContentAndReadText($);
 
+  const heading = $("h1").first();
+  const subtitleSelector = "p,h2,[class*=subtitle i],[class*=subhead i]";
+  const sibling = heading.nextAll(subtitleSelector).first();
+  const subtitle = clean(
+    (sibling.length ? sibling : heading.parent().find(subtitleSelector).first()).text(),
+  ).slice(0, 260);
   const h1 = unique(
     $("h1")
       .map((_, el) => $(el).text())
@@ -237,7 +253,13 @@ export function extractFeatures(page: PageCapture, renderedText?: string): Featu
                 .text(),
             )
           : "";
-        return fromLabel || node.attr("placeholder") || node.attr("aria-label") || node.attr("name") || "";
+        return (
+          fromLabel ||
+          node.attr("placeholder") ||
+          node.attr("aria-label") ||
+          node.attr("name") ||
+          ""
+        );
       }),
       8,
     );
@@ -258,15 +280,21 @@ export function extractFeatures(page: PageCapture, renderedText?: string): Featu
   const words = pageText.split(" ").filter(Boolean);
   const emDashes = (pageText.match(/—/g) ?? []).length;
   const lower = pageText.toLowerCase();
-  const aiPhrases = ["delve", "leverage", "synergize", "optimize your experience"].filter((phrase) =>
-    lower.includes(phrase),
+  const aiPhrases = ["delve", "leverage", "synergize", "optimize your experience"].filter(
+    (phrase) => lower.includes(phrase),
   );
-  const genericAdjectives = ["amazing", "innovative", "cutting-edge", "уникальн", "инновацион"].filter((phrase) =>
-    lower.includes(phrase),
-  );
+  const genericAdjectives = [
+    "amazing",
+    "innovative",
+    "cutting-edge",
+    "уникальн",
+    "инновацион",
+  ].filter((phrase) => lower.includes(phrase));
 
   const digits = (value: string) => value.replace(/\D/g, "");
-  const phones = (pageText.match(/\+?\d[\d\s().-]{8,}\d/g) ?? []).filter((item) => digits(item).length >= 10);
+  const phones = (pageText.match(/\+?\d[\d\s().-]{8,}\d/g) ?? []).filter(
+    (item) => digits(item).length >= 10,
+  );
   const emails = pageText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) ?? [];
   const logoImages = $("img").filter((_, el) => {
     const hint = `${$(el).attr("class") ?? ""} ${$(el).attr("alt") ?? ""} ${$(el).attr("src") ?? ""}`;
@@ -274,9 +302,10 @@ export function extractFeatures(page: PageCapture, renderedText?: string): Featu
   }).length;
 
   const chat = CHAT_RULES.filter((rule) => rule.re.test(probe)).map((rule) => rule.name);
-  const stickyHint = /position\s*:\s*(sticky|fixed)|class="[^"]*(sticky|fixed-bottom|bottom-bar)/i.test(
-    page.html.slice(0, 200_000),
-  );
+  const stickyHint =
+    /position\s*:\s*(sticky|fixed)|class="[^"]*(sticky|fixed-bottom|bottom-bar)/i.test(
+      page.html.slice(0, 200_000),
+    );
   const popupHint = /exit-intent|pop-?up|modal-dialog/i.test(page.html.slice(0, 200_000));
   const thin = (renderedText ?? pageText).length < MIN_PAGE_TEXT_LENGTH;
 
@@ -293,8 +322,10 @@ export function extractFeatures(page: PageCapture, renderedText?: string): Featu
       "Сайт предложил версию без JavaScript. Оцени только её содержимое. Обычная версия может отличаться.",
     );
   }
-  if (thin) notes.push("Видимого текста почти нет: вероятна страница, которую рисует только JavaScript.");
-  if (!heroH1.length && h1.length) notes.push("H1 есть на странице, но не внутри первого блока-кандидата на hero.");
+  if (thin)
+    notes.push("Видимого текста почти нет: вероятна страница, которую рисует только JavaScript.");
+  if (!heroH1.length && h1.length)
+    notes.push("H1 есть на странице, но не внутри первого блока-кандидата на hero.");
 
   const heroForm = forms.find((form) => form.in_hero) ?? null;
   const previewRaw =
@@ -312,7 +343,21 @@ export function extractFeatures(page: PageCapture, renderedText?: string): Featu
     html_bytes: page.htmlBytes,
     title: clean($("title").first().text()).slice(0, 180),
     meta_description: clean($('meta[name="description"]').attr("content")).slice(0, 300),
-    language: $("html").attr("lang") ?? null,
+    language: siteLanguage($("html").attr("lang") ?? null, renderedText || pageText),
+    subtitle,
+    social_proof:
+      /\b(logos|reviews|companies|trusted|testimonials)\b|отзыв|доверяют|логотипы|компаний/i.test(
+        [
+          renderedText,
+          ...$("body, body *")
+            .contents()
+            .filter((_, node) => node.type === "text")
+            .map((_, node) => $(node).text())
+            .get(),
+          ...heroImages,
+        ].join(" "),
+      ),
+    tracking_status: detectTracking(page.html + "\n" + (originalHtml ?? "")),
     viewport: $('meta[name="viewport"]').attr("content") ?? null,
     viewport_present: $('meta[name="viewport"]').length > 0,
     h1,
@@ -335,9 +380,10 @@ export function extractFeatures(page: PageCapture, renderedText?: string): Featu
     trust: {
       has_phone: phones.length > 0 || $("a[href^='tel:']").length > 0,
       has_email: emails.length > 0 || $("a[href^='mailto:']").length > 0,
-      has_legal_entity: /(?:^|[^\p{L}\p{N}])(?:ооо|оао|пао|зао|ао|ип|инн|огрн|llc|inc)(?=[^\p{L}\p{N}]|$)/iu.test(
-        pageText,
-      ),
+      has_legal_entity:
+        /(?:^|[^\p{L}\p{N}])(?:ооо|оао|пао|зао|ао|ип|инн|огрн|llc|inc)(?=[^\p{L}\p{N}]|$)/iu.test(
+          pageText,
+        ),
       review_mentions: /отзыв|testimonial|review|кейс клиент/i.test(pageText),
       logo_images: logoImages,
       rating_hint: /★|⭐|рейтинг|stars?|trustpilot/i.test(pageText),

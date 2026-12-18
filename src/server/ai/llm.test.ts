@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { extractFeatures } from "../scraping/extract.server.ts";
-import { forecastConversion, LlmError } from "./llm.server.ts";
+import { forecastConversion, LlmError, validCopy } from "./llm.server.ts";
 
 test("distinguishes xAI key rejection from other HTTP 400 errors without retrying", async (t) => {
   const previousKey = process.env.XAI_API_KEY;
@@ -89,10 +89,11 @@ test("keeps measured screens private, validates copy and ranks fixes before expo
           example: "Change",
         })),
       },
-      forecast_base: "2.0%",
+
       summary: "Example forecast",
       variants: ["Trial", "Demo"].slice(0, ++calls === 1 ? 1 : 2).map((headline) => ({
         headline,
+        subtitle: "See the product",
         cta: "Book",
         evidence: "Offer",
       })),
@@ -131,4 +132,10 @@ test("keeps measured screens private, validates copy and ranks fixes before expo
   const fallback = await forecastConversion(features, "ru");
   assert.deepEqual(fallback.gated.extended?.screens, []);
   assert.equal(fallback.gated.extended?.comparison, "");
+});
+
+test("rejects mixed-language and percentage claims in English copy", () => {
+  assert.equal(validCopy("Try the demo", "en"), true);
+  assert.equal(validCopy("Try демо", "en"), false);
+  assert.equal(validCopy("Grow by 40%", "en"), false);
 });

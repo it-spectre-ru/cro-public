@@ -32,7 +32,7 @@
   "noPaymentVariants": "Invoice {{id}} created ({{amount}} {{currency}}). PST.NET returned no payment options.",
   "proAudit": "Pro audit",
   "payback": "Pays for itself with your first new customer.",
-  "planCopy": "2–3 headline and button combinations tailored to your offer.",
+  "planCopy": "Two headline, subheading and button combinations tailored to your offer.",
   "planTraffic": "Three fixes ranked by impact and effort, each with a verification step.",
   "planMobile": "Desktop and mobile screenshots and performance comparison when browser capture is available.",
   "invoiceExpired": "The invoice expired after 30 minutes. Get a new invoice to try again.",

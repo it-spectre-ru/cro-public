@@ -1,21 +1,18 @@
 import { ExtendedPlan } from "../ExtendedPlan";
 import { SaveReport } from "../SaveReport";
-import { resolveLocale } from "@/i18n";
-import { Trans, useTranslation } from "react-i18next";
-import { memo, type RefObject } from "react";
+import { useTranslation } from "react-i18next";
+import { type RefObject } from "react";
 import { ArrowLeft, ArrowRight, Check, Gauge } from "lucide-react";
 import type { PredictResponse, ProReport, ReportDeliveryOptions } from "@/lib/predict-types";
-import { Badge, Button, Range, Status } from "@/ui";
-import { useAuditPayment, useAuditReport, useCountUp } from "@features/audit/hooks";
-import { formatInt } from "../../utils";
-import { planFeatures, trafficPresets } from "./constants";
+import { Badge, Button, Status } from "@/ui";
+import { useAuditPayment, useAuditReport } from "@features/audit/hooks";
+import { planFeatures } from "./constants";
 import {
   BottomBar,
   Category,
   DownloadButton,
   FeatureList,
   Group,
-  Loss,
   Metrics,
   OptionButton,
   Options,
@@ -30,21 +27,13 @@ import {
   Summary,
   SummaryBody,
   Toolbar,
-  TrafficControls,
   TrafficIcon,
   TrafficPanel,
   TrafficTitle,
   TransferDetails,
-  VisitField,
   Zone,
   ZoneList,
 } from "./styles";
-
-const AnimatedLossCount = memo(function AnimatedLossCount({ count }: { count: number }) {
-  const { i18n } = useTranslation("report");
-  const animated = useCountUp(count);
-  return <span>{formatInt(animated, resolveLocale(i18n.language))}</span>;
-});
 
 type AuditReportProps = {
   report: PredictResponse;
@@ -55,18 +44,20 @@ type AuditReportProps = {
   onUnlocked: (report: ProReport, auditId: string, downloadUrl: string) => void;
 };
 
-export function AuditReport({ report, delivery, resultRef, onReset, pro, onUnlocked }: AuditReportProps) {
+export function AuditReport({
+  report,
+  delivery,
+  resultRef,
+  onReset,
+  pro,
+  onUnlocked,
+}: AuditReportProps) {
   const { t } = useTranslation("report");
   const {
     viewModel,
     proView,
     previewImage,
     hidePreviewImage,
-    loss,
-    visitsRaw,
-    numericVisits,
-    sliderValue,
-    updateVisits,
     offerLabel,
     locale,
     downloadUrl,
@@ -104,21 +95,9 @@ export function AuditReport({ report, delivery, resultRef, onReset, pro, onUnloc
           <h1 id="audit-host">{viewModel.host}</h1>
           <Metrics>
             <div>
-              <dt>{t("estimate")}</dt>
-              <dd data-band={viewModel.band}>{viewModel.predictedDisplay}</dd>
+              <dt>Traffic Readiness Score</dt>
+              <dd data-band={viewModel.band}>{viewModel.score}</dd>
             </div>
-            <div>
-              <dt>{t("potential")}</dt>
-              <dd>
-                {viewModel.rangeLowDisplay}–{viewModel.rangeHighDisplay}
-              </dd>
-            </div>
-            {viewModel.nicheMedianDisplay && (
-              <div>
-                <dt>{t("benchmark")}</dt>
-                <dd>{viewModel.nicheMedianDisplay}</dd>
-              </div>
-            )}
           </Metrics>
           <p>{viewModel.verdict}</p>
         </SummaryBody>
@@ -146,7 +125,12 @@ export function AuditReport({ report, delivery, resultRef, onReset, pro, onUnloc
       </Group>
 
       {report.report_id && !pro && (
-        <SaveReport key={report.report_id} auditId={report.report_id} locale={locale} options={delivery} />
+        <SaveReport
+          key={report.report_id}
+          auditId={report.report_id}
+          locale={locale}
+          options={delivery}
+        />
       )}
 
       <TrafficPanel as="section" aria-labelledby="traffic-title">
@@ -154,71 +138,23 @@ export function AuditReport({ report, delivery, resultRef, onReset, pro, onUnloc
           <TrafficIcon>
             <Gauge size={20} aria-hidden="true" />
           </TrafficIcon>
-          <SectionTitle id="traffic-title">{t("traffic")}</SectionTitle>
+          <SectionTitle id="traffic-title">
+            {locale === "ru" ? "План проверки" : "Validation plan"}
+          </SectionTitle>
         </TrafficTitle>
-
-        <TrafficControls>
-          <label htmlFor="monthly-visits">{t("visits")}</label>
-          <VisitField
-            id="monthly-visits"
-            inputMode="numeric"
-            autoComplete="off"
-            aria-describedby="loss-amount"
-            value={visitsRaw ? formatInt(numericVisits, locale) : ""}
-            onChange={(event) => updateVisits(event.currentTarget.value)}
-          />
-          <Range
-            type="range"
-            min={1000}
-            max={100000}
-            step={1000}
-            value={sliderValue}
-            aria-label={t("visits")}
-            onChange={(event) => updateVisits(event.currentTarget.value)}
-          />
-          <Options>
-            {trafficPresets.map((preset) => (
-              <OptionButton
-                key={preset}
-                type="button"
-                data-variant="secondary"
-                aria-pressed={visitsRaw === String(preset)}
-                onClick={() => updateVisits(String(preset))}
-              >
-                {formatInt(preset, locale)}
-              </OptionButton>
-            ))}
-          </Options>
-        </TrafficControls>
-
-        <Loss>
-          <p>{t("visitVolume", { visits: formatInt(numericVisits, locale) })}</p>
-          <strong id="loss-amount" aria-live="polite">
-            {loss.count !== null && loss.unit ? (
-              <Trans
-                ns="report"
-                i18nKey="lossAmount"
-                values={{ unit: loss.unit }}
-                components={{ number: <AnimatedLossCount count={loss.count} /> }}
-              />
-            ) : (
-              loss.amount
-            )}
-          </strong>
-          <p>{loss.detail}</p>
-        </Loss>
 
         {proView ? (
           <ProPlan className="pro-print">
-            <h3>{t("proPotential", { rate: proView.unlockedPotentialCr })}</h3>
-            <ExtendedPlan plan={proView} locale={locale} forecast={viewModel.predictedDisplay} />
-            {!proView.extended && proView.actionItems.map((item) => (
-              <ProItem as="article" key={item.key} lang={viewModel.contentLocale}>
-                <h4>{item.title}</h4>
-                <p>{item.action}</p>
-                {item.expectedLift && <strong>{item.expectedLift}</strong>}
-              </ProItem>
-            ))}
+            <h3>{t("planTitle")}</h3>
+            <ExtendedPlan plan={proView} locale={locale} />
+            {!proView.extended &&
+              proView.actionItems.map((item) => (
+                <ProItem as="article" key={item.key} lang={viewModel.contentLocale}>
+                  <h4>{item.title}</h4>
+                  <p>{item.action}</p>
+                  {item.expectedLift && <strong>{item.expectedLift}</strong>}
+                </ProItem>
+              ))}
             {proView.antiPatterns.length > 0 && (
               <ProItem>
                 <h4>{t("antiPatterns")}</h4>
@@ -249,7 +185,12 @@ export function AuditReport({ report, delivery, resultRef, onReset, pro, onUnloc
                   <DownloadButton data-block href={downloadUrl} download>
                     {t("download")}
                   </DownloadButton>
-                  <DownloadButton data-block data-variant="secondary" href={downloadUrl + "&format=html"} download>
+                  <DownloadButton
+                    data-block
+                    data-variant="secondary"
+                    href={downloadUrl + "&format=html"}
+                    download
+                  >
                     {t("downloadHtml")}
                   </DownloadButton>
                 </>
@@ -343,7 +284,12 @@ export function AuditReport({ report, delivery, resultRef, onReset, pro, onUnloc
                 <DownloadButton data-block href={downloadUrl} download>
                   {t("getPlan")} <ArrowRight size={16} aria-hidden="true" />
                 </DownloadButton>
-                <DownloadButton data-block data-variant="secondary" href={downloadUrl + "&format=html"} download>
+                <DownloadButton
+                  data-block
+                  data-variant="secondary"
+                  href={downloadUrl + "&format=html"}
+                  download
+                >
                   {t("downloadHtml")}
                 </DownloadButton>
               </>
@@ -367,7 +313,9 @@ export function AuditReport({ report, delivery, resultRef, onReset, pro, onUnloc
             {t("proAudit")} <strong>{downloadUrl ? t("freeDownload") : "$19"}</strong>
           </div>
           {downloadUrl ? (
-            <DownloadButton href={downloadUrl} download>{t("getPlan")}</DownloadButton>
+            <DownloadButton href={downloadUrl} download>
+              {t("getPlan")}
+            </DownloadButton>
           ) : (
             <Button type="button" disabled={paying} onClick={handleCheckout}>
               {paying ? t("opening") : t("getPlan")}

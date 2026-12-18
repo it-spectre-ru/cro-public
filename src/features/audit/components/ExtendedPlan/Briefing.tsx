@@ -6,12 +6,10 @@ export function Briefing({
   brief,
   first,
   locale,
-  forecast,
 }: {
   brief: Brief;
   first?: string;
   locale: Locale;
-  forecast?: string;
 }) {
   const ru = locale === "ru";
   const segment = getSegment(brief.segment);
@@ -68,9 +66,6 @@ export function Briefing({
               </div>
             </div>
             <p>
-              {forecast
-                ? (ru ? "Прогноз страницы" : "Page forecast") + " · " + forecast + ". "
-                : ""}
               {ru
                 ? "Ориентиры охватывают все сеансы магазина за 90 дней. Чтобы оценить разрыв, вычтите фактическую долю по магазину из порога топ-10%. По одной странице место магазина определить нельзя."
                 : "These benchmarks cover all store sessions over 90 days. Subtract your actual store-wide rate from the top 10% threshold to find the gap in percentage points. A single page cannot establish a store ranking."}
@@ -83,8 +78,8 @@ export function Briefing({
         ) : (
           <p>
             {ru
-              ? "Для этой цели и отрасли нет сопоставимых данных о топ-10%. Верхняя граница прогноза относится только к странице. Для внутреннего сравнения возьмите 90-й перцентиль конверсии страниц с той же целью и источником трафика."
-              : "No comparable top 10% benchmark is available for this goal and industry. The forecast range applies to this page only. For an internal comparison, use the 90th percentile across pages with the same goal and traffic source."}
+              ? "Для этой цели и отрасли нет сопоставимых данных о топ-10%. Для внутреннего сравнения возьмите 90-й перцентиль конверсии страниц с той же целью и источником трафика."
+              : "No comparable top 10% benchmark is available for this goal and industry. For an internal comparison, use the 90th percentile across pages with the same goal and traffic source."}
           </p>
         )}
       </article>

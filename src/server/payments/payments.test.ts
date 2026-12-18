@@ -154,11 +154,7 @@ test("webhook notice ignores the wrong amount and maps a paid audit", () => {
   const pro = toProReport(
     {
       category_label: "B2B",
-      predicted_conversion_rate: "2.0%",
-      range_low: "1.5%",
-      range_high: "5.7%",
-      niche_median: "4.1%",
-      versus_market: "ниже",
+      readiness_score: 40,
       band: "low",
       summary: "Коротко.",
       zones: [],
@@ -177,7 +173,7 @@ test("webhook notice ignores the wrong amount and maps a paid audit", () => {
       revenue_note: "Считается от визитов.",
     },
   );
-  assert.equal(pro.unlocked_potential_cr, "5.7%");
+  assert.equal(pro.readiness_score, 40);
   assert.equal(pro.action_items[0]?.title, "Один призыв");
   assert.equal(pro.ready_copy_formulas[0], "Начать бесплатно");
   assert.ok(pro.anti_patterns.some((line) => line.includes("Чат")));

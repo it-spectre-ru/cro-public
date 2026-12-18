@@ -10,7 +10,7 @@ export async function sampleReport(params: URLSearchParams) {
   const t = (ru: string, en: string) => (locale === "ru" ? ru : en);
   const title = t("Pro · Карточка мужских кроссовок", "Pro · Men’s sneaker product page");
   const report: ProReport = {
-    unlocked_potential_cr: "—",
+
     anti_patterns: [],
     ready_copy_formulas: [],
     extended: {
@@ -85,6 +85,7 @@ export async function sampleReport(params: URLSearchParams) {
             "For everyday use. Test before size selection.",
           ),
           headline: "Soft merino sneakers for everyday walks",
+          subtitle: "Find the right fit for daily walks.",
           cta: "Choose my size",
         },
         {
@@ -93,6 +94,7 @@ export async function sampleReport(params: URLSearchParams) {
             "For shoppers concerned about care. The page confirms machine washing. Test after size selection.",
           ),
           headline: "Machine-washable wool sneakers for daily wear",
+          subtitle: "Pick your size and see available colors.",
           cta: "Add my pair to cart",
         },
       ],

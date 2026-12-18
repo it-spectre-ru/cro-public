@@ -1,406 +1,595 @@
+import { rgb } from "pdf-lib";
 import type { Locale } from "../../i18n/constants.ts";
 import type { ProReport, PublicReport } from "../../lib/predict-types.ts";
-import { benchmarks, getSegment } from "../../lib/benchmarks.ts";
-import { executiveCheck } from "./executive.ts";
-import { coral, createLayout, darkGray, gray, white } from "./layout.server";
+import { createLayout, white } from "./layout.server";
+import { detectTracking } from "../scraping/readiness.ts";
 
-type Input = { locale: Locale; report: ProReport } & (
-  { site: string; overview: PublicReport } | { site?: never; overview?: never }
-);
-const heading = { weight: 600, leading: 1 } as const;
-const muted = { color: gray };
-const reversed = { color: white, leading: 1.1 };
+type Input = { locale: Locale; report: ProReport; site?: string; overview?: PublicReport };
+const navy = rgb(0.055, 0.105, 0.21),
+  blue = rgb(0.15, 0.31, 0.89),
+  mint = rgb(0.03, 0.46, 0.39),
+  muted = rgb(0.29, 0.35, 0.45),
+  pale = rgb(0.94, 0.96, 0.995),
+  line = rgb(0.85, 0.89, 0.95),
+  amber = rgb(0.63, 0.35, 0.02),
+  red = rgb(0.77, 0.15, 0.19);
 
-export async function renderReportPdf({ locale, report, site, overview }: Input) {
+export async function renderReportPdf({ locale, report, site }: Input) {
   const t = (ru: string, en: string) => (locale === "ru" ? ru : en);
-  const sample = !overview;
-  const audit = report.extended;
-  const brief = audit?.brief;
-  const segment = getSegment(brief?.segment);
-  const bench = segment && benchmarks[segment];
-  const variants = audit?.variants ?? [];
-  const items = [...report.action_items];
-  const rank = { low: 0, medium: 1, high: 2 };
-  items.sort((a, b) => rank[a.priority?.effort ?? "medium"] - rank[b.priority?.effort ?? "medium"]);
-  const blocks =
-    brief?.blocks ??
-    overview?.zones.map((zone, i) => ({
-      title: zone.title,
-      evidence: zone.diagnosis,
-      friction: zone.label,
-      example: items[i]?.action ?? report.anti_patterns[0] ?? zone.label,
-    })) ??
-    [];
-  const title = site ?? t("Карточка мужских кроссовок", "Men’s sneaker product page");
-  const { doc, text, link } = await createLayout("Convertly Pro · " + title, locale);
-  const fmt = (v: string) => (locale === "ru" ? v.replace(/(\d)\.(\d)/g, "$1,$2") : v);
-
-  // Cover and three executive indicators.
-  text(1, "Convertly Pro", 1490, 89, 336, 108, 28, { ...muted, right: true });
-  link(1, 1630, 89, 226, 2);
-  text(
-    1,
-    sample
-      ? t("Как упростить\nвыбор размера\nкроссовок", "Making sneaker\nsizes easier\nto choose")
-      : t("Разбор сайта\n", "Website audit\n") + title,
-    64,
-    256,
-    850,
-    675,
-    100,
-    heading,
-  );
-  const intro = sample
-    ? t(
-        "Разбор карточки мужских кроссовок.\nКак помочь покупателю выбрать размер\nи добавить подходящую пару в корзину\nбез лишних переходов?",
-        "A review of a men’s sneaker product page. How to help shoppers choose a size and add an available pair to their cart.",
-      )
-    : brief?.goal || overview.summary;
-  text(1, intro, 1024, 539, 760, 694, 36, { color: darkGray });
-  const metrics = overview
-    ? [
-        [
-          fmt(overview.predicted_conversion_rate),
-          t("прогноз конверсии\nстраницы", "estimated page\nconversion rate"),
-        ],
-        [
-          fmt(overview.range_high),
-          t("верхняя граница\nпрогноза", "upper end of the\nforecast range"),
-        ],
-        [t("Тип\nстраницы", "Page\ncategory"), overview.category_label],
-      ]
-    : [
-        [
-          items.length + t(" шага", " steps"),
-          t("от подсказки до выбора\nдоступного цвета", "from a fit hint to an\navailable colour"),
-        ],
-        [
-          variants.length + t(" пары", " pairs"),
-          t("заголовков и кнопок\nдля проверки", "headline and button\ncombinations"),
-        ],
-        [
-          t("Проверка\nгипотез", "Testing\nhypotheses"),
-          t("от первой правки\nдо оценки возвратов", "from the first edit\nto tracking returns"),
-        ],
-      ];
-  metrics.forEach(([value, label], i) => {
-    const x = [64, 661, 1259][i];
-    text(1, value, x, i === 2 ? 858 : 902, 550, 930, i === 2 ? 50 : 100, {
-      ...heading,
-      color: white,
+  const plan = report.extended;
+  const a = plan?.preAudit;
+  const screens = plan?.screens ?? [];
+  const mobile = screens.find((s) => s.device === "mobile");
+  const lcp = mobile?.lcpMs;
+  const unknown = t("Нет данных", "No data");
+  const title = a?.title || site || t("Мужские кроссовки", "Men’s sneakers");
+  const { doc, text, link } = await createLayout("Convertly · " + title, locale);
+  const pages = doc.getPages();
+  const date = new Date().toISOString().slice(0, 10);
+  const telegram = new URL("https://t.me/adsmachine1");
+  function box(p: number, x: number, y: number, w: number, h: number, color = pale) {
+    pages[p - 1].drawRectangle({ x, y: 740 - y - h, width: w, height: h, color });
+  }
+  function label(
+    p: number,
+    str: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    size = 20,
+    color = navy,
+    bold = false,
+  ) {
+    text(p, str, x, y + 0.72 * size, w, y + h, size, {
+      color,
+      weight: bold ? 700 : 400,
+      leading: 1.28,
     });
-    text(1, label, x, 970, 550, 1024, 36, reversed);
-  });
-
-  // Friction by section and two supporting observations.
-  text(
-    2,
-    sample
-      ? t(
-          "Как выбрать пару, если привычного\nразмера нет в списке?",
-          "Shoppers between sizes struggle\nto choose the right pair",
-        )
-      : t(
-          "Что мешает посетителям\nсделать следующий шаг",
-          "What stops visitors from\ntaking the next step",
-        ),
-    64,
-    128,
-    1750,
-    237,
-    72,
-    heading,
-  );
-  text(2, t("ГДЕ", "WHERE"), 64, 416, 524, 450, 56, { weight: 700, color: coral });
-  text(2, t("ПОЧЕМУ", "WHY"), 704, 416, 1100, 450, 56, { weight: 700, color: coral });
-  blocks.slice(0, 3).forEach((block, i) => {
-    const y = [570, 768, 931][i];
-    const base = [650, 813, 976][i];
-    text(2, block.title, 64, y, 530, base - 26, 32, { weight: 600, leading: 1.1 });
-    text(2, block.friction, 64, base, 524, [710, 876, 1024][i], 28, muted);
-  });
-  const reasons = sample
-    ? [
-        [
-          t("У модели нет\nполовинных\nразмеров", "A shopper’s usual\nsize may not be\nlisted"),
-          t(
-            "Совет взять свой обычный размер не поможет тому, кто носит US 9,5. Нужно выбрать между US 9 и US 10.",
-            "Only whole sizes are available. A true-to-size note leaves half-size shoppers unsure.",
-          ),
-        ],
-        [
-          t("Таблицу размеров\nнужно открыть\nотдельно", "The fit guide\nopens separately"),
-          t(
-            "Покупателю приходится запомнить, какому размеру соответствует длина стопы, и вернуться в карточку.",
-            "Shoppers need to remember the length in centimetres and return to the size selector.",
-          ),
-        ],
-      ]
-    : items
-        .slice(0, 2)
-        .map((item, i) => [
-          item.title,
-          (i === 0 && brief?.finding) ||
-            item.priority?.evidence ||
-            blocks[i]?.evidence ||
-            item.action,
-        ]);
-  reasons.forEach(([label, detail], i) => {
-    const x = 704 + 600 * i;
-    text(2, label, x, 736, 534, 876, 44, { weight: 600, leading: 1.09 });
-    text(2, detail, x, 942, 550, 1024, 28, muted);
-  });
-
-  text(
-    3,
-    t("Что изменить\nв первую очередь", "What to change\nfirst"),
-    64,
-    128,
-    1700,
-    237,
-    72,
-    heading,
-  );
-  items.slice(0, 3).forEach((item, i) => {
-    const x = [64, 640, 1280][i];
-    text(3, item.title, x, 513, [464, 378, 520][i], 617, 40, { weight: 600, leading: 1.1 });
-    text(3, item.action, x, 668, [425, 482, 510][i], 835, 28, muted);
-  });
-  text(3, brief?.metric || overview?.summary || "", 64, 921, 1050, 1025, 40, {
-    color: gray,
-    weight: 600,
-    leading: 1.1,
-  });
-
-  text(
-    4,
-    t(
-      "Как изменить текст и порядок\nэлементов на странице",
-      "How to revise the copy\nand page structure",
-    ),
-    64,
-    128,
-    1750,
-    237,
-    72,
-    heading,
-  );
-  text(4, t("Сейчас", "Current page"), 556, 390, 610, 415, 28, { color: darkGray });
-  text(4, t("Вариант для теста", "Test version"), 1222, 390, 620, 415, 28, heading);
-  const rows = blocks.slice(0, 4).map((b) => [b.title, b.evidence, b.example]);
-  if (sample) {
-    rows[2][2] = t(
-      "Нет размера? Покажите доступные цвета и оставьте кнопку «Сообщить о поступлении».",
-      "Size unavailable? Show other colours in stock and keep the restock alert.",
-    );
   }
-  if (rows.length === 3) {
-    const pair = variants[0];
-    rows.push(
-      pair
-        ? [
-            t("Заголовок и кнопка", "Headline and button"),
-            pair.evidence,
-            pair.headline + " → " + pair.cta,
-          ]
-        : [t("Первый тест", "First test"), items[0]?.title, items[0]?.action],
+  const headings = [
+    "Traffic Readiness Score",
+    t("Первый экран на двух устройствах", "First impressions across devices"),
+    t("Два варианта первого экрана", "Two opening messages to test"),
+    t("Измерение рекламных событий", "Ad tracking and performance"),
+    t("Приоритетные эксперименты", "Prioritized experiments"),
+    t("Как проверить результат", "How to validate the outcome"),
+    t("Что остаётся за пределами сканирования", "What the scan cannot see"),
+  ];
+  pages.forEach((page, i) => {
+    const p = i + 1;
+    box(p, 0, 0, 1200, 7, blue);
+    label(
+      p,
+      site
+        ? "PERFORMANCE   /   PRE-AUDIT"
+        : t("ПРИМЕР   /   РАЗБОР ТЕКСТА", "SAMPLE   /   COPY REVIEW"),
+      52,
+      36,
+      700,
+      25,
+      15,
+      blue,
+      true,
     );
-  }
-  rows.forEach(([label, before, after], i) => {
-    const y = [496, 656, 816, 942][i],
-      bottom = [579, 739, 866, 1025][i];
-    text(4, label, 64, y, 450, bottom, 28, { color: darkGray, weight: i === 0 ? 400 : 700 });
-    text(4, before, 556, y, 588, bottom, 28, { color: darkGray });
-    text(4, after, 1222, y, 630, bottom, 28, { emphasizeStart: i !== 3 });
+    label(p, date, 1034, 36, 120, 23, 16, muted);
+    label(p, headings[i], 52, 78, 1100, 65, 43, navy, true);
+    box(p, 52, 674, 1096, 1, line);
+    page.drawSvgPath("M35.25 4.51A22.5 22.5 0 1 0 45.38 31H31.83A10.5 10.5 0 1 1 25.75 13.65Z", {
+      x: 51,
+      y: 48,
+      scale: 0.6,
+      color: blue,
+    });
+    page.drawSvgPath("M46.5 5V17L37.5 26H18.5L39.5 5Z", { x: 51, y: 48, scale: 0.6, color: mint });
+    label(p, "Convertly", 86, 697, 140, 28, 21, navy, true);
+    label(p, "Telegram   /   @adsmachine1", 245, 700, 370, 23, 16, blue, true);
+    link(p, 245, 712, 230, telegram);
+    label(p, "0" + p + "   /   07", 1065, 700, 90, 25, 16, muted, true);
   });
-
-  text(5, t("Как оценить результат", "How to measure results"), 64, 130, 1792, 183, 72, heading);
-  text(
-    5,
-    t(
-      "Проверяйте по одному изменению за раз. Сравнивайте посетителей из одних и тех же источников.",
-      "Test one change at a time. Compare groups with a similar mix of visitors.",
-    ),
-    64,
-    215,
-    1792,
-    274,
-    34,
+  label(1, title, 52, 157, 1096, 57, 31, navy, true);
+  label(
+    1,
+    a?.url ||
+      site ||
+      t("Анонимный пример без инструментальных замеров", "Anonymous example without measurements"),
+    52,
+    220,
+    1096,
+    38,
+    16,
     muted,
   );
-  text(5, t("Кто отвечает за изменения", "Who owns each change"), 64, 718, 1792, 764, 50, heading);
-  const levels =
-    locale === "ru"
-      ? { high: "высокое", medium: "среднее", low: "низкое" }
-      : { high: "high", medium: "medium", low: "low" };
-  const labels =
-    locale === "ru"
-      ? { low: "Быстрая правка", medium: "Доработка блока", high: "Стратегическое изменение" }
-      : { low: "Quick win", medium: "Section update", high: "Strategic change" };
-  items.slice(0, 3).forEach((item, i) => {
-    const x = 64 + 615 * i;
-    const { question, detail } = executiveCheck(item, locale);
-    const priority = item.priority;
-    const label = priority ? labels[priority.effort] : t("Изменение", "Change");
-    text(5, `0${i + 1} · ${label}`, x, 304, 550, 335, 29, { weight: 700, color: coral });
-    text(5, question, x, 375, 552, 451, 40, { weight: 600, leading: 1.12 });
-    text(5, detail, x, 485, 552, 590, 28, { color: darkGray });
-    text(
-      5,
-      `0${i + 1} · ${priority?.owner || t("Назначьте исполнителя", "Assign an owner")}`,
-      x,
-      806,
-      550,
-      844,
+  const checks = [
+    [t("Оффер · H1 и подзаголовок", "Offer · H1 and subheading"), a?.checks.offer],
+    [
+      t("Доверие · маркеры социального доказательства", "Trust · social proof signals"),
+      a?.checks.trust,
+    ],
+    [t("CTA · виден на обоих устройствах", "CTA · visible on both devices"), a?.checks.cta],
+    [t("Мобильная загрузка · LCP < 2,5 с", "Mobile load · LCP < 2.5 s"), a?.checks.mobile],
+    [
+      t("Трекинг · минимум два из трёх пикселей", "Tracking · at least two of three pixels"),
+      a?.checks.tracking,
+    ],
+  ] as const;
+  const score = a?.score;
+  for (let j = 0; j < 100; j++) {
+    const angle = Math.PI / 2 - (j * Math.PI) / 50;
+    pages[0].drawLine({
+      start: { x: 201 + 111 * Math.cos(angle), y: 347 + 111 * Math.sin(angle) },
+      end: { x: 201 + 127 * Math.cos(angle), y: 347 + 127 * Math.sin(angle) },
+      thickness: 6,
+      color: j < (score ?? 0) ? blue : line,
+    });
+  }
+  label(
+    1,
+    score == null ? "—" : String(score),
+    score === 100 ? 143 : score && score > 0 ? 162 : 181,
+    352,
+    130,
+    72,
+    61,
+    navy,
+    true,
+  );
+  label(1, "/ 100", 177, 434, 75, 27, 19, muted);
+  checks.forEach(([name, pass], i) => {
+    const y = 269 + i * 52;
+    box(1, 390, y + 39, 758, 1, line);
+    label(1, name, 390, y, 570, 34, 20);
+    label(
+      1,
+      pass == null ? unknown : pass ? "+20" : "0 / 20",
+      1003,
+      y,
+      140,
       32,
-      heading,
+      19,
+      pass ? mint : muted,
+      true,
     );
-    text(5, item.title, x, 889, 546, 968, 30, { color: darkGray });
-    text(
-      5,
-      priority
-        ? t("Ожидаемое влияние", "Expected impact") + " · " + levels[priority.impact]
-        : t("К плану", "View plan"),
-      x,
-      1020,
-      550,
-      1048,
-      26,
-      { weight: 600 },
-    );
-    link(5, x, 806, 550, 3);
   });
-
-  text(6, t("Следующий шаг", "Next step"), 64, 106, 980, 136, 48, muted);
-  text(
-    6,
-    sample
+  const issue = checks.find(([, pass]) => pass === false)?.[0].split(" · ")[0];
+  box(1, 52, 548, 1096, 104, navy);
+  label(
+    1,
+    issue
       ? t(
-          "Проверьте, помогает\nли подсказка\nвыбрать размер",
-          "Test the size hint\nbefore shoppers\nchoose a pair",
+          `Зона риска — ${issue === "CTA" ? issue : issue.toLowerCase()}. До увеличения бюджета проверьте, как этот фактор влияет на стоимость привлечения клиента (CAC).`,
+          `Risk area — ${issue}. Check the impact on customer acquisition cost (CAC) before scaling spend.`,
         )
-      : items[0]?.title || title,
-    64,
-    207,
-    963,
-    454,
-    80,
-    heading,
+      : score === 100
+        ? t(
+            "Все пять сигналов подтверждены. Фактический CAC можно проверить только по расходам и оплатам.",
+            "All five signals are present. Actual CAC requires spend and payment data.",
+          )
+        : t(
+            "Непроверенные критерии не дают баллов. Для оценки CAC нужны расходы и данные о клиентах.",
+            "Unknown checks earn no points. CAC requires spend and customer data.",
+          ),
+    77,
+    571,
+    1040,
+    65,
+    22,
+    white,
+    true,
   );
-  const first = items[0];
-  const next = sample
-    ? t(
-        "Покажите части посетителей ссылку «Between sizes? Check foot length in cm». Оставьте подсказку, если товар чаще добавляют в корзину, а доля возвратов из-за размера не растёт.",
-        "Show some visitors the link “Between sizes? Check foot length in cm”. Keep it if more visits lead to cart additions without increasing the rate of size-related returns.",
-      )
-    : first
-      ? t("Ответственный за тест", "First test owner") +
-        " · " +
-        (first.priority?.owner || t("Ответственный за страницу", "Page owner")) +
-        "\n" +
-        first.action
-      : brief?.goal || "";
-  text(6, next, 64, 489, 960, 606, 32, { color: darkGray });
-  text(
+
+  for (const device of ["desktop", "mobile"] as const) {
+    const desk = device === "desktop",
+      s = screens.find((v) => v.device === device),
+      x = desk ? 52 : 832,
+      w = desk ? 750 : 316;
+    label(
+      2,
+      (desk ? "DESKTOP" : "MOBILE") + "   /   " + (s?.width ?? (desk ? 1920 : 375)) + " px",
+      x,
+      151,
+      w,
+      26,
+      16,
+      blue,
+      true,
+    );
+    box(2, x, 186, w, 308);
+    if (s?.jpeg) {
+      const img = await doc.embedJpg(Buffer.from(s.jpeg, "base64"));
+      const fit = img.scaleToFit(w, 308);
+      pages[1].drawImage(img, {
+        ...fit,
+        x: x + (w - fit.width) / 2,
+        y: 246 + (308 - fit.height) / 2,
+      });
+    } else
+      label(2, t("Снимок недоступен", "Capture unavailable"), x + 24, 320, w - 48, 48, 20, muted);
+    const fold = s?.fold;
+    const desc = !fold
+      ? unknown
+      : !fold.cta
+        ? t("CTA не распознан", "No CTA identified")
+        : fold.above
+          ? t("CTA виден", "CTA visible")
+          : fold.top != null && fold.top >= (desk ? 800 : 600)
+            ? t("CTA ниже сгиба", "CTA below fold")
+            : t("CTA виден не полностью или перекрыт", "CTA clipped or obscured");
+    const pos = fold?.top == null ? "" : " · " + fold.top + " px";
+    const col = desk ? 52 : 615;
+    label(
+      2,
+      (desk ? "Desktop · 800 px" : "Mobile · 600 px") + "   /   " + desc + pos,
+      col,
+      521,
+      530,
+      52,
+      19,
+      navy,
+      true,
+    );
+    label(
+      2,
+      !fold
+        ? t("Видимость доказательств не проверена.", "Proof visibility unknown.")
+        : fold.proof
+          ? t("Видны упоминания отзывов или клиентов.", "Review or customer signals visible.")
+          : t(
+              "Маркеры отзывов или клиентов до сгиба не найдены.",
+              "No review or customer signals detected above the fold.",
+            ),
+      col,
+      582,
+      520,
+      72,
+      18,
+      muted,
+    );
+  }
+  const cols = [
+    t("Сейчас", "Current"),
+    t("A   /   Холодный трафик", "A   /   Cold traffic"),
+    t("B   /   Быстрый старт", "B   /   Quick start"),
+  ];
+  cols.forEach((name, i) => {
+    const x = 52 + i * 370;
+    const copy = i === 0 ? a?.current : plan?.variants[i - 1];
+    box(3, x, 165, 356, 470, i ? pale : navy);
+    label(3, name, x + 22, 194, 312, 44, 22, i ? blue : white, true);
+    [copy?.headline, copy?.subtitle, copy?.cta].forEach((value, k) => {
+      const y = [258, 398, 548][k];
+      label(
+        3,
+        ["H1", t("Подзаголовок", "Subheading"), "CTA"][k],
+        x + 22,
+        y,
+        310,
+        21,
+        15,
+        i ? muted : line,
+        true,
+      );
+      label(
+        3,
+        value || "—",
+        x + 22,
+        y + 29,
+        312,
+        [96, 104, 47][k],
+        k === 0 ? 26 : 20,
+        i ? navy : white,
+        k !== 1,
+      );
+    });
+  });
+  const tags = a?.tracking_status ?? detectTracking("");
+  const found = tags.filter((tag) => tag.found).map((tag) => tag.name);
+  const noPixel = a && !found.some((name) => ["GA4", "Google Ads", "Meta Pixel"].includes(name));
+  const rows = [
+    ...tags.map((tag) => ({
+      name: tag.name,
+      status: !a
+        ? unknown
+        : tag.found
+          ? t("Найдено", "Detected")
+          : t("Не обнаружено", "Not detected"),
+      color: !a ? muted : tag.found ? mint : amber,
+    })),
+    {
+      name: "Mobile LCP",
+      status:
+        lcp == null ? unknown : lcp + " ms · " + (lcp < 2500 ? "OK" : t("Критично", "Critical")),
+      color: lcp == null ? muted : lcp < 2500 ? mint : red,
+    },
+  ];
+  rows.forEach(({ name, status, color }, i) => {
+    const y = 166 + i * 54;
+    box(4, 52, y + 39, 572, 1, line);
+    label(4, name, 52, y, 270, 34, 20, navy, true);
+    box(4, 333, y + 5, 10, 10, color);
+    label(4, status, 357, y, 265, 34, 19, color, true);
+  });
+  box(4, 660, 157, 488, 487, pale);
+  label(
+    4,
+    noPixel
+      ? t("Критично · нет сигналов", "Critical · no pixel signals")
+      : t("Границы проверки", "Limits of detection"),
+    687,
+    190,
+    430,
+    54,
+    24,
+    noPixel ? red : blue,
+    true,
+  );
+  label(
+    4,
+    !a
+      ? unknown
+      : a.checks.tracking
+        ? t(
+            "Найдены хотя бы два из трёх тегов (GA4, Meta Pixel, Google Ads). Наличие тегов не подтверждает доставку событий.",
+            "At least two of GA4, Meta Pixel and Google Ads detected. Their presence does not verify event delivery.",
+          )
+        : t(
+            "Порог по GA4, Meta Pixel и Google Ads не достигнут. Теги могут загружаться после согласия.",
+            "Fewer than two core tags detected across GA4, Meta Pixel and Google Ads. Consent may delay tags.",
+          ),
+    687,
+    255,
+    427,
+    118,
+    20,
+  );
+  label(
+    4,
+    t(
+      "Без обратной связи о SAL и SQL алгоритмы могут оптимизировать клики вместо квалифицированных лидов.",
+      "Without SAL and SQL feedback, bidding may favor clicks over qualified leads.",
+    ),
+    687,
+    398,
+    425,
+    112,
+    20,
+  );
+  label(
+    4,
+    t(
+      "CAPI определяется косвенно. LCP измерен в лабораторном браузере через прокси при наличии снимка.",
+      "CAPI signals are indirect. LCP is a lab observation through a proxy when available.",
+    ),
+    687,
+    533,
+    421,
+    95,
+    17,
+    muted,
+  );
+  const tests: string[][] = [];
+  if (a?.checks.mobile === false)
+    tests.push([
+      t(
+        "Отложить загрузку второстепенных скриптов на телефоне",
+        "Defer nonessential mobile scripts",
+      ),
+      t("LCP → начало взаимодействия", "LCP → engaged session"),
+      "Medium",
+      "7–14",
+    ]);
+  if (a?.checks.tracking === false)
+    tests.push([
+      t(
+        "Сверить тестовые отправки с событиями по ID заявки",
+        "Match test submissions to events by lead ID",
+      ),
+      t("Заявка → учтённое событие", "Lead → recorded event"),
+      "Medium",
+      "1–3",
+    ]);
+  if (a?.checks.trust === false)
+    tests.push([
+      t(
+        "Показать проверяемый кейс клиента перед выбором тарифа",
+        "Show a verified customer story before plan selection",
+      ),
+      t("Визит → квалифицированная заявка", "Visit → qualified lead"),
+      "Low",
+      "7–14",
+    ]);
+  if (a?.checks.cta === false)
+    tests.push([
+      t(
+        "Сократить высоту вводного блока без изменения текста",
+        "Reduce opening section height with copy held constant",
+      ),
+      t("Визит → начало регистрации", "Visit → signup start"),
+      "Low",
+      "7–14",
+    ]);
+  if (a?.fields && a.fields > 2)
+    tests.push([
+      t("Перенести необязательные поля на второй шаг", "Move optional fields to step two"),
+      t("Начало формы → отправка", "Form start → submission"),
+      "Medium",
+      "7–14",
+    ]);
+  tests.push(
+    [
+      t(
+        "Выделить посадочную под запрос одного сегмента",
+        "Match a dedicated page to one segment’s search intent",
+      ),
+      t("Платный визит → SAL", "Paid visit → SAL"),
+      "High",
+      "14–21",
+    ],
+    [
+      t("Показать пример результата до регистрации", "Preview a sample outcome before signup"),
+      t("Визит → активация", "Visit → activation"),
+      "Medium",
+      "7–14",
+    ],
+    [
+      t(
+        "Объяснить порядок обработки заявки перед отправкой",
+        "Explain follow-up before submission",
+      ),
+      t("Заявка → состоявшийся контакт", "Lead → successful contact"),
+      "Low",
+      "7–14",
+    ],
+  );
+  const headers = [
+    t("Гипотеза", "Hypothesis"),
+    t("Влияние на воронку", "Funnel metric"),
+    t("Сложность внедрения", "Implementation effort"),
+    t("Срок до первых данных", "Time to first data"),
+  ];
+  const xs = [52, 477, 762, 945, 1148];
+  box(5, 52, 162, 1096, 75, navy);
+  [headers, ...tests.slice(0, 4)].forEach((row, i) => {
+    const y = i ? 237 + (i - 1) * 88 : 162;
+    if (i && i % 2) box(5, 52, y, 1096, 88);
+    row.forEach((v, j) =>
+      label(
+        5,
+        i && j === 3 ? v + t(" дней", " days") : v,
+        xs[j] + 15,
+        y + 17,
+        xs[j + 1] - xs[j] - 30,
+        i ? 61 : 47,
+        i ? 18 : 17,
+        i ? (j === 2 ? blue : navy) : white,
+        !i || j === 2,
+      ),
+    );
+  });
+  label(
+    5,
+    t(
+      "Сроки ориентировочные при достаточном трафике. Первые данные ещё не означают, что выборка набрана.",
+      "Timing assumes sufficient traffic. Early data does not establish a conclusive result.",
+    ),
+    52,
+    608,
+    1090,
+    52,
+    18,
+    muted,
+  );
+  box(6, 52, 162, 1096, 97, navy);
+  label(
     6,
-    variants.length
-      ? t("Варианты для отдельного теста", "Copy for a separate test")
-      : t("Другие изменения", "Other changes"),
-    64,
-    667,
-    960,
-    689,
-    30,
-    { weight: 700, color: coral },
+    t(
+      "Визит   →   квалифицированная регистрация (SAL)   →   активация",
+      "Visit   →   sales-accepted registration (SAL)   →   activation",
+    ),
+    79,
+    198,
+    1035,
+    46,
+    26,
+    white,
+    true,
   );
-  const copy = variants.length
-    ? variants.map((v) => [v.headline, v.cta])
-    : items.slice(1).map((i) => [i.title, i.action]);
-  copy.slice(0, 2).forEach(([headline, cta], i) => {
-    const y = 728 + 128 * i;
-    text(6, headline, 64, y, 955, y + 18, 28, muted);
-    text(6, cta, 64, y + 50, 950, y + 82, 40, heading);
+  const methods = [
+    [
+      t("Достаточный трафик", "Sufficient traffic"),
+      t(
+        "Проведите A/B-тест со случайным распределением пользователей. До запуска задайте минимальный значимый эффект и рассчитайте выборку по базовой конверсии, мощности и уровню значимости. Закрепите вариант за пользователем.",
+        "Run a randomized A/B test. Set the smallest meaningful effect and calculate sample size from baseline conversion, power and significance level. Keep each user in one group.",
+      ),
+    ],
+    [
+      t("Ограниченный трафик", "Limited traffic"),
+      t(
+        "Соберите сопоставимые когорты внутри каждого канала. Зафиксируйте доли кампаний, устройств и сегментов, задайте одинаковое окно активации. Если состав групп меняется, укажите ограничение в выводе.",
+        "Build comparable cohorts within each channel. Control campaign, device and audience mix and use the same activation window. Document any shifts in group composition.",
+      ),
+    ],
+  ];
+  methods.forEach(([h, b], i) => {
+    const x = 52 + 565 * i;
+    label(6, h, x, 305, 523, 43, 26, blue, true);
+    label(6, b, x, 367, 514, 192, 21);
   });
-  text(6, t("К разбору", "Review"), 334, 1013, 156, 1030, 28, muted);
-  text(6, t("План", "Plan"), 573, 1013, 68, 1030, 28, muted);
-  link(6, 334, 1013, 190, 2);
-  link(6, 573, 1013, 94, 3);
-  const figures = bench
-    ? [
-        [
-          bench.median.toLocaleString(locale) + "%",
-          t(
-            "медианная доля сеансов\nс добавлением товара\nв корзину",
-            "median share of sessions with an add to cart",
-          ),
-        ],
-        [
-          bench.p90 + "%",
-          t(
-            "порог топ-10% магазинов в категории «" + bench.ru + "»",
-            "top 10% threshold for " + bench.en + " stores",
-          ),
-        ],
-        [
-          String(bench.stores),
-          t(
-            "магазинов Shopify в выборке\nLittledata · 14.09–12.12.2026",
-            "Shopify stores in the Littledata sample · 14 Sep–12 Dec 2026",
-          ),
-        ],
-      ]
-    : [
-        [
-          t("Внедрить", "Roll out"),
-          t(
-            "Если улучшение устойчиво и другие ключевые показатели не снизились, внедрите новую версию для всех.",
-            "If performance is consistently better and other key measures hold steady, show the new version to everyone.",
-          ),
-        ],
-        [
-          t("Продолжить тест", "Keep testing"),
-          t(
-            "Если разница пока неясна, дождитесь запланированного числа наблюдений.",
-            "If there is too little data, keep both versions running until the planned end of the test.",
-          ),
-        ],
-        [
-          t("Вернуть прежнюю версию", "Keep the original"),
-          t(
-            "Если к концу теста улучшения нет, верните прежнюю версию. При заметных потерях остановите тест раньше.",
-            "If there is no improvement or results decline, restore the original and test the next idea.",
-          ),
-        ],
-      ];
-  figures.slice(0, 3).forEach(([value, caption], i) => {
-    text(
-      6,
-      value,
-      1167,
-      bench ? [182, 544, 867][i] : [159, 489, 805][i],
-      658,
-      bench ? [209, 574, 907][i] : [174, 504, 820][i],
-      bench ? 104 : 61,
-      {
-        ...heading,
-        color: white,
-      },
-    );
-    text(
-      6,
-      caption,
-      1167,
-      bench ? [239, 601, 938][i] : [225, 555, 871][i],
-      650,
-      bench ? [398, 728, 1020][i] : [382, 701, 1018][i],
-      bench ? 36 : 35,
-      reversed,
-    );
+  box(6, 52, 574, 1096, 1, line);
+  label(
+    6,
+    t(
+      "Не сравнивайте соседние недели. Сезонность и колебания аукциона искажают результат. Клик по кнопке используйте только для диагностики.",
+      "Avoid week-over-week comparisons. Seasonality and auction volatility distort results. Use button clicks only for diagnosis.",
+    ),
+    52,
+    600,
+    1080,
+    63,
+    19,
+    muted,
+  );
+  const steps = [
+    [
+      t("Самостоятельно за 1–3 дня", "On your own in 1–3 days"),
+      t(
+        "Выберите первую гипотезу из таблицы и назначьте ответственного.",
+        "Choose one experiment and assign an owner.",
+      ),
+      t(
+        "Сохраните контрольную версию и проверьте весь путь на реальном телефоне.",
+        "Save the control and walk through the journey on a real phone.",
+      ),
+      t(
+        "Согласуйте с продажами критерии SAL и зафиксируйте исходные данные.",
+        "Agree on SAL criteria with sales and record a baseline.",
+      ),
+    ],
+    [
+      t("Для глубокого аудита", "Inside a deeper audit"),
+      t(
+        "Где расходятся события GA4, реальные заявки и оплаты в CRM?",
+        "Where do GA4 events diverge from CRM leads and payments?",
+      ),
+      t(
+        "Получают ли платформы данные о ценности клиентов (LTV) через CAPI и офлайн-конверсии?",
+        "Do ad platforms receive lifetime value signals through CAPI and offline conversions?",
+      ),
+      t(
+        "Как связаны креатив, страница сегмента и стоимость привлечения клиента (CAC)?",
+        "How do creative and segment-specific landing pages affect acquisition cost (CAC)?",
+      ),
+    ],
+  ];
+  steps.forEach(([h, ...items], i) => {
+    const x = 52 + 564 * i;
+    label(7, h, x, 176, 530, 48, 26, navy, true);
+    items.forEach((v, j) => {
+      const y = 246 + 85 * j;
+      label(7, "0" + (j + 1), x, y, 36, 33, 18, blue, true);
+      label(7, v, x + 47, y, 476, 73, 20);
+    });
   });
-  if (segment) link(6, 1167, 978, 650, new URL("https://www.littledata.io/benchmarks/" + segment));
+  box(7, 52, 524, 1096, 124, navy);
+  label(
+    7,
+    t(
+      "Зачтём оплаченные $19 в счёт глубокого аудита трафика и воронки. За 20 минут разберём отчёт на ваших реальных цифрах.",
+      "We’ll credit your $19 toward a full traffic and funnel audit. Review this report with your actual numbers in 20 minutes.",
+    ),
+    78,
+    550,
+    720,
+    89,
+    21,
+    white,
+    true,
+  );
+  box(7, 830, 555, 291, 62, blue);
+  label(7, "Telegram   /   @adsmachine1", 848, 577, 260, 32, 18, white, true);
+  link(7, 830, 598, 291, telegram);
   return doc.save();
 }
-
 export async function pdfDownload(input: Input, filename: string) {
   const bytes = await renderReportPdf(input);
   return new Response(new Uint8Array(bytes), {

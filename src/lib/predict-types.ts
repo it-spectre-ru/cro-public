@@ -16,11 +16,7 @@ export type ZoneCheck = {
 export type PublicReport = {
   locale?: Locale;
   category_label: string;
-  predicted_conversion_rate: string;
-  range_low: string;
-  range_high: string;
-  niche_median: string;
-  versus_market: string;
+  readiness_score?: number;
   band: RateBand;
   summary: string;
   zones: ZoneCheck[];
@@ -30,14 +26,33 @@ export type PublicReport = {
   capture_status?: "both" | "desktop" | "mobile" | "unavailable";
 };
 
+export type PreAudit = {
+  url: string;
+  title: string;
+  language: string;
+  score: number;
+  fields: number;
+  checks: Record<"offer" | "trust" | "cta" | "mobile" | "tracking", boolean | null>;
+  tracking_status: { name: string; found: boolean }[];
+  current: { headline: string; subtitle: string; cta: string };
+};
+
 export type Screen = {
+  fold?: { cta: string; above: boolean; proof: boolean; top: number | null };
   device: "desktop" | "mobile";
   width: number;
   height: number;
   jpeg: string;
   lcpMs: number | null;
   cls: number | null;
-  regions: { text: string; element?: string; x: number; y: number; width: number; height: number }[];
+  regions: {
+    text: string;
+    element?: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }[];
 };
 
 export type Priority = {
@@ -58,8 +73,9 @@ export type Brief = {
 };
 
 export type ExtendedAudit = {
+  preAudit?: PreAudit;
   brief?: Brief;
-  variants: { evidence: string; headline: string; cta: string }[];
+  variants: { evidence: string; headline: string; subtitle?: string; cta: string }[];
   screens: (Screen & { observation: string; focus: number })[];
   comparison: string;
 };
@@ -88,7 +104,7 @@ export type ProAction = {
 
 export type ProReport = {
   extended?: ExtendedAudit;
-  unlocked_potential_cr: string;
+  readiness_score?: number;
   action_items: ProAction[];
   anti_patterns: string[];
   ready_copy_formulas: string[];
@@ -117,8 +133,7 @@ export type PredictResponse = {
 };
 
 export type PredictEvent =
-  | { type: "step"; step: StepIndex; message: string }
-  | { type: "result"; payload: PredictResponse };
+  { type: "step"; step: StepIndex; message: string } | { type: "result"; payload: PredictResponse };
 
 export type ReportOffer = { free: boolean; price: string | null };
 

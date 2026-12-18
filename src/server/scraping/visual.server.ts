@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { fetch } from "undici";
 import type { Browser, Route } from "playwright-core";
 import type { Screen } from "../../lib/predict-types.ts";
-import { MIN_PAGE_TEXT_LENGTH } from "../constants.ts";
+import { CTA_RE, MIN_PAGE_TEXT_LENGTH } from "../constants.ts";
 import { pinnedAgent } from "./scrape.server.ts";
 import { resolvePublicUrl } from "./ssrf.server.ts";
 
@@ -24,7 +24,9 @@ function proxy(signal: AbortSignal) {
         ++requests > 75 ||
         remaining <= 0 ||
         req.method() !== "GET" ||
-        !["document", "stylesheet", "image", "font", "script", "xhr", "fetch"].includes(req.resourceType())
+        !["document", "stylesheet", "image", "font", "script", "xhr", "fetch"].includes(
+          req.resourceType(),
+        )
       )
         throw Error();
       if (req.isNavigationRequest()) {
@@ -39,7 +41,10 @@ function proxy(signal: AbortSignal) {
           dispatcher,
           signal,
           redirect: "manual",
-          headers: { "user-agent": req.headers()["user-agent"]!, accept: req.headers().accept || "*/*" },
+          headers: {
+            "user-agent": req.headers()["user-agent"]!,
+            accept: req.headers().accept || "*/*",
+          },
         });
         if (!response.ok || !response.body) throw Error();
         const chunks = [];
@@ -49,7 +54,11 @@ function proxy(signal: AbortSignal) {
           chunks.push(chunk);
         }
         const headers: Record<string, string> = {};
-        for (const name of ["content-type", "access-control-allow-origin", "content-security-policy"]) {
+        for (const name of [
+          "content-type",
+          "access-control-allow-origin",
+          "content-security-policy",
+        ]) {
           const value = response.headers.get(name);
           if (value) headers[name] = value;
         }
@@ -94,9 +103,14 @@ function observe() {
   }).observe({ type: "layout-shift", buffered: true });
 }
 
-async function capture(browser: Browser, url: string, device: Screen["device"], signal: AbortSignal) {
+async function capture(
+  browser: Browser,
+  url: string,
+  device: Screen["device"],
+  signal: AbortSignal,
+) {
   const mobile = device === "mobile";
-  const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+  const viewport = mobile ? { width: 375, height: 812 } : { width: 1920, height: 1080 };
   const context = await browser.newContext({
     viewport,
     isMobile: mobile,
@@ -111,48 +125,110 @@ async function capture(browser: Browser, url: string, device: Screen["device"], 
     const page = await context.newPage();
     await page.goto(url, { waitUntil: "commit", timeout: 6000 });
     await page.waitForLoadState("load", { timeout: 4000 }).catch(() => {});
-    await page.waitForFunction(
-      (minimum) => (document.body?.innerText.trim().length ?? 0) >= minimum,
-      MIN_PAGE_TEXT_LENGTH,
-      { timeout: 2000, polling: 150 },
-    ).catch(() => {});
+    await page
+      .waitForFunction(
+        (minimum) => (document.body?.innerText.trim().length ?? 0) >= minimum,
+        MIN_PAGE_TEXT_LENGTH,
+        { timeout: 2000, polling: 150 },
+      )
+      .catch(() => {});
     await page.waitForTimeout(800);
-    const data = await page.evaluate(() => {
-      const { lcpMs, cls } = (window as unknown as { __audit: Pick<Screen, "lcpMs" | "cls"> }).__audit;
-      const regions = [];
-      for (const el of document.querySelectorAll("h1,h2,button,a,input[type=submit],[role=button]")) {
-        const rect = el.getBoundingClientRect();
-        const x = Math.max(0, rect.x),
-          y = Math.max(0, rect.y);
-        const w = Math.min(innerWidth, rect.right) - x,
-          h = Math.min(innerHeight, rect.bottom) - y;
-        if (w < 20 || h < 12 || !el.contains(document.elementFromPoint(x + w / 2, y + h / 2))) continue;
-        const text = (el instanceof HTMLInputElement ? el.value : el.textContent)?.trim().slice(0, 100);
-        if (text)
-          regions.push({
-            text,
-            element: el.getAttribute("role") === "button" ? "button" : el.localName,
-            x: x / innerWidth,
-            y: y / innerHeight,
-            width: w / innerWidth,
-            height: h / innerHeight,
-          });
-        if (regions.length === 30) break;
-      }
-      const dom = document.documentElement.outerHTML;
-      return {
-        regions, lcpMs, cls,
-        text: document.body.innerText.trim().slice(0, 4000),
-        dom: dom.length <= 1_000_000 ? dom : "",
-      };
-    });
+    const jpeg = (await page.screenshot({ type: "jpeg", quality: 72, timeout: 11000 })).toString(
+      "base64",
+    );
+    const data = await page.evaluate(
+      ({ limit, source }) => {
+        const match = new RegExp(source, "i");
+        const fold = { cta: "", above: false, proof: false, top: null as number | null };
+        for (const el of document.querySelectorAll(
+          "button,a,input[type=submit],[role=button],p,span,h2,img,li,div",
+        )) {
+          const r = el.getBoundingClientRect();
+          if (
+            !r.width ||
+            !r.height ||
+            r.right <= 0 ||
+            r.left >= innerWidth ||
+            !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+          )
+            continue;
+          const action = el.matches("button,a,input[type=submit],[role=button]");
+          if (!action && (fold.proof || r.top >= limit || el.childElementCount > 0)) continue;
+          const label = (
+            el instanceof HTMLInputElement
+              ? el.value
+              : el.getAttribute("alt") || el.textContent || el.getAttribute("aria-label") || ""
+          ).trim();
+          if (!label || label.length > 180) continue;
+          const visible =
+            r.top >= 0 &&
+            r.bottom <= limit &&
+            el.contains(
+              document.elementFromPoint(
+                Math.max(0, Math.min(innerWidth - 1, r.left + r.width / 2)),
+                r.top + r.height / 2,
+              ),
+            );
+          if (
+            visible &&
+            /\b(logos|reviews|companies|trusted|testimonials)\b|отзыв|доверяют|компаний/i.test(
+              label,
+            )
+          )
+            fold.proof = true;
+          if (action && !fold.cta && match.test(label) && r.top >= 0) {
+            fold.cta = label;
+            fold.top = Math.round(r.top);
+            fold.above = visible;
+          }
+        }
+        const { lcpMs, cls } = (window as unknown as { __audit: Pick<Screen, "lcpMs" | "cls"> })
+          .__audit;
+        const regions = [];
+        for (const el of document.querySelectorAll(
+          "h1,h2,button,a,input[type=submit],[role=button]",
+        )) {
+          const rect = el.getBoundingClientRect();
+          const x = Math.max(0, rect.x),
+            y = Math.max(0, rect.y);
+          const w = Math.min(innerWidth, rect.right) - x,
+            h = Math.min(innerHeight, rect.bottom) - y;
+          if (w < 20 || h < 12 || !el.contains(document.elementFromPoint(x + w / 2, y + h / 2)))
+            continue;
+          const text = (el instanceof HTMLInputElement ? el.value : el.textContent)
+            ?.trim()
+            .slice(0, 100);
+          if (text)
+            regions.push({
+              text,
+              element: el.getAttribute("role") === "button" ? "button" : el.localName,
+              x: x / innerWidth,
+              y: y / innerHeight,
+              width: w / innerWidth,
+              height: h / innerHeight,
+            });
+          if (regions.length === 30) break;
+        }
+        const dom = document.documentElement.outerHTML;
+        return {
+          fold,
+          regions,
+          lcpMs,
+          cls,
+          text: document.body.innerText.trim().slice(0, 4000),
+          dom: dom.length <= 1_000_000 ? dom : "",
+        };
+      },
+      { limit: mobile ? 600 : 800, source: CTA_RE.source },
+    );
     if (!data.text || !Array.isArray(data.regions)) throw Error();
-    const jpeg = (await page.screenshot({ type: "jpeg", quality: 72, timeout: 2500 })).toString("base64");
-    const metric = (n: number | null) => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null);
+    const metric = (n: number | null) =>
+      typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null;
     return {
       ...viewport,
       device,
       jpeg,
+      fold: data.fold,
       regions: data.regions,
       lcpMs: metric(data.lcpMs),
       cls: metric(data.cls),
@@ -170,19 +246,25 @@ export async function inspectScreens(url: string) {
   if (busy) return [];
   busy = true;
   let browser: Browser | undefined;
-  const signal = AbortSignal.timeout(14000);
+  const signal = AbortSignal.timeout(20000);
   try {
     const dir = resolve(process.env.AUDIT_BROWSER_DIR || "browser");
     const { chromium } = createRequire(resolve(dir, "runtime.cjs"))(
       "playwright-core",
     ) as typeof import("playwright-core");
-    browser = await chromium.launch({ executablePath: resolve(dir, "launch"), env: {}, timeout: 4000 });
+    browser = await chromium.launch({
+      executablePath: resolve(dir, "launch"),
+      args: ["--disable-gpu"],
+      env: {},
+      timeout: 4000,
+    });
     signal.addEventListener("abort", () => void browser?.close(), { once: true });
     const results = await Promise.allSettled([
       capture(browser, url, "desktop", signal),
       capture(browser, url, "mobile", signal),
     ]);
-    if (results.some((result) => result.status === "rejected")) console.warn("[audit] incomplete capture");
+    if (results.some((result) => result.status === "rejected"))
+      console.warn("[audit] incomplete capture");
     return results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
   } catch {
     console.warn("[audit] isolated browser unavailable");

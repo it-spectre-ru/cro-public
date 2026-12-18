@@ -3,16 +3,7 @@ import { ZONE_TITLE_KEYS } from "@/i18n/report-keys";
 import convertlyLogo from "@/assets/convertly.svg?inline";
 import { APP_NAME } from "@/constants";
 import type { PredictResponse, ProReport } from "@/lib/predict-types";
-import {
-  displayPercent,
-  escapeHtml,
-  hostOf,
-  parseRate,
-  presentedZone,
-  readerText,
-  verdictText,
-  type LossCalculationBase,
-} from "./utils";
+import { escapeHtml, hostOf, presentedZone, readerText } from "./utils";
 
 export function buildAuditReportView(
   body: PredictResponse["public_report"],
@@ -24,60 +15,29 @@ export function buildAuditReportView(
   const contentLocale = resolveLocale(body.locale);
   const contentT = getLocaleInstance(contentLocale).getFixedT(contentLocale, "report");
   const categoryLabel = readerText(body.category_label, contentLocale);
-  const categoryText = `${categoryLabel} ${readerText(body.summary, contentLocale)}`;
   const zones = body.zones.map((zone) => ({
     id: zone.id,
     title: t(ZONE_TITLE_KEYS[zone.id]),
     view: presentedZone(zone, contentLocale, contentT),
   }));
-  const weakTitles = zones
-    .filter(({ view }) => view.tone === "low" || view.tone === "mid")
-    .map(({ title }) => title);
-  const predicted = parseRate(body.predicted_conversion_rate);
-  const high = parseRate(body.range_high);
-  const median = body.niche_median === "—" ? null : parseRate(body.niche_median);
-  const target = high !== null && predicted !== null && high > predicted ? high : median;
-  const targetLabel =
-    high !== null && predicted !== null && high > predicted ? body.range_high : body.niche_median;
-  const lossBase: LossCalculationBase = {
-    category: categoryText,
-    predicted,
-    target,
-    targetLabel,
-    ownFormatted: displayPercent(body.predicted_conversion_rate, locale),
-    benchFormatted: displayPercent(targetLabel, locale),
-  };
-  const verdict = verdictText(
-    {
-      predictedLabel: body.predicted_conversion_rate,
-      highLabel: body.range_high,
-      medianLabel: body.niche_median,
-      weakTitles,
-    },
-    locale,
-    t,
-  );
+  const verdict = body.summary;
   return {
     categoryLabel,
     contentLocale,
     zones,
     verdict: body.noscript_fallback ? `${t("noScript")} ${verdict}` : verdict,
-    lossBase,
+
     host: hostOf(inputUrl),
-    predictedDisplay: displayPercent(body.predicted_conversion_rate, locale),
+    score: body.readiness_score == null ? "—" : body.readiness_score + " / 100",
     band: body.band,
-    rangeLowDisplay: displayPercent(body.range_low, locale),
-    rangeHighDisplay: displayPercent(body.range_high, locale),
-    nicheMedianDisplay:
-      body.niche_median !== "—" ? displayPercent(body.niche_median, locale) : null,
   };
 }
 
-export function buildProReportView(pro: ProReport | null, contentLocale: Locale, locale: Locale) {
+export function buildProReportView(pro: ProReport | null, contentLocale: Locale, _locale: Locale) {
   if (!pro) return null;
   return {
     extended: pro.extended,
-    unlockedPotentialCr: displayPercent(pro.unlocked_potential_cr, locale),
+
     actionItems: pro.action_items.map((item) => ({
       priority: item.priority,
       key: item.title,
@@ -129,9 +89,7 @@ export function buildProPlanHtml(
     t("exportTitle") + " — " + viewModel.host,
     `  <div class="meta">URL: ${escapeHtml(inputUrl)} · ${escapeHtml(t("exportCategory"))}: <span lang="${viewModel.contentLocale}">${escapeHtml(viewModel.categoryLabel)}</span></div>
   <div class="kpi">
-    <strong>${escapeHtml(t("exportEstimate"))}:</strong> ${escapeHtml(viewModel.predictedDisplay)} &nbsp;|&nbsp;
-    <strong>${escapeHtml(t("exportPotential"))}:</strong> ${escapeHtml(proView.unlockedPotentialCr)}
-    ${viewModel.nicheMedianDisplay ? `&nbsp;|&nbsp; <strong>${escapeHtml(t("benchmark"))}:</strong> ${escapeHtml(viewModel.nicheMedianDisplay)}` : ""}
+    <strong>Traffic Readiness Score</strong> ${viewModel.score}
   </div>
   ${proView.extended?.brief ? extendedHtml : `<p>${escapeHtml(viewModel.verdict)}</p>`}
   <h2>${escapeHtml(t("exportDiagnosis"))}</h2>

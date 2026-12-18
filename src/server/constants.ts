@@ -19,7 +19,7 @@ export const BLOCKED_HOSTS = new Set([
 ]);
 
 export const CTA_RE =
-  /(купить|заказать|оставить заявк|получить консультац|получить предлож|попробовать|бесплатн|записаться|регистрац|скачать|узнать цен|рассчитать|отправить|начать|запросить|связ|demo|start free trial|free trial|get started|get a quote|contact us|buy now|sign up|book a|request a|try free|watch demo|schedule|talk to)/i;
+  /(\b(?:start|get|try|join|subscribe|register|buy|download|book)\b|получить|начните|попробуйте|купить|заказать|оставить заявк|получить консультац|получить предлож|попробовать|бесплатн|записаться|регистрац|скачать|узнать цен|рассчитать|отправить|начать|запросить|связ|demo|start free trial|free trial|get started|get a quote|contact us|buy now|sign up|book a|request a|try free|watch demo|schedule|talk to)/i;
 
 export const FIELD_TYPES = new Set([
   "text",

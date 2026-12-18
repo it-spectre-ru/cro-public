@@ -14,7 +14,7 @@ export function toProReport(publicReport: PublicReport, gated: GatedReport): Pro
   ].slice(0, 6);
   return {
     extended: gated.extended,
-    unlocked_potential_cr: publicReport.range_high,
+    readiness_score: publicReport.readiness_score,
     action_items: gated.fixes.slice(0, 3).map((fix) => ({
       priority: fix.priority,
       title: fix.change,

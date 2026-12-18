@@ -31,6 +31,7 @@ export async function analyze(url: string, locale: Locale, onStep?: StepHook): P
   const features = extractFeatures(
     rendered?.dom ? { ...page, html: rendered.dom } : page,
     rendered?.text,
+    rendered?.dom ? page.html : undefined,
   );
   if (features.thin_html) {
     return {

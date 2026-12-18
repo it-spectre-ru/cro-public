@@ -9,7 +9,6 @@ import {
   setCharacterSpacing,
   type PDFFont,
 } from "pdf-lib";
-import background from "./assets/layout.pdf?inline";
 import regular from "./assets/m400.ttf?inline";
 import semibold from "./assets/m600.ttf?inline";
 import bold from "./assets/m700.ttf?inline";
@@ -72,7 +71,8 @@ function wrap(text: string, width: number, measureText: (line: string) => number
 }
 
 export async function createLayout(title: string, locale: string) {
-  const doc = await PDFDocument.load(background);
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < 7; i++) doc.addPage([1200, 740]);
   doc.setTitle(title);
   doc.setLanguage(locale);
   doc.setAuthor("Convertly");

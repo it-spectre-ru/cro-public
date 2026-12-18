@@ -6,13 +6,13 @@ import { styles } from "./styles";
 type Props = {
   plan: NonNullable<ReturnType<typeof buildProReportView>>;
   locale: Locale;
-  forecast?: string;
+
   sample?: boolean;
 };
 const impactOrder = ["high", "medium", "low"] as const;
 const effortOrder = ["low", "medium", "high"] as const;
 
-export function ExtendedPlan({ plan, locale, forecast, sample }: Props) {
+export function ExtendedPlan({ plan, locale, sample }: Props) {
   const audit = plan.extended;
   if (!audit) return null;
   const ru = locale === "ru";
@@ -31,9 +31,7 @@ export function ExtendedPlan({ plan, locale, forecast, sample }: Props) {
   return (
     <section className="audit-detail">
       <style>{styles}</style>
-      {audit.brief && (
-        <Briefing brief={audit.brief} first={first?.title} locale={locale} forecast={forecast} />
-      )}
+      {audit.brief && <Briefing brief={audit.brief} first={first?.title} locale={locale} />}
       {!sample && (
         <>
           <h3>{ru ? "Первый экран на ПК и телефоне" : "Desktop and mobile above the fold"}</h3>
@@ -121,6 +119,7 @@ export function ExtendedPlan({ plan, locale, forecast, sample }: Props) {
           <p>{pair.evidence}</p>
           <div className="pair">
             <b>{pair.headline}</b>
+            {pair.subtitle && <p>{pair.subtitle}</p>}
             <br />
             {ru ? "Кнопка" : "Button"} · {pair.cta}
           </div>

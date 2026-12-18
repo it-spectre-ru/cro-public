@@ -33,9 +33,9 @@ export async function downloadAuditReport(audit: StoredAudit, lang: string | nul
   const safeHost = view.host.replace(/[^a-z0-9.-]+/gi, "_");
   if (!html) {
     const { pdfDownload } = await import("../pdf/report.server");
-    return pdfDownload({ locale, report: pro, site: view.host, overview: audit.publicReport }, `${APP_NAME.toLowerCase()}-pro-audit-${safeHost}`);
+    return pdfDownload({ locale, report: pro, site: audit.targetUrl, overview: audit.publicReport }, `${APP_NAME.toLowerCase()}-pro-audit-${safeHost}`);
   }
-  const extendedHtml = renderToStaticMarkup(createElement(ExtendedPlan, { plan: proView, locale, forecast: view.predictedDisplay }));
+  const extendedHtml = renderToStaticMarkup(createElement(ExtendedPlan, { plan: proView, locale }));
   return new Response(buildProPlanHtml(view, proView, audit.targetUrl, locale, extendedHtml), {
     headers: {
       ...headers,
