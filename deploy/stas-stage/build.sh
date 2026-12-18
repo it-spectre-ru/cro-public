@@ -8,7 +8,7 @@ export VITE_AUTH_ENABLED=false
 npm ci --ignore-scripts --no-audit --no-fund
 npm run typecheck
 node --experimental-transform-types --experimental-test-module-mocks --test --test-concurrency=1 \
-  src/server/ai/{llm,pipeline,metrics}.test.ts src/server/reports/audits.test.ts
+  src/server/ai/{llm,pipeline,metrics}.test.ts src/server/reports/{audits,assessment}.test.ts
 node --test scripts/audit-baseline.test.mjs
 started=$SECONDS
 npm run build

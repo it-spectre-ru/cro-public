@@ -1,3 +1,12 @@
+import { z } from "zod";
+import { assess, VisionSchema } from "../reports/assessment.ts";
+import {
+  ReportCopySchema,
+  buildForecast,
+  copyContext,
+  validateCopy,
+} from "../reports/report-copy.ts";
+import { visionPrompt, copyPrompt } from "./prompts/structured-audit.ts";
 import type { AuditTrace } from "../metrics.server.ts";
 import { readiness } from "../scraping/readiness.ts";
 import { getSegment } from "../../lib/benchmarks.ts";
@@ -337,6 +346,7 @@ async function callModel(
   temperature: number,
   locale: Locale,
   screens: Screen[],
+  step?: { name: string; system: string; schema: z.ZodType; maxTokens: number },
 ): Promise<CallResult> {
   const apiKey = process.env.XAI_API_KEY?.trim();
   if (!apiKey) {
@@ -344,11 +354,17 @@ async function callModel(
   }
   const model = process.env.XAI_MODEL?.trim() || MODEL;
   const timeoutMs = Number(process.env.XAI_TIMEOUT_MS) || 55_000;
+  const schema = step ? z.toJSONSchema(step.schema, { target: "draft-7" }) : undefined;
+  if (schema) delete schema.$schema;
   const responseFormat =
     mode === "json_schema"
       ? {
           type: "json_schema",
-          json_schema: { name: "traffic_audit", strict: true, schema: FORECAST_SCHEMA },
+          json_schema: {
+            name: step?.name ?? "traffic_audit",
+            strict: true,
+            schema: schema ?? FORECAST_SCHEMA,
+          },
         }
       : { type: "json_object" };
 
@@ -363,11 +379,11 @@ async function callModel(
       body: JSON.stringify({
         model,
         temperature,
-        max_tokens: 6200,
+        max_tokens: step?.maxTokens ?? 6200,
         reasoning_effort: "low",
         response_format: responseFormat,
         messages: [
-          { role: "system", content: buildSystemPrompt(locale) },
+          { role: "system", content: step?.system ?? buildSystemPrompt(locale) },
           {
             role: "user",
             content: screens.length
@@ -480,4 +496,70 @@ function safeNormalize(
   } catch {
     return null;
   }
+}
+
+export async function structuredForecast(
+  f: FeatureVector,
+  locale: Locale,
+  screens: Screen[],
+  signals: string[],
+  trace?: AuditTrace,
+): Promise<ModelForecast> {
+  const request = (
+    user: string,
+    images: Screen[],
+    step: NonNullable<Parameters<typeof callModel>[5]>,
+  ) => {
+    const run = () => callModel(user, "json_schema", 0.1, locale, images, step);
+    return trace ? trace.measure("llm", run) : run();
+  };
+  const payload = {
+    host: new URL(f.final_url).hostname,
+    title: f.title,
+    language: f.language,
+    hero: screens.some((s) => s.observationData) ? undefined : (f.staticZones ?? f.hero),
+    devices: screens.map((s) => ({ device: s.device, ...s.observationData })),
+  };
+  const facts = await request(JSON.stringify(payload), screens, {
+    name: "VisionFacts",
+    system: visionPrompt,
+    schema: VisionSchema,
+    maxTokens: 1600,
+  });
+  let a;
+  try {
+    const end = trace?.start("benchmarks");
+    a = assess(f, screens, JSON.parse(facts.text), signals, locale);
+    end?.(true);
+  } catch {
+    throw new LlmError("LLM_RESPONSE_INVALID", "Invalid visual evidence");
+  }
+  const context = JSON.stringify(copyContext(a));
+  const system = copyPrompt(locale, f.language);
+  let correction = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const answer = await request(context, [], {
+      name: "ReportCopySchema",
+      system: system + correction,
+      schema: ReportCopySchema,
+      maxTokens: 2800,
+    });
+    try {
+      const copy = validateCopy(a, JSON.parse(answer.text));
+      if (
+        !copy.variants.every((v) =>
+          [v.headline, v.subtitle, v.cta].every((t) => validCopy(t, f.language)),
+        )
+      )
+        throw Error("Site language mismatch");
+      return buildForecast(a, copy, screens);
+    } catch (error) {
+      correction =
+        "\nИсправь ошибку проверки: " +
+        (error instanceof Error && !(error instanceof z.ZodError || error instanceof SyntaxError)
+          ? error.message
+          : "Invalid JSON schema");
+    }
+  }
+  throw new LlmError("LLM_RESPONSE_INVALID", "Invalid report copy");
 }

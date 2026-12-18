@@ -1,3 +1,4 @@
+import { signalNames } from "../scraping/signals.ts";
 import { record, type AuditTrace } from "../metrics.server.ts";
 import type { Locale } from "../../i18n/constants.ts";
 import type { PredictResponse } from "@/lib/predict-types";
@@ -6,7 +7,7 @@ import { SsrfError } from "../scraping/ssrf.server.ts";
 import type { StepHook, Prediction } from "./pipeline.server.ts";
 import { inspectScreens } from "../scraping/visual.server.ts";
 import { extractFeatures } from "../scraping/extract.server.ts";
-import { forecastConversion, LlmError } from "./llm.server.ts";
+import { forecastConversion, structuredForecast, LlmError } from "./llm.server.ts";
 import { scrapePage, ScrapeError } from "../scraping/scrape.server.ts";
 
 import { empty, steps } from "./prediction-copy.ts";
@@ -57,20 +58,26 @@ export async function analyze(
 
   onStep?.(3, messages[2]);
   try {
-    const forecast = await forecastConversion(
-      features,
-      locale,
-      captures.map(({ text: _text, dom: _dom, ...screen }) => screen),
-      trace,
-    );
+    const screens = captures.map(({ text: _text, dom: _dom, ...screen }) => screen);
+    const forecast =
+      process.env.REPORT_V2 === "true"
+        ? await structuredForecast(
+            features,
+            locale,
+            screens,
+            signalNames([page.html, ...captures.map((c) => c.dom)].join("\n")),
+            trace,
+          )
+        : await forecastConversion(features, locale, screens, trace);
     if (trace) record("llm_ready", { trace_id: trace.trace_id, llm_ms: trace.durations.llm });
-    console.info(
-      JSON.stringify({
-        event: "cro_internal_reasoning",
-        input_url: url,
-        internal_reasoning: forecast.internal_reasoning,
-      }),
-    );
+    if (forecast.internal_reasoning.length)
+      console.info(
+        JSON.stringify({
+          event: "cro_internal_reasoning",
+          input_url: url,
+          internal_reasoning: forecast.internal_reasoning,
+        }),
+      );
     const response: PredictResponse = {
       input_url: url,
       report_id: null,

@@ -1,0 +1,256 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { assess, speed, type Vision } from "./assessment.ts";
+import { geoFor, profile, trackingProfile } from "./profiles.ts";
+import { validateCopy, sameAction, type ReportCopy } from "./report-copy.ts";
+import { signalNames } from "../scraping/signals.ts";
+import { extractFeatures } from "../scraping/extract.server.ts";
+import { structuredForecast } from "../ai/llm.server.ts";
+import type { Screen } from "../../lib/predict-types.ts";
+
+const h1 = "Фрески по размерам стены";
+const subheadline = "Для вашего интерьера. Макет за два дня";
+const f = extractFeatures({
+  requestedUrl: "https://example.ru/",
+  finalUrl: "https://example.ru/",
+  status: 200,
+  htmlBytes: 500,
+  ttfbMs: 100,
+  downloadMs: 110,
+  redirectCount: 0,
+  html: `<html lang="ru"><title>Фрески на заказ</title><body><header><button>Заказать звонок</button></header><main><section class="hero"><h1>${h1}</h1><p>${subheadline}</p><button>Смотреть каталог</button><button>Получить консультацию</button></section></main></body></html>`,
+});
+const heroCtas = ["Смотреть каталог", "Получить консультацию"];
+const headerCtas = ["Заказать звонок"];
+const screens: Screen[] = (["desktop", "mobile"] as const).map((device) => ({
+  device,
+  width: device === "mobile" ? 375 : 1920,
+  height: device === "mobile" ? 812 : 1080,
+  jpeg: "fixture",
+  regions: [],
+  lcpMs: 2300,
+  cls: null,
+  observationData: {
+    header: { ctas: headerCtas, phone: false },
+    hero: { h1, subheadline, text: h1 + " " + subheadline, ctas: heroCtas },
+    cookieBanner: { visible: device === "mobile", buttons: ["Принять"] },
+    coverage: device === "mobile" ? 0.24 : 0,
+    signals: [],
+    afterConsent: [],
+    consentClicked: false,
+  },
+}));
+const facts = {
+  h1Visible: true,
+  heroCtas,
+  headerCtas,
+  primaryClear: true,
+  trust: [],
+  indirectTrust: [],
+  coverage: 0,
+};
+const vision: Vision = {
+  businessModel: "custom_production",
+  geoProfile: "RU_CIS",
+  guestCheckout: false,
+  product: "Фрески",
+  benefit: "Для вашего интерьера",
+  specifics: "Макет за два дня",
+  desktop: { ...facts, trust: ["5.0 Яндекс Карты"] },
+  mobile: facts,
+};
+const audit = assess(f, screens, vision, [], "ru");
+const copy: ReportCopy = {
+  category: "Фрески на заказ",
+  goal: "Получить запрос расчёта",
+  segment: "none",
+  variants: [
+    {
+      headline: "Фрески под размер вашей стены",
+      subtitle: "Выберите рисунок и узнайте стоимость по размерам стены",
+      cta: "Рассчитать по размерам",
+      evidence: h1,
+    },
+    {
+      headline: "Примерьте фреску к интерьеру",
+      subtitle: "Получите макет для вашей стены",
+      cta: "Получить макет",
+      evidence: subheadline,
+    },
+  ],
+  experiments: [
+    {
+      issue: "tracking",
+      hypothesis: "Сверить событие запроса расчёта с реальными обращениями",
+      effort: "medium",
+    },
+    { issue: "trust", hypothesis: "Показать рейтинг Яндекс Карт на телефоне", effort: "low" },
+    { issue: "cta", hypothesis: "Уменьшить высоту баннера cookies на телефоне", effort: "low" },
+    {
+      issue: "mobile",
+      hypothesis: "Проверить LCP при приоритетной загрузке главного изображения",
+      effort: "medium",
+    },
+  ],
+};
+test("custom production uses the same desktop proof and visible CTA evidence across the report", () => {
+  assert.deepEqual(
+    Object.values(audit.criteria).map((c) => c.score),
+    [20, 13, 13, 13, 6],
+  );
+  assert.equal(audit.score, 65);
+  assert.equal(audit.cap, "");
+  assert.match(audit.criteria.trust.evidence[0], /5.0 Яндекс Карты/);
+  assert.equal(audit.hero.existingHeroCtas.includes("Заказать звонок"), false);
+  assert.equal(audit.devices[1].coverage, 0.24);
+  assert.equal(
+    audit.tags.some((t) => t.name === "Meta Pixel"),
+    false,
+  );
+  assert.deepEqual(validateCopy(audit, copy), copy);
+});
+test("zero tracking caps a perfect technical result and consent can expose regional tags", () => {
+  const both = structuredClone(screens);
+  for (const s of both) {
+    s.lcpMs = 1800;
+    s.observationData!.coverage = 0;
+    s.observationData!.cookieBanner.visible = false;
+  }
+  const good = { ...vision, mobile: vision.desktop };
+  const a = assess(f, both, good, ["Meta Pixel", "Google Ads"], "ru");
+  assert.equal(a.score, 65);
+  assert.match(a.cap, /65\/100/);
+  both[1].observationData!.afterConsent = signalNames(
+    "mc.yandex.ru GTM-12345 top-fwz1.mail.ru roistat.com",
+  );
+  const result = assess(f, both, good, [], "ru");
+  assert.equal(result.score, 100);
+  assert.equal(result.cap, "");
+  both[1].observationData!.coverage = 0.15;
+  assert.equal(assess(f, both, good, [], "ru").criteria.cta.score, 13);
+});
+test("thresholds, missing captures, header-only actions and indirect proof", () => {
+  assert.deepEqual(
+    [null, 0, 1999, 2000, 2499, 2500, 4000, 4001].map(speed),
+    [0, 0, 20, 13, 13, 6, 6, 0],
+  );
+  assert.equal(assess(f, [], vision, [], "ru").score, 0);
+  const d = { ...facts, heroCtas: [], indirectTrust: ["Доставка"] };
+  const a = assess(f, screens, { ...vision, desktop: d, mobile: d }, [], "ru");
+  assert.equal(a.criteria.trust.score, 6);
+  assert.equal(a.criteria.cta.score, 6);
+});
+test("rejects repeated actions, mismatched promises, cross-profile words and unsupported hypotheses", () => {
+  for (const bad of ["Смотреть каталог", "Перейти в каталог", "Обсудить с менеджером"]) {
+    const c = structuredClone(copy);
+    c.variants[0].cta = bad;
+    assert.throws(() => validateCopy(audit, c), /Existing CTA/);
+  }
+  assert.equal(sameAction("Узнайте цену", "Рассчитать стоимость"), true);
+  for (const change of [
+    (c: ReportCopy) => (c.variants[1].cta = "Заказать образец"),
+    (c: ReportCopy) => (c.goal = "Получить SQL"),
+    (c: ReportCopy) => (c.goal = "Перейти к регистрации"),
+    (c: ReportCopy) => (c.experiments[0].issue = "offer"),
+    (c: ReportCopy) => (c.experiments[0].hypothesis = "Сократить лишние поля формы"),
+    (c: ReportCopy) => c.experiments.pop(),
+  ]) {
+    const c = structuredClone(copy);
+    change(c);
+    assert.throws(() => validateCopy(audit, c));
+  }
+  const inconsistent = structuredClone(audit);
+  inconsistent.criteria.trust.evidence = [];
+  assert.throws(() => validateCopy(inconsistent, copy), /Missing evidence/);
+});
+test("regional and business profiles are scoped", () => {
+  for (const s of ["₽", "8-800", "Москва", "+7 495", "yandex.ru/maps"])
+    assert.equal(geoFor("https://a.com", s, []), "RU_CIS");
+  assert.equal(geoFor("https://a.com", "Shop", []), "GLOBAL");
+  assert.ok(!trackingProfile("GLOBAL", "local_services").rows.includes("LinkedIn"));
+  assert.ok(trackingProfile("GLOBAL", "b2b_services").rows.includes("LinkedIn"));
+  assert.ok(trackingProfile("GLOBAL", "b2b_saas").rows.includes("LinkedIn"));
+  assert.ok(trackingProfile("GLOBAL", "ecommerce").rows.includes("TikTok"));
+  assert.ok(profile("ecommerce", "ru", "ru", true).forbidden.includes("регистрац"));
+});
+test("Vision receives both screenshots, copy sees a locked snapshot, a bad CTA gets one retry", async (t) => {
+  const old = process.env.XAI_API_KEY;
+  process.env.XAI_API_KEY = "fixture";
+  t.after(() => {
+    if (old === undefined) delete process.env.XAI_API_KEY;
+    else process.env.XAI_API_KEY = old;
+  });
+  const invalid = structuredClone(copy);
+  invalid.variants[0].cta = "Смотреть каталог";
+  const requests: {
+    messages: { content: string }[];
+    response_format: { json_schema: { name: string } };
+  }[] = [];
+  t.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
+    requests.push(JSON.parse(String(init.body)));
+    const content = JSON.stringify([vision, invalid, copy][requests.length - 1]);
+    return Response.json({ choices: [{ message: { content } }] });
+  });
+  const result = await structuredForecast(f, "ru", screens, []);
+  assert.equal(requests.length, 3);
+  assert.equal(requests[0].messages[1].content.length, 3);
+  assert.equal(requests[0].response_format.json_schema.name, "VisionFacts");
+  assert.equal(requests[1].response_format.json_schema.name, "ReportCopySchema");
+  assert.equal(JSON.parse(requests[1].messages[1].content).business_model, "custom_production");
+  assert.equal(result.public_report.readiness_score, audit.score);
+  assert.deepEqual(result.gated.extended?.assessment, audit);
+  assert.equal(result.gated.extended?.copy?.experiments.length, 4);
+});
+test("GLOBAL uses only applicable ad networks and requires advanced evidence for 20", () => {
+  const site = {
+    ...f,
+    title: "Software",
+    final_url: "https://example.com",
+    text_excerpt: "Software",
+    language: "en",
+  };
+  const enScreens = screens.map((s) => ({ ...s, observationData: undefined }));
+  const globalFacts: Vision = { ...vision, geoProfile: "GLOBAL", businessModel: "b2b_saas" };
+  const score = (names: string[]) =>
+    assess(site, enScreens, globalFacts, names, "en").criteria.tracking.score;
+  assert.equal(score([]), 0);
+  assert.equal(score(["GA4"]), 6);
+  assert.equal(score(["GA4", "TikTok"]), 6);
+  assert.equal(score(["GA4", "LinkedIn"]), 13);
+  assert.equal(score(["GA4", "GTM", "LinkedIn", "Server-side / CAPI"]), 20);
+});
+test("a header CTA and a consent button cannot be promoted to hero by Vision", () => {
+  const fixture = structuredClone(screens);
+  for (const s of fixture) {
+    s.observationData!.hero.ctas = [];
+    s.observationData!.cookieBanner.buttons = ["Принять"];
+  }
+  const device = { ...facts, heroCtas: ["Заказать звонок", "Принять"] };
+  const a = assess(f, fixture, { ...vision, desktop: device, mobile: device }, [], "ru");
+  assert.equal(a.criteria.cta.score, 6);
+  assert.deepEqual(a.hero.existingHeroCtas, []);
+});
+
+test("HTML candidates remain in their own zones without browser captures", (t) => {
+  const old = process.env.REPORT_V2;
+  process.env.REPORT_V2 = "true";
+  t.after(() => {
+    if (old === undefined) delete process.env.REPORT_V2;
+    else process.env.REPORT_V2 = old;
+  });
+  const page = extractFeatures({
+    requestedUrl: f.requested_url,
+    finalUrl: f.final_url,
+    status: 200,
+    htmlBytes: 500,
+    ttfbMs: 100,
+    downloadMs: 110,
+    redirectCount: 0,
+    html: '<body><header><button>Заказать звонок</button></header><main><section><h1>Фрески</h1><a>Смотреть каталог</a><div class="cookie">Cookies<button>Принять</button></div></section></main></body>',
+  });
+  assert.deepEqual(page.staticZones?.heroCtas, ["Смотреть каталог"]);
+  assert.deepEqual(page.staticZones?.headerCtas, ["Заказать звонок"]);
+  const a = assess(page, [], vision, [], "ru");
+  assert.equal(a.criteria.cta.score, 0);
+  assert.equal(a.criteria.tracking.score, 6);
+});

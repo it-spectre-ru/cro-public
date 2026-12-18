@@ -1,3 +1,5 @@
+import { keys } from "../reports/assessment.ts";
+import { funnelMetric, validateCopy } from "../reports/report-copy.ts";
 import { embedScreenshot } from "./screenshot.ts";
 import { rgb } from "pdf-lib";
 import type { Locale } from "../../i18n/constants.ts";
@@ -19,11 +21,25 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   const t = (ru: string, en: string) => (locale === "ru" ? ru : en);
   const plan = report.extended;
   const a = plan?.preAudit;
+  const audit = plan?.assessment;
+  if (audit && report.readiness_score !== audit.score) throw Error("Inconsistent report score");
+  const generated = audit
+    ? validateCopy(audit, { ...plan?.copy, variants: plan?.variants })
+    : undefined;
+  const local = audit?.geoProfile === "RU_CIS";
+  const stages = audit?.stages;
+  const current = audit
+    ? {
+        headline: audit.hero.h1,
+        subtitle: audit.hero.subheadline,
+        cta: audit.hero.visibleHeroCtas.join(" · "),
+      }
+    : a?.current;
   const screens = plan?.screens ?? [];
   const mobile = screens.find((s) => s.device === "mobile");
   const lcp = mobile?.lcpMs;
   const unknown = t("Нет данных", "No data");
-  const title = a?.title || site || t("Мужские кроссовки", "Men’s sneakers");
+  const title = audit?.title || a?.title || site || t("Мужские кроссовки", "Men’s sneakers");
   const { doc, text, link } = await createLayout("Convertly · " + title, locale);
   const pages = doc.getPages();
   const date = new Date().toISOString().slice(0, 10);
@@ -53,7 +69,9 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     t("Первый экран на двух устройствах", "First impressions across devices"),
     t("Два варианта первого экрана", "Two opening messages to test"),
     t("Измерение рекламных событий", "Ad tracking and performance"),
-    t("Приоритетные эксперименты", "Prioritized experiments"),
+    audit && !audit.verifiedIssues.length
+      ? t("Контрольные проверки", "Control checks")
+      : t("Приоритетные эксперименты", "Prioritized experiments"),
     t("Как проверить результат", "How to validate the outcome"),
     t("Что остаётся за пределами сканирования", "What the scan cannot see"),
   ];
@@ -114,7 +132,19 @@ export async function renderReportPdf({ locale, report, site }: Input) {
       a?.checks.tracking,
     ],
   ] as const;
-  const score = a?.score;
+  const score = audit?.score ?? a?.score;
+  const names = [
+    t("Оффер", "Offer"),
+    t("Доверие", "Trust"),
+    "CTA",
+    t("Мобильный LCP", "Mobile LCP"),
+    t("Трекинг", "Tracking"),
+  ];
+  const levels =
+    locale === "ru"
+      ? { strong: "Сильно", partial: "Частично", weak: "Слабо", critical: "Критично" }
+      : { strong: "Strong", partial: "Partial", weak: "Weak", critical: "Critical" };
+  const colorFor = (n: number) => (n === 20 ? mint : n === 13 ? blue : n === 6 ? amber : red);
   for (let j = 0; j < 100; j++) {
     const angle = Math.PI / 2 - (j * Math.PI) / 50;
     pages[0].drawLine({
@@ -139,6 +169,14 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   checks.forEach(([name, pass], i) => {
     const y = 269 + i * 52;
     box(1, 390, y + 39, 758, 1, line);
+    if (audit) {
+      const c = audit.criteria[keys[i]];
+      label(1, names[i], 390, y, 172, 34, 19, navy, true);
+      label(1, c.caption, 566, y, 360, 34, 17, muted);
+      label(1, levels[c.status], 934, y, 105, 34, 16, colorFor(c.score), true);
+      label(1, c.score + " / " + c.maxScore, 1060, y, 90, 34, 18, colorFor(c.score), true);
+      return;
+    }
     label(1, name, 390, y, 570, 34, 20);
     label(
       1,
@@ -156,20 +194,29 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   box(1, 52, 548, 1096, 104, navy);
   label(
     1,
-    issue
-      ? t(
-          `Зона риска — ${issue === "CTA" ? issue : issue.toLowerCase()}. До увеличения бюджета проверьте, как этот фактор влияет на стоимость привлечения клиента (CAC).`,
-          `Risk area — ${issue}. Check the impact on customer acquisition cost (CAC) before scaling spend.`,
-        )
-      : score === 100
+    audit
+      ? audit.cap ||
+          (audit.verifiedIssues.length
+            ? t("Приоритет проверки — ", "Check first · ") +
+              names[keys.indexOf(audit.verifiedIssues[0])] +
+              ". " +
+              audit.summary +
+              "."
+            : audit.summary)
+      : issue
         ? t(
-            "Все пять сигналов подтверждены. Фактический CAC можно проверить только по расходам и оплатам.",
-            "All five signals are present. Actual CAC requires spend and payment data.",
+            `Зона риска — ${issue === "CTA" ? issue : issue.toLowerCase()}. До увеличения бюджета проверьте, как этот фактор влияет на стоимость привлечения клиента (CAC).`,
+            `Risk area — ${issue}. Check the impact on customer acquisition cost (CAC) before scaling spend.`,
           )
-        : t(
-            "Непроверенные критерии не дают баллов. Для оценки CAC нужны расходы и данные о клиентах.",
-            "Unknown checks earn no points. CAC requires spend and customer data.",
-          ),
+        : score === 100
+          ? t(
+              "Все пять сигналов подтверждены. Фактический CAC можно проверить только по расходам и оплатам.",
+              "All five signals are present. Actual CAC requires spend and payment data.",
+            )
+          : t(
+              "Непроверенные критерии не дают баллов. Для оценки CAC нужны расходы и данные о клиентах.",
+              "Unknown checks earn no points. CAC requires spend and customer data.",
+            ),
     77,
     571,
     1040,
@@ -206,6 +253,34 @@ export async function renderReportPdf({ locale, report, site }: Input) {
       });
     } else
       label(2, t("Снимок недоступен", "Capture unavailable"), x + 24, 320, w - 48, 48, 20, muted);
+    if (audit) {
+      const d = audit.devices.find((v) => v.device === device);
+      const x = desk ? 52 : 615;
+      label(
+        2,
+        (desk ? "Desktop" : "Mobile") + "   /   " + (d?.action ?? unknown),
+        x,
+        509,
+        532,
+        45,
+        18,
+        navy,
+        true,
+      );
+      label(2, d?.trust ?? unknown, x, 558, 528, 45, 17, muted);
+      if (!desk && d)
+        label(
+          2,
+          t("Перекрыто на телефоне", "Mobile overlay") + " · " + Math.round(d.coverage * 100) + "%",
+          x,
+          603,
+          530,
+          24,
+          16,
+          muted,
+        );
+      continue;
+    }
     const fold = s?.fold;
     const desc = !fold
       ? unknown
@@ -247,6 +322,22 @@ export async function renderReportPdf({ locale, report, site }: Input) {
       muted,
     );
   }
+  if (audit) {
+    for (const [i, id] of (["trust", "cta"] as const).entries()) {
+      const c = audit.criteria[id];
+      label(
+        2,
+        names[i + 1] + " · " + c.score + "/20 · " + c.caption,
+        52 + 563 * i,
+        637,
+        534,
+        29,
+        16,
+        colorFor(c.score),
+        true,
+      );
+    }
+  }
   const cols = [
     t("Сейчас", "Current"),
     t("A   /   Холодный трафик", "A   /   Cold traffic"),
@@ -254,7 +345,7 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   ];
   cols.forEach((name, i) => {
     const x = 52 + i * 370;
-    const copy = i === 0 ? a?.current : plan?.variants[i - 1];
+    const copy = i === 0 ? current : (generated?.variants ?? plan?.variants)?.[i - 1];
     box(3, x, 165, 356, 470, i ? pale : navy);
     label(3, name, x + 22, 194, 312, 44, 22, i ? blue : white, true);
     [copy?.headline, copy?.subtitle, copy?.cta].forEach((value, k) => {
@@ -283,24 +374,34 @@ export async function renderReportPdf({ locale, report, site }: Input) {
       );
     });
   });
-  const tags = a?.tracking_status ?? detectTracking("");
+  const tags = audit?.tags ?? a?.tracking_status ?? detectTracking("");
   const found = tags.filter((tag) => tag.found).map((tag) => tag.name);
   const noPixel = a && !found.some((name) => ["GA4", "Google Ads", "Meta Pixel"].includes(name));
   const rows = [
     ...tags.map((tag) => ({
       name: tag.name,
-      status: !a
-        ? unknown
-        : tag.found
-          ? t("Найдено", "Detected")
-          : t("Не обнаружено", "Not detected"),
-      color: !a ? muted : tag.found ? mint : amber,
+      status:
+        !a && !audit
+          ? unknown
+          : tag.found
+            ? t("Найдено", "Detected")
+            : t("Не обнаружено", "Not detected"),
+      color: !a && !audit ? muted : tag.found ? mint : amber,
     })),
     {
       name: "Mobile LCP",
-      status:
-        lcp == null ? unknown : lcp + " ms · " + (lcp < 2500 ? "OK" : t("Критично", "Critical")),
-      color: lcp == null ? muted : lcp < 2500 ? mint : red,
+      status: audit
+        ? audit.criteria.mobile.caption + " · " + audit.criteria.mobile.score + "/20"
+        : lcp == null
+          ? unknown
+          : lcp + " ms · " + (lcp < 2500 ? "OK" : t("Критично", "Critical")),
+      color: audit
+        ? colorFor(audit.criteria.mobile.score)
+        : lcp == null
+          ? muted
+          : lcp < 2500
+            ? mint
+            : red,
     },
   ];
   rows.forEach(({ name, status, color }, i) => {
@@ -311,137 +412,98 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     label(4, status, 357, y, 265, 34, 19, color, true);
   });
   box(4, 660, 157, 488, 487, pale);
+  const tracking = audit?.criteria.tracking;
+  const consent = !audit?.hasConsentBanner
+    ? ""
+    : !audit.consentMeasured
+      ? t(
+          " Повторная проверка после согласия недоступна.",
+          " A post-consent check was unavailable.",
+        )
+      : audit.addedAfterConsent.length
+        ? t(" После согласия появились ", " After consent we detected ") +
+          audit.addedAfterConsent.join(", ") +
+          "."
+        : t(
+            " После согласия новых сигналов не обнаружено.",
+            " No additional tags appeared after consent.",
+          );
   label(
     4,
-    noPixel
-      ? t("Критично · нет сигналов", "Critical · no pixel signals")
-      : t("Границы проверки", "Limits of detection"),
+    tracking
+      ? (local ? t("Россия и СНГ", "Russia and CIS") : t("Международный профиль", "Global")) +
+          "   /   " +
+          tracking.score +
+          " / " +
+          tracking.maxScore
+      : noPixel
+        ? t("Нет сигналов", "No signals")
+        : t("Границы проверки", "Scope"),
     687,
     190,
     430,
     54,
     24,
-    noPixel ? red : blue,
+    tracking ? colorFor(tracking.score) : blue,
     true,
   );
   label(
     4,
-    !a
-      ? unknown
-      : a.checks.tracking
-        ? t(
-            "Найдены хотя бы два из трёх тегов (GA4, Meta Pixel, Google Ads). Наличие тегов не подтверждает доставку событий.",
-            "At least two of GA4, Meta Pixel and Google Ads detected. Their presence does not verify event delivery.",
-          )
-        : t(
-            "Порог по GA4, Meta Pixel и Google Ads не достигнут. Теги могут загружаться после согласия.",
-            "Fewer than two core tags detected across GA4, Meta Pixel and Google Ads. Consent may delay tags.",
-          ),
+    tracking ? tracking.caption + "." + consent : a ? found.join(" · ") || unknown : unknown,
     687,
-    255,
-    427,
-    118,
-    20,
-  );
-  label(
-    4,
-    t(
-      "Без обратной связи о SAL и SQL алгоритмы могут оптимизировать клики вместо квалифицированных лидов.",
-      "Without SAL and SQL feedback, bidding may favor clicks over qualified leads.",
-    ),
-    687,
-    398,
+    250,
     425,
-    112,
+    114,
     20,
   );
   label(
     4,
+    audit?.callMissing
+      ? t(
+          "В шапке указан телефон. Коллтрекинг не обнаружен. Сверьте звонки с источниками трафика.",
+          "Header phone detected. No call tracking detected. Match calls to traffic sources.",
+        )
+      : t(
+          "Наличие тега не подтверждает доставку события. Сверьте тестовое действие с записью в аналитике.",
+          "A tag does not prove event delivery. Match a test action to an analytics record.",
+        ),
+    687,
+    375,
+    425,
+    116,
+    19,
+  );
+  label(
+    4,
     t(
-      "CAPI определяется косвенно. LCP измерен в лабораторном браузере через прокси при наличии снимка.",
-      "CAPI signals are indirect. LCP is a lab observation through a proxy when available.",
+      "Серверные сигналы определяются косвенно. LCP измеряется в лабораторном браузере через прокси.",
+      "Server-side signals are indirect. LCP is a lab observation through a proxy.",
     ),
     687,
-    533,
+    518,
     421,
-    95,
+    105,
     17,
     muted,
   );
-  const tests: string[][] = [];
-  if (a?.checks.mobile === false)
-    tests.push([
-      t(
-        "Отложить загрузку второстепенных скриптов на телефоне",
-        "Defer nonessential mobile scripts",
-      ),
-      t("LCP → начало взаимодействия", "LCP → engaged session"),
-      "Medium",
-      "7–14",
-    ]);
-  if (a?.checks.tracking === false)
-    tests.push([
-      t(
-        "Сверить тестовые отправки с событиями по ID заявки",
-        "Match test submissions to events by lead ID",
-      ),
-      t("Заявка → учтённое событие", "Lead → recorded event"),
-      "Medium",
-      "1–3",
-    ]);
-  if (a?.checks.trust === false)
-    tests.push([
-      t(
-        "Показать проверяемый кейс клиента перед выбором тарифа",
-        "Show a verified customer story before plan selection",
-      ),
-      t("Визит → квалифицированная заявка", "Visit → qualified lead"),
-      "Low",
-      "7–14",
-    ]);
-  if (a?.checks.cta === false)
-    tests.push([
-      t(
-        "Сократить высоту вводного блока без изменения текста",
-        "Reduce opening section height with copy held constant",
-      ),
-      t("Визит → начало регистрации", "Visit → signup start"),
-      "Low",
-      "7–14",
-    ]);
-  if (a?.fields && a.fields > 2)
-    tests.push([
-      t("Перенести необязательные поля на второй шаг", "Move optional fields to step two"),
-      t("Начало формы → отправка", "Form start → submission"),
-      "Medium",
-      "7–14",
-    ]);
-  tests.push(
-    [
-      t(
-        "Выделить посадочную под запрос одного сегмента",
-        "Match a dedicated page to one segment’s search intent",
-      ),
-      t("Платный визит → SAL", "Paid visit → SAL"),
-      "High",
-      "14–21",
-    ],
-    [
-      t("Показать пример результата до регистрации", "Preview a sample outcome before signup"),
-      t("Визит → активация", "Visit → activation"),
-      "Medium",
-      "7–14",
-    ],
-    [
-      t(
-        "Объяснить порядок обработки заявки перед отправкой",
-        "Explain follow-up before submission",
-      ),
-      t("Заявка → состоявшийся контакт", "Lead → successful contact"),
-      "Low",
-      "7–14",
-    ],
-  );
+  const effort =
+    locale === "ru"
+      ? { low: "Низкая", medium: "Средняя", high: "Высокая" }
+      : { low: "Low", medium: "Medium", high: "High" };
+  const tests =
+    audit && generated
+      ? generated.experiments.map((e) => [
+          names[keys.indexOf(e.issue)] + " · " + e.hypothesis,
+          funnelMetric(audit, e.issue),
+          effort[e.effort],
+          e.issue === "tracking" ? "1–3" : e.effort === "high" ? "14–21" : "7–14",
+        ])
+      : report.action_items.map((item) => [
+          item.title,
+          item.priority?.check || item.action,
+          item.priority ? effort[item.priority.effort] : unknown,
+          "7–14",
+        ]);
   const headers = [
     t("Гипотеза", "Hypothesis"),
     t("Влияние на воронку", "Funnel metric"),
@@ -483,14 +545,12 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   box(6, 52, 162, 1096, 97, navy);
   label(
     6,
-    t(
-      "Визит   →   квалифицированная регистрация (SAL)   →   активация",
-      "Visit   →   sales-accepted registration (SAL)   →   activation",
-    ),
+    stages?.join("  →  ") ??
+      t("Визит → Целевое действие → Оплата", "Visit → Target action → Payment"),
     79,
-    198,
+    184,
     1035,
-    46,
+    61,
     26,
     white,
     true,
@@ -506,8 +566,8 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     [
       t("Ограниченный трафик", "Limited traffic"),
       t(
-        "Соберите сопоставимые когорты внутри каждого канала. Зафиксируйте доли кампаний, устройств и сегментов, задайте одинаковое окно активации. Если состав групп меняется, укажите ограничение в выводе.",
-        "Build comparable cohorts within each channel. Control campaign, device and audience mix and use the same activation window. Document any shifts in group composition.",
+        "Соберите сопоставимые когорты внутри каждого канала. Зафиксируйте доли кампаний, устройств и сегментов, задайте одинаковое окно наблюдения. Если состав групп меняется, укажите ограничение в выводе.",
+        "Build comparable cohorts within each channel. Control campaign, device and audience mix and use the same observation window. Document any shifts in group composition.",
       ),
     ],
   ];
@@ -519,10 +579,22 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   box(6, 52, 574, 1096, 1, line);
   label(
     6,
-    t(
-      "Не сравнивайте соседние недели. Сезонность и колебания аукциона искажают результат. Клик по кнопке используйте только для диагностики.",
-      "Avoid week-over-week comparisons. Seasonality and auction volatility distort results. Use button clicks only for diagnosis.",
-    ),
+    stages
+      ? t(
+          "Сравните долю посетителей, прошедших путь «",
+          "Compare the share of visitors completing “",
+        ) +
+          stages[0] +
+          " → " +
+          stages.at(-1) +
+          t(
+            "» в каждой группе. Используйте одинаковый период наблюдения.",
+            "” in each group. Use the same observation period.",
+          )
+      : t(
+          "Не сравнивайте соседние недели. Сезонность и колебания аукциона искажают результат. Клик по кнопке используйте только для диагностики.",
+          "Avoid week-over-week comparisons. Seasonality and auction volatility distort results. Use button clicks only for diagnosis.",
+        ),
     52,
     600,
     1080,
@@ -542,20 +614,30 @@ export async function renderReportPdf({ locale, report, site }: Input) {
         "Save the control and walk through the journey on a real phone.",
       ),
       t(
-        "Согласуйте с продажами критерии SAL и зафиксируйте исходные данные.",
-        "Agree on SAL criteria with sales and record a baseline.",
+        "Согласуйте критерии целевого действия и зафиксируйте исходные данные.",
+        "Agree on success criteria with sales and record a baseline.",
       ),
     ],
     [
       t("Для глубокого аудита", "Inside a deeper audit"),
-      t(
-        "Где расходятся события GA4, реальные заявки и оплаты в CRM?",
-        "Where do GA4 events diverge from CRM leads and payments?",
-      ),
-      t(
-        "Получают ли платформы данные о ценности клиентов (LTV) через CAPI и офлайн-конверсии?",
-        "Do ad platforms receive lifetime value signals through CAPI and offline conversions?",
-      ),
+      local
+        ? t(
+            "Совпадают ли события Яндекс.Метрики с реальными заказами в CRM?",
+            "Do Yandex Metrica events match actual orders in the CRM?",
+          )
+        : t(
+            "Где расходятся события GA4, реальные заявки и оплаты в CRM?",
+            "Where do GA4 events diverge from CRM leads and payments?",
+          ),
+      local
+        ? t(
+            "Можно ли связать звонки и сообщения с источниками трафика и оплатами?",
+            "Can calls and messages be matched to traffic sources and payments?",
+          )
+        : t(
+            "Получают ли платформы данные о ценности клиентов (LTV) через CAPI и офлайн-конверсии?",
+            "Do ad platforms receive lifetime value signals through CAPI and offline conversions?",
+          ),
       t(
         "Как связаны креатив, страница сегмента и стоимость привлечения клиента (CAC)?",
         "How do creative and segment-specific landing pages affect acquisition cost (CAC)?",
@@ -574,10 +656,15 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   box(7, 52, 524, 1096, 124, navy);
   label(
     7,
-    t(
-      "Зачтём оплаченные $19 в счёт глубокого аудита трафика и воронки. За 20 минут разберём отчёт на ваших реальных цифрах.",
-      "We’ll credit your $19 toward a full traffic and funnel audit. Review this report with your actual numbers in 20 minutes.",
-    ),
+    local
+      ? t(
+          "Стоимость пре-аудита — 790 ₽. Зачтём все 790 ₽ при заказе глубокого аудита трафика и воронки.",
+          "Pre-audit price — 790 ₽. The full 790 ₽ will be credited toward a full traffic and funnel audit.",
+        )
+      : t(
+          "Зачтём оплаченные $19 в счёт глубокого аудита трафика и воронки. За 20 минут разберём отчёт на ваших реальных цифрах.",
+          "We’ll credit your $19 toward a full traffic and funnel audit. Review this report with your actual numbers in 20 minutes.",
+        ),
     78,
     550,
     720,

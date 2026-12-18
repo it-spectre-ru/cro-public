@@ -110,7 +110,7 @@ async function predict(
   for (const [key, entry] of cache) {
     if (now - entry.at >= CACHE_MS) cache.delete(key);
   }
-  const key = `${locale}:${cacheKey(trimmed)}`;
+  const key = `${process.env.REPORT_V2 === "true" ? "v2" : "v1"}:${locale}:${cacheKey(trimmed)}`;
   const cached = cache.get(key);
   if (cached) {
     if (trace) trace.forecastHit = true;

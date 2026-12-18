@@ -1,0 +1,189 @@
+import { z } from "zod";
+const patterns = {
+  "Яндекс.Метрика": /mc\.yandex\.(?:ru|com)|\bym\s*\(\s*\d+\s*,\s*['"]init|Ya\.Metrika/i,
+  "VK / Top.Mail.Ru":
+    /top-fwz1\.mail\.ru|vk\.com\/(?:js\/api\/openapi|rtrg)|VK\.Retargeting|_tmr\.push/i,
+  "Calltouch / Roistat": /calltouch\.|roistat\.|roistatProjectId/i,
+  "Mango / CoMagic": /mango-office\.|mangocalltracking|comagic\.|uiscom\./i,
+  "Telegram / WhatsApp":
+    /(?:reachGoal|gtag\s*\(\s*['"]event['"]|dataLayer\.push)[^;\n]{0,100}(?:telegram|whatsapp|tg_click|wa_click)/i,
+  GA4: /\bG-[A-Z0-9]{6,}\b|google-analytics\.com\/(?:g\/collect|analytics\.js)|gtag\s*\(\s*["']config["']\s*,\s*["']G-/i,
+  GTM: /\bGTM-[A-Z0-9]{4,}|googletagmanager\.com\/gtm\.js/i,
+  "Meta Pixel": /fbevents\.js|fbq\s*\(\s*['"]init/i,
+  "Google Ads": /\bAW-\d+|google_conversion_id|googleadservices\.com\/pagead/i,
+  LinkedIn: /snap\.licdn\.com|linkedin_partner_id|px\.ads\.linkedin\.com/i,
+  TikTok: /analytics\.tiktok\.com|ttq\.load/i,
+  "Server-side / CAPI":
+    /facebook[ _-]*capi|conversions?[ _-]*api\b|\/\/sgtm\.|server_container_url|transport_url/i,
+};
+
+export type Signal = keyof typeof patterns;
+export function signalNames(source: string) {
+  const detected: string[] = (Object.keys(patterns) as Signal[]).filter((name) =>
+    patterns[name].test(source),
+  );
+  if (/yandex\.(ru|by|kz|com)\/(?:maps|sprav|map-widget)/i.test(source))
+    detected.push("Yandex Maps");
+  return detected;
+}
+
+const labels = z.array(z.string().max(160)).max(20);
+export const observationSchema = z.strictObject({
+  header: z.strictObject({ ctas: labels, phone: z.boolean() }),
+  hero: z.strictObject({
+    h1: z.string().max(160),
+    subheadline: z.string().max(160),
+    text: z.string().max(1600),
+    ctas: labels,
+  }),
+  cookieBanner: z.strictObject({ visible: z.boolean(), buttons: labels }),
+  coverage: z.number().min(0).max(1),
+  signals: labels,
+  afterConsent: labels,
+  consentClicked: z.boolean(),
+});
+export type Observation = z.infer<typeof observationSchema>;
+
+// Serialized into the isolated browser. Do not reference module state.
+export function observeZones() {
+  const clean = (s?: string | null) => s?.replace(/\s+/g, " ").trim().slice(0, 160) || "";
+  const visible = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    if (
+      r.width < 1 ||
+      r.height < 1 ||
+      r.top >= innerHeight ||
+      r.bottom <= 0 ||
+      r.left >= innerWidth ||
+      r.right <= 0 ||
+      !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+    )
+      return false;
+    return el.contains(
+      document.elementFromPoint(
+        (Math.max(0, r.left) + Math.min(innerWidth, r.right)) / 2,
+        (Math.max(0, r.top) + Math.min(innerHeight, r.bottom)) / 2,
+      ),
+    );
+  };
+  const header = document.querySelector(
+    "body > header, [role=banner],header:not(main header),.header",
+  );
+  const main = document.querySelector("main,[role=main]") ?? document.body;
+  const banner = [
+    ...document.querySelectorAll<HTMLElement>(
+      '[id*="cookie" i],[class*="cookie" i],[id*="consent" i],[class*="consent" i],[role=dialog],aside,footer',
+    ),
+  ].find(
+    (el) =>
+      /cookies?|куки|куки-файл|файл[а-я]* cookie/i.test(el.innerText) &&
+      visible(el) &&
+      el.offsetHeight < innerHeight,
+  );
+  const excluded = (el: Element) => header?.contains(el) || banner?.contains(el);
+  const hero =
+    [
+      ...main.querySelectorAll<HTMLElement>(
+        ":scope > section,:scope > div,section,[class*=hero i],article",
+      ),
+    ].find(
+      (el) =>
+        !excluded(el) &&
+        !el.matches("nav,[role=navigation]") &&
+        el.innerText.trim() &&
+        (el.querySelector("h1,h2,p,button") || el.innerText.length > 60) &&
+        el.getBoundingClientRect().bottom > 0 &&
+        el.getBoundingClientRect().top < innerHeight &&
+        el.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+    ) ?? main;
+  const actions = (root: Element | null | undefined, filter = false) =>
+    [...(root?.querySelectorAll("button,a,input[type=submit],[role=button]") ?? [])]
+      .filter(
+        (el) =>
+          (!filter || !excluded(el)) &&
+          visible(el) &&
+          el.getBoundingClientRect().bottom <= innerHeight,
+      )
+      .map((el) =>
+        clean(
+          el instanceof HTMLInputElement
+            ? el.value
+            : el.textContent || el.getAttribute("aria-label"),
+        ),
+      )
+      .filter(Boolean)
+      .slice(0, 20);
+  const text = (selector: string) =>
+    clean(
+      [...hero.querySelectorAll(selector)].find((el) => !excluded(el) && visible(el))?.textContent,
+    );
+  const overlays = [
+    ...document.querySelectorAll(
+      "nav,footer,[role=navigation],[class*=bottom i],[class*=sticky i],[class*=menu i]",
+    ),
+  ].filter(
+    (el) =>
+      /fixed|sticky/.test(getComputedStyle(el).position) &&
+      el.getBoundingClientRect().bottom >= innerHeight - 50,
+  );
+  if (banner) overlays.push(banner);
+  let covered = 0;
+  if (overlays.length) {
+    for (let i = 0; i < 20; i++)
+      for (let j = 0; j < 40; j++) {
+        const target = document.elementFromPoint(
+          ((i + 0.5) * innerWidth) / 20,
+          ((j + 0.5) * innerHeight) / 40,
+        );
+        if (target && overlays.some((el) => el.contains(target))) covered++;
+      }
+  }
+  const heroText = [...hero.querySelectorAll("h1,h2,h3,p,button,a,li,span")]
+    .filter((el) => !excluded(el) && visible(el))
+    .slice(0, 40)
+    .map((el) => clean(el.textContent))
+    .join(" ")
+    .slice(0, 1600);
+  return {
+    header: {
+      ctas: actions(header),
+      phone:
+        !!header &&
+        [...header.querySelectorAll("a,span,p,div")].some(
+          (el) =>
+            visible(el) &&
+            (el.matches('a[href^="tel:"]') || /\+7|8[\s-]*800/.test(el.textContent ?? "")),
+        ),
+    },
+    hero: {
+      h1: text("h1"),
+      subheadline: text("p,h2,[class*=subtitle i]"),
+      text: heroText,
+      ctas: actions(hero, true),
+    },
+    cookieBanner: { visible: !!banner, buttons: actions(banner) },
+    coverage: covered / 800,
+  };
+}
+
+export function browserSignals() {
+  const w = window as unknown as Record<string, unknown>;
+  const tags: string[] = [];
+  if (w.ym || (w.Ya && "Metrika" in Object(w.Ya))) tags.push("Яндекс.Метрика");
+  if (w._tmr || (w.VK && "Retargeting" in Object(w.VK))) tags.push("VK / Top.Mail.Ru");
+  if (w.roistat || w.ct_site_id) tags.push("Calltouch / Roistat");
+  if (w.Comagic || w.mangooffice) tags.push("Mango / CoMagic");
+  if (w.google_tag_manager && Object.keys(w.google_tag_manager).some((k) => k.startsWith("GTM-")))
+    tags.push("GTM");
+  if (
+    w.gtag &&
+    w.google_tag_manager &&
+    Object.keys(w.google_tag_manager).some((k) => k.startsWith("G-"))
+  )
+    tags.push("GA4");
+  if (w.fbq) tags.push("Meta Pixel");
+  if (w.ttq) tags.push("TikTok");
+  if (w.lintrk) tags.push("LinkedIn");
+  if (w.google_conversion_id) tags.push("Google Ads");
+  return tags;
+}

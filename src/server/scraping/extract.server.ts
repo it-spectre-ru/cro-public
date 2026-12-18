@@ -11,6 +11,12 @@ export type FormSnapshot = {
 };
 
 export type FeatureVector = {
+  staticZones?: {
+    headerCtas: string[];
+    heroCtas: string[];
+    heroText: string;
+    hasConsentBanner: boolean;
+  };
   requested_url: string;
   final_url: string;
   redirect_count: number;
@@ -328,12 +334,44 @@ export function extractFeatures(
     notes.push("H1 есть на странице, но не внутри первого блока-кандидата на hero.");
 
   const heroForm = forms.find((form) => form.in_hero) ?? null;
+  // For pages where Chromium is unavailable, keep candidates separate from visibility evidence.
+  let staticZones: FeatureVector["staticZones"];
+  if (process.env.REPORT_V2 === "true") {
+    const consent = $(
+      '[id*="cookie" i],[class*="cookie" i],[id*="consent" i],[role="dialog"]',
+    ).filter((_, el) => /cookie|куки/i.test($(el).text()) && $(el).find("button").length > 0);
+    const top = $("header,[role=banner],.header").first();
+    const first = $("main > section, main > div, main article, body > section, [class~=hero]")
+      .filter((_, el) => !within(top, el) && !within(consent, el) && !!clean($(el).text()))
+      .first();
+    const root = first.length ? first : $("main").first();
+    const labels = (zone: typeof top) =>
+      unique(
+        zone
+          .find("a,button,[role=button],input[type=submit]")
+          .filter((_, el) => !within(consent, el))
+          .map((_, el) => clean($(el).attr("value") || $(el).text()).slice(0, 100))
+          .get(),
+        20,
+      );
+    const content = root.clone();
+    content
+      .find('header,[role=banner],[id*="cookie" i],[class*="cookie" i],[id*="consent" i]')
+      .remove();
+    staticZones = {
+      headerCtas: labels(top),
+      heroCtas: labels(content),
+      heroText: clean(content.text()).slice(0, 1600),
+      hasConsentBanner: !!consent.length,
+    };
+  }
   const previewRaw =
     $('meta[property="og:image"]').attr("content") ||
     $('meta[name="og:image"]').attr("content") ||
     $('meta[name="twitter:image"]').attr("content");
 
   return {
+    ...(staticZones && { staticZones }),
     requested_url: page.requestedUrl,
     final_url: page.finalUrl,
     redirect_count: page.redirectCount,

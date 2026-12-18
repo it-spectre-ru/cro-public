@@ -38,6 +38,7 @@ export type PreAudit = {
 };
 
 export type Screen = {
+  observationData?: import("../server/scraping/signals.ts").Observation;
   fold?: { cta: string; above: boolean; proof: boolean; top: number | null };
   device: "desktop" | "mobile";
   width: number;
@@ -74,6 +75,8 @@ export type Brief = {
 
 export type ExtendedAudit = {
   preAudit?: PreAudit;
+  assessment?: import("../server/reports/assessment.ts").Assessment;
+  copy?: Omit<import("../server/reports/report-copy.ts").ReportCopy, "variants">;
   brief?: Brief;
   variants: { evidence: string; headline: string; subtitle?: string; cta: string }[];
   screens: (Screen & { observation: string; focus: number })[];

@@ -1,3 +1,10 @@
+import {
+  observationSchema,
+  browserSignals,
+  observeZones,
+  signalNames,
+  type Observation,
+} from "./signals.ts";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fetch } from "undici";
@@ -123,6 +130,12 @@ async function capture(
     await context.route("**/*", proxy(signal));
     await context.addInitScript(observe);
     const page = await context.newPage();
+    const enhanced = process.env.REPORT_V2 === "true";
+    const network = new Set<string>();
+    if (enhanced)
+      page.on("request", (req) => {
+        for (const name of signalNames(req.url().slice(0, 2048))) network.add(name);
+      });
     await page.goto(url, { waitUntil: "commit", timeout: 6000 });
     await page.waitForLoadState("load", { timeout: 4000 }).catch(() => {});
     await page
@@ -222,6 +235,42 @@ async function capture(
       { limit: mobile ? 600 : 800, source: CTA_RE.source },
     );
     if (!data.text || !Array.isArray(data.regions)) throw Error();
+    let observationData: Observation | undefined;
+    if (enhanced) {
+      const zones = await page.evaluate(observeZones);
+      const collect = async () => [
+        ...new Set([...(await page.evaluate(browserSignals)), ...network]),
+      ];
+      observationData = {
+        ...zones,
+        signals: await collect(),
+        afterConsent: [],
+        consentClicked: false,
+      };
+      if (zones.cookieBanner.visible && !signal.aborted) {
+        const accept =
+          /^\s*(принять( все| всё)?|согласен|разрешить все|accept( all)?|allow all)( cookies?)?\s*$/i;
+        const buttons = page
+          .locator(
+            '[id*="cookie" i],[class*="cookie" i],[id*="consent" i],[class*="consent" i],[role=dialog]',
+          )
+          .locator("button:not(form button):not([form])")
+          .filter({ hasText: accept });
+        if (
+          zones.cookieBanner.buttons.some((b) => accept.test(b)) &&
+          (await buttons.count()) === 1
+        ) {
+          try {
+            await buttons.click({ timeout: 600 });
+            observationData.consentClicked = true;
+            await page.waitForTimeout(500);
+            observationData.afterConsent = await collect();
+          } catch {
+            /* Preserve the pre-consent measurement. */
+          }
+        }
+      }
+    }
     const metric = (n: number | null) =>
       typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null;
     return {
@@ -229,6 +278,7 @@ async function capture(
       device,
       jpeg,
       fold: data.fold,
+      observationData: observationSchema.safeParse(observationData).data,
       regions: data.regions,
       lcpMs: metric(data.lcpMs),
       cls: metric(data.cls),
