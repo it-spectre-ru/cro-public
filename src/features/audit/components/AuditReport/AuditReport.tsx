@@ -60,6 +60,7 @@ export function AuditReport({
     hidePreviewImage,
     offerLabel,
     locale,
+    pdf,
     downloadUrl,
     printProPlan,
   } = useAuditReport(report, pro);
@@ -182,8 +183,14 @@ export function AuditReport({
             <ProActions>
               {downloadUrl && (
                 <>
-                  <DownloadButton data-block href={downloadUrl} download>
-                    {t("download")}
+                  <DownloadButton
+                    data-block
+                    href={downloadUrl}
+                    download
+                    onClick={pdf.downloadPdf}
+                    aria-busy={pdf.pending}
+                  >
+                    {pdf.pending ? t("downloading") : t("download")}
                   </DownloadButton>
                   <DownloadButton
                     data-block
@@ -195,6 +202,7 @@ export function AuditReport({
                   </DownloadButton>
                 </>
               )}
+              {pdf.error && <Status role="alert">{pdf.error}</Status>}
               <Button type="button" data-block data-variant="secondary" onClick={printProPlan}>
                 {t("print")}
               </Button>
@@ -281,8 +289,15 @@ export function AuditReport({
               </PaymentPanel>
             ) : downloadUrl ? (
               <>
-                <DownloadButton data-block href={downloadUrl} download>
-                  {t("getPlan")} <ArrowRight size={16} aria-hidden="true" />
+                <DownloadButton
+                  data-block
+                  href={downloadUrl}
+                  download
+                  onClick={pdf.downloadPdf}
+                  aria-busy={pdf.pending}
+                >
+                  {pdf.pending ? t("downloading") : t("getPlan")}{" "}
+                  <ArrowRight size={16} aria-hidden="true" />
                 </DownloadButton>
                 <DownloadButton
                   data-block
@@ -310,11 +325,22 @@ export function AuditReport({
       {!proView && !pstOrder && (
         <BottomBar aria-label={t("proAudit")}>
           <div>
-            {t("proAudit")} <strong>{downloadUrl ? t("freeDownload") : "$19"}</strong>
+            {pdf.error ? (
+              <span role="alert">{pdf.error}</span>
+            ) : (
+              <>
+                {t("proAudit")} <strong>{downloadUrl ? t("freeDownload") : "$19"}</strong>
+              </>
+            )}
           </div>
           {downloadUrl ? (
-            <DownloadButton href={downloadUrl} download>
-              {t("getPlan")}
+            <DownloadButton
+              href={downloadUrl}
+              download
+              onClick={pdf.downloadPdf}
+              aria-busy={pdf.pending}
+            >
+              {pdf.pending ? t("downloading") : t("getPlan")}
             </DownloadButton>
           ) : (
             <Button type="button" disabled={paying} onClick={handleCheckout}>

@@ -1,3 +1,4 @@
+import { embedScreenshot } from "./screenshot.ts";
 import { rgb } from "pdf-lib";
 import type { Locale } from "../../i18n/constants.ts";
 import type { ProReport, PublicReport } from "../../lib/predict-types.ts";
@@ -195,8 +196,8 @@ export async function renderReportPdf({ locale, report, site }: Input) {
       true,
     );
     box(2, x, 186, w, 308);
-    if (s?.jpeg) {
-      const img = await doc.embedJpg(Buffer.from(s.jpeg, "base64"));
+    const img = await embedScreenshot(doc, s?.jpeg);
+    if (img) {
       const fit = img.scaleToFit(w, 308);
       pages[1].drawImage(img, {
         ...fit,
