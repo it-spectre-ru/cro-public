@@ -96,6 +96,7 @@ async function createPgliteSql(): Promise<Sql> {
   // One in-memory instance per process, shared across HMR module instances, so
   // data survives source edits (it resets on dev-server restart).
   globalRef.__pgliteInstance__ ??= (async () => {
+    console.warn("[db] DATABASE_URL is unset. Using in-memory PGlite. Data is lost on restart.");
     const { PGlite } = await import("@electric-sql/pglite");
     const pg = new PGlite({
       parsers: {
