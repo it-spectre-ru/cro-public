@@ -334,3 +334,57 @@ test("v2 default and explicit rollback", (t) => {
   process.env.REPORT_V2 = "false";
   assert.equal(reportV2Enabled(), false);
 });
+
+test("SaaS snapshots download as seven-page PDFs in both languages", async (t) => {
+  // Node's test runner does not implement Vite's inline font imports.
+  const { registerHooks } = await import("node:module");
+  const { readFileSync } = await import("node:fs");
+  const hooks = registerHooks({
+    load(url, context, next) {
+      if (!url.endsWith(".ttf?inline")) return next(url, context);
+      const data = readFileSync(new URL(url)).toString("base64");
+      return {
+        format: "module",
+        shortCircuit: true,
+        source: `export default "data:font/ttf;base64,${data}"`,
+      };
+    },
+  });
+  t.after(() => hooks.deregister());
+  const { pdfDownload } = await import("../pdf/report.server.ts");
+  const { PDFDocument } = await import("pdf-lib");
+  for (const locale of ["ru", "en"] as const) {
+    const site = {
+      ...f,
+      final_url: locale === "ru" ? "https://example.ru/" : "https://example.com/",
+      language: locale,
+    };
+    const a = assess(site, screens, { ...vision, businessModel: "b2b_saas" }, [], locale);
+    const draft = structuredClone(copy);
+    draft.variants[0].cta = a.actions[0];
+    draft.variants[1].cta = a.actions[1];
+    draft.variants[1].subtitle = locale === "ru" ? "Запросите демо продукта" : "Request a demo";
+    const snapshot = makeSnapshot(a, validateCopy(a, draft));
+    const response = await pdfDownload(
+      {
+        locale,
+        site: site.final_url,
+        report: {
+          readiness_score: a.score,
+          action_items: [],
+          anti_patterns: [],
+          ready_copy_formulas: [],
+          extended: {
+            variants: draft.variants,
+            screens: [],
+            comparison: "",
+            snapshot: JSON.parse(JSON.stringify(snapshot)),
+          },
+        },
+      },
+      "audit",
+    );
+    assert.equal(response.headers.get("content-type"), "application/pdf");
+    assert.equal((await PDFDocument.load(await response.arrayBuffer())).getPageCount(), 7);
+  }
+});

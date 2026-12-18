@@ -7,7 +7,7 @@ import { embedScreenshot } from "./screenshot.ts";
 import { rgb } from "pdf-lib";
 import type { Locale } from "../../i18n/constants.ts";
 import type { ProReport, PublicReport } from "../../lib/predict-types.ts";
-import { createLayout, white } from "./layout.server";
+import { createLayout, white } from "./layout.server.ts";
 import { detectTracking } from "../scraping/readiness.ts";
 
 type Input = { locale: Locale; report: ProReport; site?: string; overview?: PublicReport };
@@ -515,8 +515,8 @@ export async function renderReportPdf({ locale, report, site }: Input) {
           "Header phone detected. No call tracking detected. Match calls to traffic sources.",
         )
       : t(
-          "Наличие тега не подтверждает доставку события. Сверьте тестовое действие с записью в аналитике.",
-          "A tag does not prove event delivery. Match a test action to an analytics record.",
+          "Даже если тег найден, событие может не попасть в аналитику. Выполните тестовое действие и проверьте, появилось ли событие.",
+          "A tag alone does not confirm that analytics recorded the event. Perform a test action and check for the matching event.",
         ),
     687,
     375,
