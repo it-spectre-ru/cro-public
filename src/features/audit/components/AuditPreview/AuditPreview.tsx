@@ -6,6 +6,7 @@ import { Button, Field, Status } from "@/ui";
 import { useNicheCatalog } from "../../hooks/useNicheCatalog";
 import { useNicheSelection } from "../../hooks/useNicheSelection";
 import { useAuditComparison, useStickyAudit, useImageStatus } from "../../hooks/useAuditComparison";
+import { featuredNicheSlugs } from "../../nicheSlugs";
 import type { Niche } from "../../nicheSchema";
 import { Preview, Grid, Review, Metrics, Stage, Sticky, Skeleton } from "./styles";
 
@@ -48,8 +49,8 @@ export function AuditPreview(props: AuditFields) {
             <noscript>{t("preview.nojs")}</noscript>
             <Skeleton role="status" aria-label={t("preview.loading")}>
               <Grid>
-                {Array.from({ length: 16 }, (_, i) => (
-                  <span key={i} />
+                {featuredNicheSlugs.map((slug) => (
+                  <span key={slug} />
                 ))}
               </Grid>
               <div />
@@ -62,41 +63,23 @@ export function AuditPreview(props: AuditFields) {
 }
 
 function Catalog({ items, ...props }: AuditFields & { items: Niche[] }) {
-  const { t, i18n } = useTranslation("audit");
-  const { grid, selected, select, move, change } = useNicheSelection(items);
+  const { t } = useTranslation("audit");
+  const { grid, choices, activeIndex, selected, select, move, change } = useNicheSelection(items);
   const { sticky, field, focus } = useStickyAudit(selected.slug);
-  const short: Record<string, string> =
-    i18n.language === "ru"
-      ? {
-          "08": "Заводы",
-          "09": "Стройка",
-          "10": "Услуги",
-          "12": "Энергетика",
-          "13": "Медиа",
-          "15": "Приложения",
-        }
-      : {
-          "08": "Industry",
-          "09": "Building",
-          "10": "Services",
-          "12": "Green",
-          "13": "Media",
-          "15": "Apps",
-        };
   return (
     <>
       <p id="niche-title">{t("preview.pick")}</p>
       <Grid role="tablist" aria-labelledby="niche-title" ref={grid}>
-        {items.map(({ code, name, slug, icon }, i) => (
+        {choices.map(({ code, label, slug, icon }, i) => (
           <button
             key={slug}
             id={"niche-" + slug}
             role="tab"
-            aria-label={code + " " + name}
+            aria-label={code + " " + label}
             aria-selected={slug === selected.slug}
             aria-pressed={slug === selected.slug}
             aria-controls="niche-panel"
-            tabIndex={slug === selected.slug ? 0 : -1}
+            tabIndex={i === Math.max(activeIndex, 0) ? 0 : -1}
             onClick={() => select(slug)}
             onKeyDown={(e) => move(e, i)}
           >
@@ -112,11 +95,17 @@ function Catalog({ items, ...props }: AuditFields & { items: Niche[] }) {
                 ".svg"
               }
             />
-            {short[code] ?? name}
+            {label}
           </button>
         ))}
       </Grid>
-      <div role="tabpanel" id="niche-panel" tabIndex={0} aria-labelledby={"niche-" + selected.slug}>
+      <div
+        role={activeIndex < 0 ? "region" : "tabpanel"}
+        id="niche-panel"
+        tabIndex={0}
+        aria-labelledby={activeIndex < 0 ? undefined : "niche-" + selected.slug}
+        aria-label={activeIndex < 0 ? selected.name : undefined}
+      >
         <Comparison key={selected.slug} niche={selected} change={change} />
         <form onSubmit={props.onSubmit} noValidate>
           <input type="hidden" name="niche" value={selected.slug} />

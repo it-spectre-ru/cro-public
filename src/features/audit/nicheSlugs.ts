@@ -16,3 +16,13 @@ export const nicheSlugs = [
   "mobile-apps",
   "logistics",
 ] as const;
+
+// Keep the full catalog above for existing campaign links.
+export const featuredNicheSlugs = [
+  "tech",
+  "travel",
+  "e-commerce",
+  "fintech",
+  "auto",
+  "media-and-entertainment",
+] as const satisfies readonly (typeof nicheSlugs)[number][];
