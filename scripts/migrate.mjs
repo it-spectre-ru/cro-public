@@ -2,7 +2,7 @@
 /**
  * Deploy-time database migrator (node-postgres, `pg`).
  *
- * Runs during `npm run build` — on every Vercel deploy — applying pending files
+ * Runs during deployment, after checking the candidate, applying pending files
  * in ../migrations to DATABASE_URL. Each file is applied in one transaction and
  * recorded in a `_migrations` table, so it runs once and is safe to re-run.
  *
@@ -43,6 +43,7 @@ async function main() {
   }
 
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
+  pool.on("error", (error) => console.error("[migrate] idle connection lost", error.message));
   const client = await pool.connect();
   try {
     await client.query(

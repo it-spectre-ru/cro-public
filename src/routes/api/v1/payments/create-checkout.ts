@@ -10,7 +10,7 @@ export const Route = createFileRoute("/api/v1/payments/create-checkout")({
         } catch (error) {
           console.error("[payment] create", error);
           return Response.json(
-            { error: { code: "PAYMENT_UPSTREAM", message: "Не удалось создать оплату. Деньги не списаны." } },
+            { error: { code: "PAYMENT_UPSTREAM" } },
             { status: 500 },
           );
         }

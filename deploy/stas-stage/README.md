@@ -16,5 +16,5 @@ python3 deploy/stas-stage/sync.py slug feature/mobile-audit-redesign
 
 - Caddy подключён к Docker-сети `stas-stage` и проксирует префикс через [route.caddy](route.caddy).
 - Таймер `stas-stage-sync.timer` запускает установленные на VDS `sync.py` и `smoke.mjs` из `/usr/local/libexec/stas-stage`. Рабочий каталог и релизы находятся в `/stas/stage`.
-- Контейнеры превью используют PGlite и собственный процесс. Переменные окружения production-сервиса `stas-cro` им не передаются.
+- Контейнеры превью используют PGlite с явным `ALLOW_PGLITE=1`. Для существующих установок обновите серверную копию `sync.py` перед сборкой превью. Переменные окружения production-сервиса `stas-cro` им не передаются.
 - Логи синхронизации доступны через `journalctl -u stas-stage-sync.service`. Для внеочередной проверки выполните `systemctl start stas-stage-sync.service`.

@@ -79,9 +79,9 @@ cat > public/live-preview.svg <<SVG
 </svg>
 SVG
 
-bash deploy/stas-stage/build.sh /stas/
+env -u DATABASE_URL bash deploy/stas-stage/build.sh /stas/
 cd .output
-NITRO_HOST=127.0.0.1 NITRO_PORT=18081 NITRO_APP_BASE_URL=/stas/ node server/index.mjs &
+env -u DATABASE_URL ALLOW_PGLITE=1 NITRO_HOST=127.0.0.1 NITRO_PORT=18081 NITRO_APP_BASE_URL=/stas/ node server/index.mjs &
 candidate=$!
 verify http://127.0.0.1:18081/stas/
 kill "$candidate"
@@ -89,6 +89,11 @@ wait "$candidate" || true
 candidate=
 
 check_head
+cd "$work/source"
+# Deployment and systemd have separate environments. Never skip migrations
+# silently when the deployment user lacks access to production credentials.
+node --input-type=module -e 'import { requireProductionDatabase } from "./scripts/db-policy.mjs"; requireProductionDatabase(process.env)'
+npm run db:migrate
 cd "$root"
 rm -rf "$release"
 mv "$work/source/.output" "$release"

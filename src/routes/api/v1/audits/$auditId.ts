@@ -12,7 +12,7 @@ export const Route = createFileRoute("/api/v1/audits/$auditId")({
         } catch (error) {
           console.error("[audit] status", error);
           return Response.json(
-            { error: { code: "AUDIT_UPSTREAM", message: "Не удалось прочитать статус отчёта." } },
+            { error: { code: "AUDIT_UPSTREAM" } },
             { status: 500, headers: { "cache-control": "private, no-store" } },
           );
         }

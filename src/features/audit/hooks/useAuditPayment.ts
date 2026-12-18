@@ -1,3 +1,4 @@
+import { resolveLocale } from "@/i18n/locale";
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuditStatus, PredictResponse, ProReport } from "@/lib/predict-types";
@@ -42,7 +43,8 @@ export function useAuditPayment(
   pro: ProReport | null,
   onUnlocked: (report: ProReport, auditId: string, downloadUrl: string) => void,
 ) {
-  const { t } = useTranslation("report");
+  const { t, i18n } = useTranslation("report");
+  const lang = resolveLocale(i18n.language);
   const [gateMessage, setGateMessage] = useState<InvoiceMessage | null>(null);
   const [paying, setPaying] = useState(false);
   const [pstOrder, setPstOrder] = useState<PstOrderState | null>(null);
@@ -139,6 +141,7 @@ export function useAuditPayment(
         signal: controller.signal,
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          lang,
           audit_id: report.report_id,
           target_url: report.input_url,
         }),
@@ -162,15 +165,15 @@ export function useAuditPayment(
         await checkPstPaymentStatus(report.report_id, payload.order_uuid ?? "", true);
         return;
       }
-      if (payload.provider === "pst" && payload.order_uuid) {
+      if (payload.provider === "pst" && payload.order_uuid && payload.amount && payload.variants?.length) {
         setSelectedVariantIdx(0);
         setPstOrder({
           orderUuid: payload.order_uuid,
-          amount: payload.amount ?? "19.00",
+          amount: payload.amount,
           currency: payload.currency ?? "USD",
           expiresAt: payload.expires_at ?? null,
           status: payload.status ?? "pending",
-          variants: Array.isArray(payload.variants) ? payload.variants : [],
+          variants: payload.variants,
         });
         return;
       }
@@ -181,7 +184,7 @@ export function useAuditPayment(
       checkoutRequest.current = null;
       if (!controller.signal.aborted) setPaying(false);
     }
-  }, [report.input_url, report.report_id, checkPstPaymentStatus]);
+  }, [lang, report.input_url, report.report_id, checkPstPaymentStatus]);
 
   const activeVariant = pstOrder?.variants[selectedVariantIdx] ?? pstOrder?.variants[0];
 

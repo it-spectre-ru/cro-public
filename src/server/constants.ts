@@ -4,12 +4,6 @@ export const CACHE_MS = 10 * 60 * 1000;
 export const RATE_WINDOW_MS = 10 * 60 * 1000;
 export const RATE_LIMIT = 8;
 
-export const STEP_MESSAGES = [
-  "Загрузка страницы",
-  "Разбор первого экрана",
-  "Расчёт вероятностей",
-] as const;
-
 export const FETCH_BUDGET_MS = 12_000;
 export const MAX_REDIRECTS = 3;
 export const MAX_BYTES = 1_500_000;

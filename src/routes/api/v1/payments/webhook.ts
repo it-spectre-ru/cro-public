@@ -10,7 +10,7 @@ export const Route = createFileRoute("/api/v1/payments/webhook")({
         } catch (error) {
           console.error("[payment] webhook", error);
           return Response.json(
-            { error: { code: "PAYMENT_UPSTREAM", message: "Вебхук не обработан." } },
+            { error: { code: "PAYMENT_UPSTREAM" } },
             { status: 500 },
           );
         }

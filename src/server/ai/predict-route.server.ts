@@ -1,13 +1,14 @@
 import { resolveLocale } from "../../i18n/locale.ts";
 import type { PredictEvent, PredictResponse } from "@/lib/predict-types";
-import { STEP_MESSAGES } from "../constants.ts";
+import { empty } from "./prediction-copy.ts";
 import { runPrediction } from "./pipeline.server.ts";
 import { freeReportDownloads, reportDownloadUrl } from "../reports/report-access.server.ts";
 
 function withDownload(result: PredictResponse): PredictResponse {
   return {
     ...result,
-    download_url: result.report_id && freeReportDownloads() ? reportDownloadUrl(result.report_id) : null,
+    download_url:
+      result.report_id && freeReportDownloads() ? reportDownloadUrl(result.report_id) : null,
   };
 }
 
@@ -23,36 +24,21 @@ function readUrl(body: unknown): string | null {
 }
 
 export async function handlePredictRequest(request: Request): Promise<Response> {
+  let locale = resolveLocale(request.headers.get("accept-language")?.slice(0, 2));
   try {
     let body: unknown;
     try {
       body = await request.json();
     } catch {
-      return Response.json(
-        {
-          input_url: "",
-          report_id: null,
-          public_report: null,
-          error: { code: "INVALID_JSON", message: "Тело запроса должно быть JSON с полем url." },
-        } satisfies PredictResponse,
-        { status: 400 },
-      );
+      return Response.json(empty("", "INVALID_JSON", locale), { status: 400 });
     }
 
+    locale = resolveLocale((body as { lang?: unknown } | null)?.lang ?? locale);
     const url = readUrl(body);
     if (!url?.trim()) {
-      return Response.json(
-        {
-          input_url: "",
-          report_id: null,
-          public_report: null,
-          error: { code: "INVALID_URL", message: "Нужен полный адрес с протоколом https://" },
-        } satisfies PredictResponse,
-        { status: 400 },
-      );
+      return Response.json(empty("", "INVALID_URL", locale), { status: 400 });
     }
 
-    const locale = resolveLocale((body as { lang?: unknown }).lang);
     const accept = request.headers.get("accept") ?? "";
     const ip = clientIp(request);
     if (!accept.includes("application/x-ndjson")) {
@@ -67,29 +53,27 @@ export async function handlePredictRequest(request: Request): Promise<Response> 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         const send = (event: PredictEvent) => {
+          if (controller.desiredSize === null) return;
           controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
         };
         try {
-          const result = await runPrediction(url, ip, (step, message) => {
-            send({ type: "step", step, message });
-          }, locale);
-          if (!controller.desiredSize && controller.desiredSize !== 0) {
-            /* closed */
-          }
+          const result = await runPrediction(
+            url,
+            ip,
+            (step, message) => {
+              send({ type: "step", step, message });
+            },
+            locale,
+          );
           send({ type: "result", payload: withDownload(result) });
         } catch (error) {
           console.error("[predict] stream failed", error);
           send({
             type: "result",
-            payload: {
-              input_url: url,
-              report_id: null,
-              public_report: null,
-              error: { code: "TARGET_SITE_UNREACHABLE", message: "Не удалось завершить проверку." },
-            },
+            payload: empty(url, "TARGET_SITE_UNREACHABLE", locale),
           });
         } finally {
-          controller.close();
+          if (controller.desiredSize !== null) controller.close();
         }
       },
     });
@@ -103,23 +87,12 @@ export async function handlePredictRequest(request: Request): Promise<Response> 
     });
   } catch (error) {
     console.error("[predict] unhandled error", error);
-    const detail = error instanceof Error ? error.message : String(error);
-    return Response.json(
-      {
-        input_url: "",
-        report_id: null,
-        public_report: null,
-        error: {
-          code: "PREDICT_INTERNAL",
-          message: `Внутренняя ошибка сервиса прогноза: ${detail.slice(0, 180)}`,
-        },
-      } satisfies PredictResponse,
-      { status: 500, headers: { "cache-control": "no-store" } },
-    );
+    return Response.json(empty("", "PREDICT_INTERNAL", locale), {
+      status: 500,
+      headers: { "cache-control": "no-store" },
+    });
   }
 }
-
-export const stepCopy = STEP_MESSAGES;
 
 function statusFor(code: string): number {
   if (code === "INVALID_URL" || code === "SSRF_BLOCKED") return 400;

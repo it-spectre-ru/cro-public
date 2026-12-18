@@ -153,7 +153,7 @@ def start_stage(name, base, branch, sha, release):
         "--memory=1g", "--cpus=0.75", "--pids-limit=128",
         "--label", f"{MANAGED}={sha}", "--label", f"stas-stage.branch={branch}",
         "--mount", f"type=bind,src={release},dst=/app,readonly", "--workdir=/app",
-        "--env", "HOST=0.0.0.0", "--env", "PORT=8080", "--env", f"NITRO_APP_BASE_URL={base}",
+        "--env", "ALLOW_PGLITE=1", "--env", "HOST=0.0.0.0", "--env", "PORT=8080", "--env", f"NITRO_APP_BASE_URL={base}",
         IMAGE, "node", "server/index.mjs",
     )
 

@@ -24,14 +24,19 @@ block.addSubnet("fe80::", 10, "ipv6");
 block.addSubnet("ff00::", 8, "ipv6");
 
 export class SsrfError extends Error {
-  constructor(message: string) {
+  readonly code: "INVALID_URL" | "SSRF_BLOCKED" | "TARGET_SITE_UNREACHABLE";
+  constructor(code: SsrfError["code"], message: string) {
     super(message);
+    this.code = code;
     this.name = "SsrfError";
   }
 }
 
 export function isBlockedAddress(address: string): boolean {
-  const raw = address.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  const raw = address
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "");
   const mapped = raw.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
   if (mapped?.[1]) return isBlockedAddress(mapped[1]);
   const version = isIP(raw);
@@ -42,12 +47,7 @@ export function isBlockedAddress(address: string): boolean {
 
 function integerToIpv4(value: number): string | null {
   if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) return null;
-  return [
-    (value >>> 24) & 255,
-    (value >>> 16) & 255,
-    (value >>> 8) & 255,
-    value & 255,
-  ].join(".");
+  return [(value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255].join(".");
 }
 
 /** Decimal and hex hostnames that browsers treat as IPv4. */
@@ -59,7 +59,10 @@ export function decodeObfuscatedIp(host: string): string | null {
 }
 
 function hostBlockedByName(hostname: string): boolean {
-  const host = hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
+  const host = hostname
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "")
+    .toLowerCase();
   if (!host) return true;
   if (BLOCKED_HOSTS.has(host)) return true;
   if (host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
@@ -77,36 +80,45 @@ export type ResolvedTarget = {
 export async function resolvePublicUrl(input: string): Promise<ResolvedTarget> {
   const trimmed = input.trim();
   if (!trimmed || trimmed.length > 2048) {
-    throw new SsrfError("Нужен полный адрес с протоколом https://");
+    throw new SsrfError("INVALID_URL", "Нужен полный адрес с протоколом https://");
   }
   let url: URL;
   try {
     url = new URL(trimmed);
   } catch {
-    throw new SsrfError("Нужен полный адрес с протоколом https://");
+    throw new SsrfError("INVALID_URL", "Нужен полный адрес с протоколом https://");
   }
   if (url.protocol !== "https:") {
-    throw new SsrfError("Нужен защищённый адрес: https://");
+    throw new SsrfError("INVALID_URL", "Нужен защищённый адрес: https://");
   }
   if (url.username || url.password) {
-    throw new SsrfError("Адрес с логином и паролем проверять нельзя.");
+    throw new SsrfError("INVALID_URL", "Адрес с логином и паролем проверять нельзя.");
   }
   const hostname = url.hostname.replace(/^\[|\]$/g, "");
   if (hostBlockedByName(hostname)) {
-    throw new SsrfError("Этот адрес нельзя проверить: он указывает на внутреннюю сеть.");
+    throw new SsrfError(
+      "SSRF_BLOCKED",
+      "Этот адрес нельзя проверить: он указывает на внутреннюю сеть.",
+    );
   }
 
   const obfuscated = decodeObfuscatedIp(hostname);
   if (obfuscated) {
     if (isBlockedAddress(obfuscated)) {
-      throw new SsrfError("Этот адрес нельзя проверить: он указывает на внутреннюю сеть.");
+      throw new SsrfError(
+        "SSRF_BLOCKED",
+        "Этот адрес нельзя проверить: он указывает на внутреннюю сеть.",
+      );
     }
     return { url, address: obfuscated, family: 4 };
   }
 
   if (isIP(hostname)) {
     if (isBlockedAddress(hostname)) {
-      throw new SsrfError("Этот адрес нельзя проверить: он указывает на внутреннюю сеть.");
+      throw new SsrfError(
+        "SSRF_BLOCKED",
+        "Этот адрес нельзя проверить: он указывает на внутреннюю сеть.",
+      );
     }
     const family = isIP(hostname) === 6 ? 6 : 4;
     return { url, address: hostname, family };
@@ -116,17 +128,20 @@ export async function resolvePublicUrl(input: string): Promise<ResolvedTarget> {
   try {
     records = await lookup(hostname, { all: true, verbatim: true });
   } catch {
-    throw new SsrfError("Не удалось найти домен. Проверьте адрес.");
+    throw new SsrfError("TARGET_SITE_UNREACHABLE", "Не удалось найти домен. Проверьте адрес.");
   }
   if (records.length === 0) {
-    throw new SsrfError("Не удалось найти домен. Проверьте адрес.");
+    throw new SsrfError("TARGET_SITE_UNREACHABLE", "Не удалось найти домен. Проверьте адрес.");
   }
   if (records.some((record) => isBlockedAddress(record.address))) {
-    throw new SsrfError("Этот адрес нельзя проверить: он указывает на внутреннюю сеть.");
+    throw new SsrfError(
+      "SSRF_BLOCKED",
+      "Этот адрес нельзя проверить: он указывает на внутреннюю сеть.",
+    );
   }
   const chosen = records[0];
   if (!chosen) {
-    throw new SsrfError("Не удалось найти домен. Проверьте адрес.");
+    throw new SsrfError("TARGET_SITE_UNREACHABLE", "Не удалось найти домен. Проверьте адрес.");
   }
   return {
     url,

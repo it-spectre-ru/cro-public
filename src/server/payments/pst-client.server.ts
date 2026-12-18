@@ -1,3 +1,5 @@
+import { z } from "zod";
+import type { Locale } from "../../i18n/constants.ts";
 import { env } from "../../lib/env.server.ts";
 import type { StoredAudit } from "../reports/audits.server.ts";
 import { PRO_AMOUNT_CENTS, PST_API_BASE_DEFAULT } from "../constants.ts";
@@ -27,8 +29,12 @@ export function pstConfig() {
   return { secret, merchantUuid, base: base.href.replace(/\/+$/, "") };
 }
 
-function buildPstOrderPayload(audit: StoredAudit, email: string): Record<string, unknown> {
-  const amount = (PRO_AMOUNT_CENTS / 100).toFixed(2); // "19.00"
+function buildPstOrderPayload(
+  audit: StoredAudit,
+  email: string,
+  locale: Locale,
+): Record<string, unknown> {
+  const amount = (PRO_AMOUNT_CENTS / 100).toFixed(2);
   const mode = (env("PST_STORE_MODE") ?? "convert_to_usd").toLowerCase();
   const explicitNetwork = env("PST_TARGET_NETWORK");
   const explicitCurrency = env("PST_TARGET_CURRENCY");
@@ -37,7 +43,7 @@ function buildPstOrderPayload(audit: StoredAudit, email: string): Record<string,
   const payload: Record<string, unknown> = {
     order: {
       id: audit.id,
-      product: "Pro-аудит конверсии",
+      product: locale === "en" ? "Pro conversion audit" : "Pro-аудит конверсии",
       customer_id: email || audit.id,
     },
     amount,
@@ -63,11 +69,16 @@ function buildPstOrderPayload(audit: StoredAudit, email: string): Record<string,
   return payload;
 }
 
-type Config = NonNullable<ReturnType<typeof pstConfig>>;
+export type Config = NonNullable<ReturnType<typeof pstConfig>>;
 
-export async function createPstOrder(config: Config, audit: StoredAudit, email: string) {
+export async function createPstOrder(
+  config: Config,
+  audit: StoredAudit,
+  email: string,
+  locale: Locale,
+) {
   const { base, merchantUuid, secret } = config;
-  const orderPayload = buildPstOrderPayload(audit, email);
+  const orderPayload = buildPstOrderPayload(audit, email, locale);
   const createRes = await fetch(`${base}/merchant/${encodeURIComponent(merchantUuid)}/order`, {
     method: "POST",
     headers: {
@@ -100,102 +111,79 @@ export async function createPstOrder(config: Config, audit: StoredAudit, email: 
   };
 }
 
-export async function paymentDetails({ base, secret }: Config, orderUuid: string) {
-  // Fetch public order details and payment variants (deposit addresses + amounts per network/token)
-  const [variantsRes, publicOrderRes] = await Promise.all([
-    fetch(`${base}/merchant/public/${encodeURIComponent(orderUuid)}/payment-variants`, {
-      headers: { accept: "application/json", authorization: `Bearer ${secret}` },
+const field = z.string().trim().min(1);
+const positive = z
+  .union([field.regex(/^\d+(?:\.\d+)?$/), z.number()])
+  .refine((value) => Number.isFinite(Number(value)) && Number(value) > 0)
+  .transform(String);
+const variant = z.object({
+  network: field,
+  token: field,
+  address: field,
+  amount: positive,
+  precision: z.number().int().nonnegative().optional(),
+  rate: z
+    .union([field, z.number()])
+    .nullish()
+    .transform((v) => (v == null ? undefined : String(v))),
+});
+const record = z.record(z.string(), z.unknown());
+
+export function parseVariants(raw: unknown) {
+  const root = record.safeParse(raw).data ?? {};
+  const nested = record.safeParse(root.data).data ?? {};
+  const list =
+    [
+      raw,
+      root.variants,
+      root.payment_variants,
+      root.data,
+      nested.variants,
+      nested.payment_variants,
+    ].find(Array.isArray) ?? [];
+  const variants: PstPaymentVariant[] = [];
+  for (const value of list) {
+    const item = record.safeParse(value).data;
+    if (!item) continue;
+    const parsed = variant.safeParse({
+      ...item,
+      network: item.network ?? item.chain,
+      token: item.token ?? item.currency ?? item.asset,
+      address: item.address ?? item.deposit_address ?? item.wallet,
+    });
+    if (parsed.success) variants.push(parsed.data);
+  }
+  return {
+    variants,
+    amount: nested.amount ?? root.amount,
+    currency: nested.target_currency ?? root.target_currency,
+  };
+}
+
+export async function paymentDetails(
+  config: Config,
+  orderUuid: string,
+  order: Record<string, unknown>,
+) {
+  const res = await fetch(
+    `${config.base}/merchant/public/${encodeURIComponent(orderUuid)}/payment-variants`,
+    {
+      headers: { accept: "application/json", authorization: `Bearer ${config.secret}` },
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
-    }).catch(() => null),
-    fetch(`${base}/merchant/public/${encodeURIComponent(orderUuid)}`, {
-      headers: { accept: "application/json", authorization: `Bearer ${secret}` },
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-    }).catch(() => null),
-  ]);
-
-  const variantsText = variantsRes ? await variantsRes.text().catch(() => "") : "";
-  const publicOrderText = publicOrderRes ? await publicOrderRes.text().catch(() => "") : "";
-
-  let variantsRaw: unknown = {};
-  try {
-    variantsRaw = variantsText ? JSON.parse(variantsText) : {};
-  } catch {
-    variantsRaw = {};
-  }
-
-  let publicOrderRaw: Record<string, unknown> = {};
-  try {
-    const parsed = publicOrderText ? JSON.parse(publicOrderText) : {};
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      publicOrderRaw = parsed as Record<string, unknown>;
-    }
-  } catch {
-    publicOrderRaw = {};
-  }
-
-  const variantsObj =
-    variantsRaw && typeof variantsRaw === "object" && !Array.isArray(variantsRaw)
-      ? (variantsRaw as Record<string, unknown>)
-      : {};
-  const variantsData = variantsObj.data;
-  const variantsDataObj =
-    variantsData && typeof variantsData === "object" && !Array.isArray(variantsData)
-      ? (variantsData as Record<string, unknown>)
-      : {};
-
-  const rawList: unknown[] = Array.isArray(variantsRaw)
-    ? variantsRaw
-    : Array.isArray(variantsObj.variants)
-      ? variantsObj.variants
-      : Array.isArray(variantsObj.payment_variants)
-        ? variantsObj.payment_variants
-        : Array.isArray(variantsData)
-          ? variantsData
-          : Array.isArray(variantsDataObj.variants)
-            ? variantsDataObj.variants
-            : Array.isArray(variantsDataObj.payment_variants)
-              ? variantsDataObj.payment_variants
-              : [];
-
-  const variants: PstPaymentVariant[] = rawList
-    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
-    .map((item) => ({
-      network: String(item.network ?? item.chain ?? ""),
-      token: String(item.token ?? item.currency ?? item.asset ?? ""),
-      precision: typeof item.precision === "number" ? item.precision : undefined,
-      address: String(item.address ?? item.deposit_address ?? item.wallet ?? ""),
-      amount: String(item.amount ?? ""),
-      rate: item.rate != null ? String(item.rate) : undefined,
-    }))
-    .filter((v) => Boolean(v.address && v.network));
-
-  if (variants.length === 0) {
-    console.warn("[payment] pst payment-variants empty", variantsRes?.status ?? "no-response");
-  }
-
-  const publicData =
-    publicOrderRaw.data &&
-    typeof publicOrderRaw.data === "object" &&
-    !Array.isArray(publicOrderRaw.data)
-      ? (publicOrderRaw.data as Record<string, unknown>)
-      : publicOrderRaw;
-
-  const expiresAt = typeof publicData.expires_at === "string" ? publicData.expires_at : null;
-  const rawAmount = publicData.amount ?? variantsDataObj.amount ?? variantsObj.amount ?? "19.00";
-  const numericAmount = Number(rawAmount);
-  const displayAmount = Number.isFinite(numericAmount)
-    ? numericAmount.toFixed(2)
-    : String(rawAmount);
-  const displayCurrency = String(
-    publicData.target_currency ??
-      variantsDataObj.target_currency ??
-      variantsObj.target_currency ??
-      "USD",
-  ).toUpperCase();
-
-  return { amount: displayAmount, currency: displayCurrency, expires_at: expiresAt, variants };
+    },
+  );
+  if (!res.ok) throw new Error("PST variants unavailable");
+  const parsed = parseVariants(await res.json());
+  if (!parsed.variants.length) throw new Error("No usable PST payment variants");
+  const amount = positive.parse(order.amount ?? parsed.amount ?? PRO_AMOUNT_CENTS / 100);
+  const currency = field.parse(order.target_currency ?? parsed.currency ?? "USD").toUpperCase();
+  return {
+    amount: Number(amount).toFixed(2),
+    currency,
+    expires_at: typeof order.expires_at === "string" ? order.expires_at : null,
+    variants: parsed.variants,
+  };
 }
 
 export async function fetchPstOrder(config: Config, orderId: string) {

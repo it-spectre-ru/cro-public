@@ -124,3 +124,19 @@ export async function markAuditPaid(input: PaidNotice): Promise<boolean> {
   `;
   return updated.length > 0;
 }
+
+export async function claimCheckout(auditId: string, token: string) {
+  const sql = await getSql();
+  const rows = await sql`
+    update audits set checkout_token = ${token}, checkout_until = now() + interval '2 minutes'
+    where id = ${auditId} and not is_paid and (checkout_until is null or checkout_until <= now())
+    returning id
+  `;
+  return rows.length === 1;
+}
+
+export async function releaseCheckout(auditId: string, token: string) {
+  const sql = await getSql();
+  await sql`update audits set checkout_token = null, checkout_until = null
+    where id = ${auditId} and checkout_token = ${token}`;
+}

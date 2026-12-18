@@ -193,7 +193,7 @@ export function parsePstPublicOrderNotice(
     ? Math.round(Number(amount) * 100)
     : Number.NaN;
   if (!moneyOk(amountCents, currency)) {
-    return { error: "Сумма или валюта платежа PST не совпадает с Pro-аудитом ($19)." };
+    return { error: "Сумма или валюта платежа PST не совпадает с Pro-аудитом." };
   }
 
   const txHash = asString(tx?.hash);

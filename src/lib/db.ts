@@ -1,6 +1,10 @@
+import { requireProductionDatabase } from "../../scripts/db-policy.mjs";
 import { pendingMigrations } from "../../scripts/migration-plan.mjs";
 
 export type DbSource = "neon" | "pglite";
+if (typeof window === "undefined" && process.env.NODE_ENV === "production") {
+  requireProductionDatabase(process.env);
+}
 const databaseUrl = typeof process !== "undefined" ? process.env.DATABASE_URL?.trim() : undefined;
 export const dbSource: DbSource = databaseUrl ? "neon" : "pglite";
 
@@ -80,6 +84,9 @@ function createNeonSql(): Promise<Sql> {
     types.setTypeParser(OID_DATE, identity);
     types.setTypeParser(OID_INTERVAL, identity);
     const pool = new Pool({ connectionString: databaseUrl });
+    pool.on("error", (error) => {
+      console.error("[db] idle PostgreSQL connection lost", error.message);
+    });
     return toSql(async <T>(text: string, params: unknown[]) => {
       const res = await pool.query(text, params);
       return res.rows as T[];

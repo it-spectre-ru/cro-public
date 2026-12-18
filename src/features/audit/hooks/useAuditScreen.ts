@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import type { PredictResponse, ProReport, StepIndex } from "@/lib/predict-types";
 import { validateUrl } from "../utils";
 import { useAnalysisProgress } from "./useAnalysisProgress";
-import { PREDICTION_ERRORS } from "./constants";
+import { PREDICTION_ERRORS } from "@/i18n/prediction";
 import { useRestoreAudit } from "./useRestoreAudit";
 
 const EXAMPLE_CACHE_MS = 30 * 60 * 1000;

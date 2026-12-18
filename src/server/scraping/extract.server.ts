@@ -142,7 +142,7 @@ function absoluteHttps(base: string, raw: string | undefined): string | null {
   }
 }
 
-export function extractFeatures(page: PageCapture): FeatureVector {
+export function extractFeatures(page: PageCapture, renderedText?: string): FeatureVector {
   const $ = cheerio.load(page.html);
   const scriptSrcs = $("script[src]")
     .map((_, el) => $(el).attr("src") ?? "")
@@ -278,7 +278,7 @@ export function extractFeatures(page: PageCapture): FeatureVector {
     page.html.slice(0, 200_000),
   );
   const popupHint = /exit-intent|pop-?up|modal-dialog/i.test(page.html.slice(0, 200_000));
-  const thin = pageText.length < MIN_PAGE_TEXT_LENGTH;
+  const thin = (renderedText ?? pageText).length < MIN_PAGE_TEXT_LENGTH;
 
   const notes = [
     "LCP не измерялся: нет браузерного рендера. Есть только TTFB и время скачивания HTML. Не подставляй абсолютный CR из таблицы LCP как факт скорости.",
@@ -354,7 +354,7 @@ export function extractFeatures(page: PageCapture): FeatureVector {
       ai_phrase_hits: aiPhrases,
       generic_adjective_hits: genericAdjectives,
     },
-    text_excerpt: pageText,
+    text_excerpt: renderedText ?? pageText,
     thin_html: thin,
     lcp: "не наблюдаемо",
     text_contrast: "не наблюдаемо",

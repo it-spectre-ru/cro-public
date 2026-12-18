@@ -5,7 +5,7 @@ import { FETCH_BUDGET_MS, MAX_BYTES, MAX_REDIRECTS, USER_AGENT } from "../consta
 
 export class ScrapeError extends Error {
   constructor(
-    public code: "TARGET_SITE_UNREACHABLE" | "TARGET_SITE_BLOCKED" | "UNSUPPORTED_CONTENT" | "SSRF_BLOCKED" | "TOO_MANY_REDIRECTS" | "THIN_CONTENT",
+    public code: "INVALID_URL" | "TARGET_SITE_UNREACHABLE" | "TARGET_SITE_BLOCKED" | "UNSUPPORTED_CONTENT" | "SSRF_BLOCKED" | "TOO_MANY_REDIRECTS" | "THIN_CONTENT",
     message: string,
   ) {
     super(message);
@@ -108,7 +108,7 @@ function timeoutMessage(): string {
 
 function unreachable(cause: unknown): ScrapeError {
   if (cause instanceof ScrapeError) return cause;
-  if (cause instanceof SsrfError) return new ScrapeError("SSRF_BLOCKED", cause.message);
+  if (cause instanceof SsrfError) return new ScrapeError(cause.code, cause.message);
   if (cause instanceof Error && (cause.name === "TimeoutError" || cause.name === "AbortError")) {
     return new ScrapeError("TARGET_SITE_UNREACHABLE", timeoutMessage());
   }
