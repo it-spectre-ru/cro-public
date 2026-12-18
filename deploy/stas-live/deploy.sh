@@ -90,9 +90,8 @@ candidate=
 
 check_head
 cd "$work/source"
-# Deployment and systemd have separate environments. Never skip migrations
-# silently when the deployment user lacks access to production credentials.
-node --input-type=module -e 'import { requireProductionDatabase } from "./scripts/db-policy.mjs"; requireProductionDatabase(process.env)'
+# Apply the same temporary storage policy as the packaged server.
+node --import ./deploy/stas-live/temporary-db.mjs --input-type=module -e 'import { requireProductionDatabase } from "./scripts/db-policy.mjs"; requireProductionDatabase(process.env)'
 npm run db:migrate
 cd "$root"
 rm -rf "$release"
