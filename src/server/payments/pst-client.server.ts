@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Locale } from "../../i18n/constants.ts";
 import { env } from "../../lib/env.server.ts";
-import type { StoredAudit } from "../reports/audits.server.ts";
+import type { AuditHeader } from "../reports/audits.server.ts";
 import { PRO_AMOUNT_CENTS, PST_API_BASE_DEFAULT } from "../constants.ts";
 import { isAuditId } from "./payment-signature.ts";
 
@@ -30,7 +30,7 @@ export function pstConfig() {
 }
 
 function buildPstOrderPayload(
-  audit: StoredAudit,
+  audit: AuditHeader,
   email: string,
   locale: Locale,
 ): Record<string, unknown> {
@@ -73,7 +73,7 @@ export type Config = NonNullable<ReturnType<typeof pstConfig>>;
 
 export async function createPstOrder(
   config: Config,
-  audit: StoredAudit,
+  audit: AuditHeader,
   email: string,
   locale: Locale,
 ) {

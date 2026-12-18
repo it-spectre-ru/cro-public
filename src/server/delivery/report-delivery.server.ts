@@ -1,6 +1,6 @@
 import { sendMessage } from "./transport.server.ts";
 import { z } from "zod";
-import { getAudit } from "../reports/audits.server.ts";
+import { getAuditHeader, maintainAudits } from "../reports/audits.server.ts";
 import {
   beginDelivery,
   cancelReportReminder,
@@ -64,7 +64,7 @@ async function deliver(
     reminder: boolean;
   },
 ) {
-  const audit = await getAudit(input.auditId);
+  const audit = await getAuditHeader(input.auditId);
   if (!audit) return reply(404, { code: "REPORT_NOT_FOUND" });
   const wantsReminder = input.reminder && Boolean(config.cronSecret) && !audit.isPaid;
   const result = await beginDelivery({
@@ -141,10 +141,11 @@ export async function handleReportReminders(request: Request) {
   ) {
     return reply(401);
   }
+  await maintainAudits();
   const deliveries = await claimReportReminders();
   const results = await Promise.allSettled(
     deliveries.map(async (delivery) => {
-      const audit = await getAudit(delivery.audit_id);
+      const audit = await getAuditHeader(delivery.audit_id);
       if (!audit || audit.isPaid) return false;
       return sendMessage(config, delivery, new URL(audit.targetUrl).hostname, true);
     }),

@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { PRO_AMOUNT_CENTS } from "../constants.ts";
@@ -11,6 +12,9 @@ const id = "22222222-2222-4222-8222-222222222222";
 const merchant = "33333333-3333-4333-8333-333333333333";
 const orders: string[] = [];
 let locked = false;
+const fullAudit = mock.fn(async () => audit);
+const statusAudit = mock.fn(async () => audit);
+const markPaid = mock.fn(async (_notice: { paymentId: string }) => true);
 Object.assign(process.env, {
   PST_SECRET_KEY: "test",
   PST_MERCHANT_UUID: merchant,
@@ -18,7 +22,12 @@ Object.assign(process.env, {
 });
 mock.module("../reports/audits.server.ts", {
   namedExports: {
-    getAudit: async () => audit,
+    getAuditHeader: async () => audit,
+    getAudit: fullAudit,
+    getStatusAudit: statusAudit,
+    pstOrderBatches: async function* () {
+      for (let i = 0; i < orders.length; i += 5) yield orders.slice(i, i + 5);
+    },
     claimCheckout: async () => {
       if (locked) return false;
       locked = true;
@@ -30,7 +39,7 @@ mock.module("../reports/audits.server.ts", {
     recentPstOrders: async () => [...orders],
     savePstOrder: async (_: string, key: string) => Boolean(orders.unshift(key)),
     hasPstOrder: async () => true,
-    markAuditPaid: mock.fn(),
+    markAuditPaid: markPaid,
   },
 });
 mock.module("../reports/report-access.server.ts", {
@@ -122,6 +131,8 @@ test("polling is coalesced and refreshes after eight seconds", async (t) => {
   now += 8001;
   await poll();
   assert.equal(upstream.mock.callCount(), 2);
+  assert.equal(fullAudit.mock.callCount(), 0);
+  assert.equal(statusAudit.mock.callCount(), 3);
 });
 
 test("an expired invoice is replaced once, a competing lease blocks creation", async (t) => {
@@ -141,4 +152,33 @@ test("an expired invoice is replaced once, a competing lease blocks creation", a
   assert.equal(response.status, 200);
   assert.equal((await response.json()).order_uuid, fresh);
   assert.equal(orders[0], fresh);
+});
+
+test("signed webhook without UUID finds a completed order beyond the first five", async (t) => {
+  const history = Array.from({ length: 6 }, () => crypto.randomUUID());
+  orders.splice(0, orders.length, ...history);
+  const data = {
+    merchant_uuid: merchant,
+    status: "completed",
+    meta: { id: audit.id },
+    target_currency: "usdt",
+    amount: "19.000000",
+  };
+  const digest = createHmac("sha256", "test").update(JSON.stringify({ data })).digest("hex");
+  const key = process.env.PST_KEY_ID || "merchant";
+  const request = new Request("https://example.org", {
+    method: "POST",
+    body: JSON.stringify({ data, signatures: { [key]: "sha256=" + digest } }),
+  });
+  const upstream = t.mock.method(globalThis, "fetch", async (url: string) => {
+    const uuid = url.split("/").pop();
+    return Response.json({
+      data: { ...data, uuid, status: uuid === history[5] ? "completed" : "expired" },
+    });
+  });
+  const result = await handlePaymentWebhook(request);
+  assert.equal(result.status, 200);
+  assert.equal(upstream.mock.callCount(), 6);
+  assert.equal(markPaid.mock.callCount(), 1);
+  assert.equal(markPaid.mock.calls[0].arguments[0].paymentId, history[5]);
 });

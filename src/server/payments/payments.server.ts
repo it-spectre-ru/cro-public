@@ -6,18 +6,13 @@ import {
   getAudit,
   hasPstOrder,
   markAuditPaid,
-  recentPstOrders,
-  type StoredAudit,
+  pstOrderBatches,
+  getStatusAudit,
+  getAuditHeader,
+  type StatusAudit,
 } from "../reports/audits.server.ts";
 import { fetchPstOrder, pstConfig } from "./pst-client.server.ts";
-import {
-  hasPstSignatures,
-  isAuditId,
-  parsePstPublicOrderNotice,
-  verifyGenericSignature,
-  verifyPstSignatures,
-  verifyStripeSignature,
-} from "./payment-signature.ts";
+import { isAuditId, parsePstPublicOrderNotice, verifyPstSignatures } from "./payment-signature.ts";
 import { toProReport } from "../reports/pro-report.ts";
 import {
   downloadAuditReport,
@@ -26,9 +21,7 @@ import {
   reportDownloadUrl,
 } from "../reports/report-access.server.ts";
 
-export { hasPstSignatures, verifyGenericSignature, verifyPstSignatures, verifyStripeSignature };
-
-export function publicAudit(audit: StoredAudit): AuditStatus {
+export function publicAudit(audit: StatusAudit): AuditStatus {
   return {
     audit_id: audit.id,
     target_url: audit.targetUrl,
@@ -37,21 +30,6 @@ export function publicAudit(audit: StoredAudit): AuditStatus {
     pro_report: audit.isPaid ? toProReport(audit.publicReport, audit.gated) : null,
     download_url: audit.isPaid || freeReportDownloads() ? reportDownloadUrl(audit.id) : null,
   };
-}
-
-/**
- * Stripe checkout stub.
- * Stripe is intentionally disabled as a stub while PST.NET is the active gateway.
- */
-export function createStripeCheckoutStub(): Response {
-  return Response.json(
-    {
-      error: {
-        code: "PAYMENT_PROVIDER_STUB",
-      },
-    },
-    { status: 501 },
-  );
 }
 
 export async function handleCreateCheckout(request: Request): Promise<Response> {
@@ -77,7 +55,7 @@ export async function handleCreateCheckout(request: Request): Promise<Response> 
   if (!body || !isAuditId(auditId)) {
     return Response.json({ error: { code: "BAD_REQUEST" } }, { status: 400 });
   }
-  const audit = await getAudit(auditId);
+  const audit = await getAuditHeader(auditId);
   if (!audit) {
     return Response.json({ error: { code: "REPORT_NOT_FOUND" } }, { status: 404 });
   }
@@ -96,8 +74,8 @@ export async function handleCreateCheckout(request: Request): Promise<Response> 
     return Response.json({ status: "paid" }, { headers: { "cache-control": "no-store" } });
   }
 
-  if (body.provider === "stripe") {
-    return createStripeCheckoutStub();
+  if (body.provider !== undefined && body.provider !== "pst") {
+    return Response.json({ error: { code: "PAYMENT_PROVIDER_UNSUPPORTED" } }, { status: 501 });
   }
 
   const config = pstConfig();
@@ -113,12 +91,7 @@ export async function handleCreateCheckout(request: Request): Promise<Response> 
   }
 
   try {
-    const result = await checkout(
-      config,
-      audit,
-      email,
-      resolveLocale(body.lang ?? audit.publicReport.locale),
-    );
+    const result = await checkout(config, audit, email, resolveLocale(body.lang ?? audit.locale));
     if (!result)
       return Response.json(
         { error: { code: "CHECKOUT_IN_PROGRESS" } },
@@ -192,18 +165,19 @@ export async function handlePaymentWebhook(request: Request): Promise<Response> 
   }
 
   // Some signed notifications omit the order UUID. Confirm against a locally stored PST order.
-  const audit = await getAudit(parsed.notice.auditId);
+  const audit = await getAuditHeader(parsed.notice.auditId);
   if (audit?.isPaid) return Response.json({ received: true, applied: false });
-  const orders = await recentPstOrders(parsed.notice.auditId);
-  if (orders.length === 0) {
-    return Response.json({ error: { code: "PAYMENT_ORDER_MISMATCH" } }, { status: 404 });
+  let found = false;
+  for await (const orders of pstOrderBatches(parsed.notice.auditId)) {
+    found = true;
+    const results = await Promise.allSettled(
+      orders.map((orderId) => checkPstOrder(parsed.notice.auditId, orderId, config)),
+    );
+    if (results.some((result) => result.status === "fulfilled" && result.value?.confirmed)) {
+      return Response.json({ received: true, applied: true });
+    }
   }
-  const results = await Promise.allSettled(
-    orders.map((orderId) => checkPstOrder(parsed.notice.auditId, orderId, config)),
-  );
-  if (results.some((result) => result.status === "fulfilled" && result.value?.confirmed)) {
-    return Response.json({ received: true, applied: true });
-  }
+  if (!found) return Response.json({ error: { code: "PAYMENT_ORDER_MISMATCH" } }, { status: 404 });
   return Response.json({ error: { code: "PAYMENT_CONFIRMATION_PENDING" } }, { status: 503 });
 }
 
@@ -232,33 +206,28 @@ export async function handleAuditStatus(
   if (!isAuditId(auditId)) {
     return Response.json({ error: { code: "BAD_REQUEST" } }, { status: 400, headers });
   }
-  let audit = await getAudit(auditId);
-  if (!audit) {
-    return Response.json({ error: { code: "REPORT_NOT_FOUND" } }, { status: 404, headers });
-  }
   if (query.get("download") === "1") {
+    const audit = await getAudit(auditId);
+    if (!audit)
+      return Response.json({ error: { code: "REPORT_NOT_FOUND" } }, { status: 404, headers });
     return downloadAuditReport(audit, query.get("lang"), query.get("format") === "html");
   }
 
   const orderId = query.get("order_id");
   const config = paymentsEnabled() ? pstConfig() : null;
   let pstStatus: string | null = null;
-  if (
-    !audit.isPaid &&
-    config &&
-    orderId &&
-    isAuditId(orderId) &&
-    (await hasPstOrder(auditId, orderId))
-  ) {
+  if (config && orderId && isAuditId(orderId) && (await hasPstOrder(auditId, orderId, true))) {
     try {
       const result = await pollOrder(auditId, orderId, config);
       pstStatus = result?.status ?? null;
-      if (result?.confirmed) audit = (await getAudit(auditId)) ?? audit;
     } catch (error) {
       console.error("[payment] pst status sync failed", error);
     }
   }
 
+  const audit = await getStatusAudit(auditId);
+  if (!audit)
+    return Response.json({ error: { code: "REPORT_NOT_FOUND" } }, { status: 404, headers });
   return Response.json(
     { ...publicAudit(audit), ...(pstStatus ? { order_status: pstStatus } : {}) },
     { headers },

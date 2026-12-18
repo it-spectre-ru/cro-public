@@ -1,5 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { PRO_AMOUNT_CENTS, PST_ACCEPTED_CURRENCIES, PST_SIGNATURE_VALUE, UUID } from "../constants.ts";
+import {
+  PRO_AMOUNT_CENTS,
+  PST_ACCEPTED_CURRENCIES,
+  PST_SIGNATURE_VALUE,
+  UUID,
+} from "../constants.ts";
 
 export function isAuditId(value: string): boolean {
   return UUID.test(value);
@@ -34,15 +39,6 @@ function sortKeysDeep(value: unknown): unknown {
   return sorted;
 }
 
-export function hasPstSignatures(rawBody: string): boolean {
-  try {
-    const parsed: unknown = JSON.parse(rawBody);
-    return isPlainRecord(parsed) && isPlainRecord(parsed.signatures);
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Verifies PST.NET webhook HMAC-SHA256 signatures embedded in the JSON payload:
  * {
@@ -55,7 +51,11 @@ export function hasPstSignatures(rawBody: string): boolean {
  * Supports both unescaped JSON and PHP json_encode()-style escaped forward slashes (`\/`),
  * in original or canonical sorted key order, across one or more candidate API secrets.
  */
-export function verifyPstSignatures(rawBody: string, secretOrSecrets: string | string[], keyId?: string): boolean {
+export function verifyPstSignatures(
+  rawBody: string,
+  secretOrSecrets: string | string[],
+  keyId?: string,
+): boolean {
   const secrets = (Array.isArray(secretOrSecrets) ? secretOrSecrets : [secretOrSecrets])
     .map((s) => s.trim())
     .filter(Boolean);
@@ -71,7 +71,7 @@ export function verifyPstSignatures(rawBody: string, secretOrSecrets: string | s
 
   const signatures = parsed.signatures;
   const entries = keyId
-    ? keyId in signatures
+    ? Object.hasOwn(signatures, keyId)
       ? [[keyId, signatures[keyId]] as const]
       : []
     : Object.entries(signatures);
@@ -114,25 +114,6 @@ export function verifyPstSignatures(rawBody: string, secretOrSecrets: string | s
   return false;
 }
 
-export function verifyGenericSignature(rawBody: string, header: string | null, secret: string): boolean {
-  if (!header) return false;
-  const given = header.trim().toLowerCase().replace(/^sha256=/, "");
-  return safeEqual(given, hmacHex(secret, rawBody));
-}
-
-/** Stripe signature verifier (kept as stub/legacy helper; active gateway is PST). */
-export function verifyStripeSignature(rawBody: string, header: string | null, secret: string, now = Date.now()): boolean {
-  if (!header) return false;
-  const parts = header.split(",").map((part) => part.trim());
-  const timestamp = parts.find((part) => part.startsWith("t="))?.slice(2);
-  const signatures = parts.filter((part) => part.startsWith("v1=")).map((part) => part.slice(3));
-  if (!timestamp || signatures.length === 0) return false;
-  const seconds = Number(timestamp);
-  if (!Number.isFinite(seconds) || Math.abs(now / 1000 - seconds) > 300) return false;
-  const expected = hmacHex(secret, `${timestamp}.${rawBody}`);
-  return signatures.some((signature) => safeEqual(signature, expected));
-}
-
 export type PaidNotice = {
   eventId: string;
   auditId: string;
@@ -144,28 +125,24 @@ export type PaidNotice = {
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
 function asString(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-function parseAmountCents(value: unknown): number {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return value === 19 ? 1900 : Math.round(value);
-  }
-  if (typeof value === "string" && value.trim()) {
-    const parsed = Number(value.trim());
-    if (Number.isFinite(parsed)) {
-      return Math.round(parsed * 100);
-    }
-  }
-  return Number.NaN;
-}
-
-function moneyOk(amountCents: number, currency: string): boolean {
-  return amountCents === PRO_AMOUNT_CENTS && PST_ACCEPTED_CURRENCIES.has(currency.toLowerCase());
+// PST can pad the fractional part to eight places. Match decimal digits
+// without rounding fractions of a cent into the expected price.
+function matchesProPrice(value: unknown): boolean {
+  const amount = typeof value === "number" ? String(value) : asString(value);
+  if (!amount || !/^\d+(?:\.\d{1,8})?$/.test(amount)) return false;
+  const [whole, fraction = ""] = amount.split(".");
+  if (/[1-9]/.test(fraction.slice(2))) return false;
+  const cents = whole + fraction.slice(0, 2).padEnd(2, "0");
+  return cents.replace(/^0+(?=\d)/, "") === String(PRO_AMOUNT_CENTS);
 }
 
 /**
@@ -177,23 +154,19 @@ export function parsePstPublicOrderNotice(
   fallbackOrderUuid?: string,
 ): { notice: PaidNotice } | { error: string } | { ignore: true } {
   const status = asString(order.status)?.toLowerCase();
-  if (!status) return { error: "В заказе PST отсутствует статус." };
+  if (!status) return { error: "PST_STATUS_MISSING" };
   if (status !== "completed") return { ignore: true };
 
   const meta = asRecord(order.meta);
   const auditId = asString(meta?.id) ?? asString(order.order_id);
   if (!auditId || !isAuditId(auditId)) {
-    return { error: "В заказе PST не найден корректный audit_id (meta.id)." };
+    return { error: "PST_AUDIT_INVALID" };
   }
 
   const tx = asRecord(order.transaction);
   const currency = asString(order.target_currency) ?? "";
-  const amount = typeof order.amount === "number" ? String(order.amount) : asString(order.amount);
-  const amountCents = amount && /^\d+(?:\.\d{1,2})?$/.test(amount)
-    ? Math.round(Number(amount) * 100)
-    : Number.NaN;
-  if (!moneyOk(amountCents, currency)) {
-    return { error: "Сумма или валюта платежа PST не совпадает с Pro-аудитом." };
+  if (!matchesProPrice(order.amount) || !PST_ACCEPTED_CURRENCIES.has(currency.toLowerCase())) {
+    return { error: "PST_AMOUNT_OR_CURRENCY_MISMATCH" };
   }
 
   const txHash = asString(tx?.hash);
@@ -208,79 +181,10 @@ export function parsePstPublicOrderNotice(
       eventId,
       auditId,
       paymentId,
-      amountCents,
+      amountCents: PRO_AMOUNT_CENTS,
       currency: currency.toLowerCase(),
       email,
       transactionId: txHash,
-    },
-  };
-}
-
-export function readPaidNotice(rawBody: string): { notice: PaidNotice } | { error: string } | { ignore: true } {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(rawBody);
-  } catch {
-    return { error: "Тело вебхука не JSON." };
-  }
-  const body = asRecord(parsed);
-  if (!body) return { error: "Тело вебхука не объект." };
-
-  // 1. PST.NET Crypto Merchant webhook: { data: CryptoMerchantPublicOrder, signatures: { ... } }
-  const pstData = asRecord(body.data);
-  if (pstData && typeof pstData.status === "string") {
-    return parsePstPublicOrderNotice(pstData);
-  }
-
-  // 2. Stripe legacy/stub format
-  const stripeType = asString(body.type);
-  if (stripeType) {
-    if (stripeType !== "checkout.session.completed") return { ignore: true };
-    const data = asRecord(body.data);
-    const session = asRecord(data?.object);
-    if (!session) return { error: "В событии нет сессии оплаты." };
-    if (asString(session.payment_status) !== "paid") return { ignore: true };
-    const metadata = asRecord(session.metadata);
-    const auditId = asString(metadata?.audit_id) ?? asString(session.client_reference_id);
-    const amount = typeof session.amount_total === "number" ? session.amount_total : Number.NaN;
-    const currency = asString(session.currency) ?? "";
-    if (!auditId || !isAuditId(auditId)) return { error: "В оплате нет audit_id." };
-    if (!moneyOk(amount, currency)) return { error: "Сумма платежа не совпадает с Pro-аудитом." };
-    const eventId = asString(body.id);
-    const paymentId = asString(session.id);
-    if (!eventId || !paymentId) return { error: "В событии нет идентификатора." };
-    const details = asRecord(session.customer_details);
-    return {
-      notice: {
-        eventId,
-        auditId,
-        paymentId,
-        amountCents: amount,
-        currency: currency.toLowerCase(),
-        email: asString(details?.email) ?? asString(session.customer_email),
-        transactionId: asString(session.payment_intent),
-      },
-    };
-  }
-
-  // 3. Generic webhook format
-  const event = asString(body.event);
-  if (event !== "payment.success" && event !== "payment.succeeded") return { ignore: true };
-  const auditId = asString(body.audit_id);
-  const paymentId = asString(body.payment_id) ?? asString(body.transaction_id);
-  const currency = asString(body.currency) ?? "";
-  const amountCents = parseAmountCents(body.amount);
-  if (!auditId || !isAuditId(auditId) || !paymentId) return { error: "В оплате нет audit_id или payment_id." };
-  if (!moneyOk(amountCents, currency)) return { error: "Сумма платежа не совпадает с Pro-аудитом." };
-  return {
-    notice: {
-      eventId: asString(body.event_id) ?? paymentId,
-      auditId,
-      paymentId,
-      amountCents,
-      currency: currency.toLowerCase(),
-      email: asString(body.email) ?? asString(body.customer_email),
-      transactionId: asString(body.transaction_id),
     },
   };
 }

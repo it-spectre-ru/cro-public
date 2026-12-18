@@ -3,19 +3,19 @@ import {
   releaseCheckout,
   recentPstOrders,
   savePstOrder,
-  getAudit,
+  getAuditHeader,
   markAuditPaid,
-  type StoredAudit,
+  type AuditHeader,
 } from "../reports/audits.server.ts";
 import type { Locale } from "../../i18n/constants.ts";
 import { createPstOrder, fetchPstOrder, paymentDetails, type Config } from "./pst-client.server.ts";
 import { parsePstPublicOrderNotice } from "./payment-signature.ts";
 
 const terminal = new Set(["expired", "failed", "cancelled", "canceled"]);
-async function prepare(config: Config, audit: StoredAudit, email: string, locale: Locale) {
+async function prepare(config: Config, audit: AuditHeader, email: string, locale: Locale) {
   const token = crypto.randomUUID();
   if (!(await claimCheckout(audit.id, token))) {
-    return (await getAudit(audit.id))?.isPaid ? { status: "paid" } : null;
+    return (await getAuditHeader(audit.id))?.isPaid ? { status: "paid" } : null;
   }
   try {
     for (const id of await recentPstOrders(audit.id)) {
@@ -39,7 +39,7 @@ async function prepare(config: Config, audit: StoredAudit, email: string, locale
         )
           throw new Error("Invalid completed order");
         await markAuditPaid(result.notice);
-        if (!(await getAudit(audit.id))?.isPaid) throw new Error("Unconfirmed order");
+        if (!(await getAuditHeader(audit.id))?.isPaid) throw new Error("Unconfirmed order");
         return { status: "paid" };
       }
       if (typeof order.expires_at === "string" && Date.parse(order.expires_at) <= Date.now())
@@ -47,7 +47,7 @@ async function prepare(config: Config, audit: StoredAudit, email: string, locale
       return invoice(config, audit.id, id, status, order);
     }
     // A webhook may have settled the audit while checking old invoices.
-    if ((await getAudit(audit.id))?.isPaid) return { status: "paid" };
+    if ((await getAuditHeader(audit.id))?.isPaid) return { status: "paid" };
     const created = await createPstOrder(config, audit, email, locale);
     if (!created.id || !(await savePstOrder(audit.id, created.id)))
       throw new Error("PST order creation failed");
@@ -82,7 +82,7 @@ async function invoice(
 }
 
 const inflight = new Map<string, ReturnType<typeof prepare>>();
-export function checkout(config: Config, audit: StoredAudit, email: string, locale: Locale) {
+export function checkout(config: Config, audit: AuditHeader, email: string, locale: Locale) {
   const current = inflight.get(audit.id);
   if (current) return current;
   const job = prepare(config, audit, email, locale).finally(() => inflight.delete(audit.id));

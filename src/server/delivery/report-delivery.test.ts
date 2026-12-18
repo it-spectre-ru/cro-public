@@ -21,7 +21,8 @@ const beginDelivery = mock.fn(async (input: { ciphertext: string; wants_reminder
 }));
 mock.module("../reports/audits.server.ts", {
   namedExports: {
-    getAudit: async () => ({ targetUrl: "https://shop.example.org/", isPaid: paid }),
+    maintainAudits: mock.fn(),
+    getAuditHeader: async () => ({ targetUrl: "https://shop.example.org/", isPaid: paid }),
   },
 });
 mock.module("./report-deliveries.server.ts", {
