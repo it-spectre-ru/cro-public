@@ -9,6 +9,8 @@ if ((process.env.NITRO_PRESET?.trim() || "node-server") === "node-server") {
   await copyFile("scripts/db-policy.mjs", ".output/server/db-policy.mjs");
   const live = process.env.NITRO_APP_BASE_URL === "/stas/";
   if (live) {
+    const { writeEmptyPgliteTemplate } = await import("./pglite-template.mjs");
+    await writeEmptyPgliteTemplate(".output/server/empty-pglite.tar.gz");
     await copyFile("deploy/stas-live/temporary-db.mjs", ".output/server/temporary-db.mjs");
   }
   const guard =

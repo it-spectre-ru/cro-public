@@ -105,7 +105,14 @@ async function createPgliteSql(): Promise<Sql> {
   globalRef.__pgliteInstance__ ??= (async () => {
     console.warn("[db] DATABASE_URL is unset. Using in-memory PGlite. Data is lost on restart.");
     const { PGlite } = await import("@electric-sql/pglite");
+    const template = process.env.STAS_PGLITE_TEMPLATE;
+    let loadDataDir: Blob | undefined;
+    if (template) {
+      const { readFile } = await import("node:fs/promises");
+      loadDataDir = new Blob([await readFile(template)]);
+    }
     const pg = new PGlite({
+      loadDataDir,
       parsers: {
         [OID_INT8]: Number,
         [OID_DATE]: identity,
@@ -113,6 +120,19 @@ async function createPgliteSql(): Promise<Sql> {
       },
     });
     await pg.waitReady;
+    if (template) {
+      // Nitro drains HTTP requests on shutdown. PGlite's recurring timers can
+      // keep the candidate alive afterwards, blocking the deployer's wait.
+      const drainSeconds = Number.parseInt(process.env.SERVER_SHUTDOWN_TIMEOUT ?? "", 10) || 5;
+      const closeAfterDrain = () => {
+        setTimeout(() => {
+          void pg.close().catch((error) => console.error("[db] PGlite shutdown failed", error));
+        }, drainSeconds * 1000).unref();
+      };
+      for (const signal of ["SIGTERM", "SIGINT"] as const) {
+        if (process.listenerCount(signal)) process.once(signal, closeAfterDrain);
+      }
+    }
     await pg.exec(
       "create table if not exists _migrations (name text primary key, applied_at timestamptz not null default now())",
     );
