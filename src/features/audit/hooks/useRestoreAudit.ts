@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import type { AuditStatus, PredictResponse, ProReport } from "@/lib/predict-types";
 import { PAYMENT_RESTORE_ATTEMPTS, PAYMENT_RESTORE_INTERVAL_MS } from "./constants";
 
@@ -56,6 +57,33 @@ export function useRestoreAudit(onRestore: RestoreAudit) {
   const [confirming, setConfirming] = useState(false);
   const [payNote, setPayNote] = useState<"paymentPending" | "paymentCancelled" | "savedReportUnavailable" | null>(null);
 
+  const pending = useRef<AbortController | null>(null);
+  const navigate = useNavigate({ from: "/" });
+  const hasAuditParams = useSearch({
+    from: "/",
+    select: (s) => s.audit_id !== undefined || s.payment !== undefined || s.order_id !== undefined,
+  });
+
+  const clearRestoration = useCallback(() => {
+    pending.current?.abort();
+    pending.current = null;
+    setConfirming(false);
+    setPayNote(null);
+    if (hasAuditParams) {
+      void navigate({
+        search: (prev) => ({
+          ...prev,
+          audit_id: undefined,
+          payment: undefined,
+          order_id: undefined,
+        }),
+        hash: true,
+        replace: true,
+        resetScroll: false,
+      });
+    }
+  }, [hasAuditParams, navigate]);
+
   const restoreAuditFromUrl = useCallback(
     async (signal: AbortSignal) => {
       const params = new URLSearchParams(window.location.search);
@@ -89,11 +117,12 @@ export function useRestoreAudit(onRestore: RestoreAudit) {
   useEffect(
     function restoreAuditOnMount() {
       const controller = new AbortController();
+      pending.current = controller;
       void restoreAuditFromUrl(controller.signal);
       return () => controller.abort();
     },
     [restoreAuditFromUrl],
   );
 
-  return { confirming, payNote: payNote ? t(payNote) : null };
+  return { confirming, clearRestoration, payNote: payNote ? t(payNote) : null };
 }

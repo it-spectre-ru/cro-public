@@ -23,13 +23,8 @@ const inflight = new Map<string, Flight>();
 const hits = new Map<string, number[]>();
 
 function cacheKey(url: string): string {
-  const parsed = new URL(url);
-  parsed.hash = "";
-  parsed.hostname = parsed.hostname.toLowerCase();
-  if (parsed.pathname !== "/" && parsed.pathname.endsWith("/")) {
-    parsed.pathname = parsed.pathname.slice(0, -1);
-  }
-  return parsed.toString();
+  // The rendered page can depend on both a trailing slash and a hash route.
+  return new URL(url).href;
 }
 
 function allow(ip: string): boolean {

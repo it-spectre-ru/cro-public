@@ -95,7 +95,7 @@ export function useAuditScreen() {
     },
     [],
   );
-  const { confirming, payNote } = useRestoreAudit(showAudit);
+  const { confirming, payNote, clearRestoration } = useRestoreAudit(showAudit);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -118,6 +118,7 @@ export function useAuditScreen() {
     const problem = validateUrl(value);
     setClientError(problem);
     if (problem) return;
+    clearRestoration();
     metrics.start(niche);
     const trimmedUrl = value.trim();
     const cacheKey = isExample ? `${locale}:${trimmedUrl}` : null;
@@ -183,12 +184,13 @@ export function useAuditScreen() {
   }
 
   const reset = useCallback(() => {
+    clearRestoration();
     setPhase("idle");
     setReport(null);
     setPro(null);
     setClientError(null);
     scheduleFocus(() => inputRef.current, 30);
-  }, [scheduleFocus]);
+  }, [clearRestoration, scheduleFocus]);
 
   const errorCode = !report?.public_report ? report?.error?.code : undefined;
   const errorKey =

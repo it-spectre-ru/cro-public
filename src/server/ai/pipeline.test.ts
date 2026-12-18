@@ -36,7 +36,7 @@ test("rejects local and invalid URLs before analysis or storage", async () => {
 
 test("reuses analysis, preserves locale boundaries and stores separate report IDs", async () => {
   const results = await Promise.all(
-    [url, url + "/#top"].map((u) => runPrediction(u, "one", undefined, "ru")),
+    [url, "https://1.1.1.1:443/shop"].map((u) => runPrediction(u, "one", undefined, "ru")),
   );
   assert.equal(calls, 1);
   assert.ok(results[0].report_id);
@@ -48,6 +48,17 @@ test("reuses analysis, preserves locale boundaries and stores separate report ID
   await runPrediction(url, "one", undefined, "en");
   assert.equal(calls, 2);
   assert.equal(saveAudit.mock.callCount(), 4);
+});
+
+test("distinct paths and hash routes never share pending or cached analyses", async () => {
+  const before = calls;
+  const base = url + "-routes";
+  const urls = [base, base + "/", base + "/#/pricing", base + "/#/contacts"];
+  const run = (target: string) => runPrediction(target, "routes");
+  await Promise.all(urls.map(run));
+  assert.equal(calls, before + urls.length);
+  for (const target of urls) assert.ok((await run(target)).report_id);
+  assert.equal(calls, before + urls.length);
 });
 
 test("failed persistence never returns an unbacked report ID", async (t) => {
