@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ExampleReportRouteImport } from './routes/example-report'
 import { Route as MethodologyRouteImport } from './routes/methodology'
 import { Route as PstVerifyWi3Tk2ZRWoLOnCtTDottxtRouteImport } from './routes/pst-verify-Wi3Tk2ZRWoLOnCtT[.]txt'
+import { Route as ApiV1MetricsRouteImport } from './routes/api/v1/metrics'
 import { Route as ApiV1PredictRouteImport } from './routes/api/v1/predict'
 import { Route as ApiV1UnlockRouteImport } from './routes/api/v1/unlock'
 import { Route as ApiV1AuditsAuditIdRouteImport } from './routes/api/v1/audits/$auditId'
@@ -44,6 +45,11 @@ const PstVerifyWi3Tk2ZRWoLOnCtTDottxtRoute =
     path: '/pst-verify-Wi3Tk2ZRWoLOnCtT.txt',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1MetricsRoute = ApiV1MetricsRouteImport.update({
+  id: '/api/v1/metrics',
+  path: '/api/v1/metrics',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1PredictRoute = ApiV1PredictRouteImport.update({
   id: '/api/v1/predict',
   path: '/api/v1/predict',
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/example-report': typeof ExampleReportRoute
   '/methodology': typeof MethodologyRoute
   '/pst-verify-Wi3Tk2ZRWoLOnCtT.txt': typeof PstVerifyWi3Tk2ZRWoLOnCtTDottxtRoute
+  '/api/v1/metrics': typeof ApiV1MetricsRoute
   '/api/v1/predict': typeof ApiV1PredictRoute
   '/api/v1/unlock': typeof ApiV1UnlockRoute
   '/api/v1/audits/$auditId': typeof ApiV1AuditsAuditIdRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByTo {
   '/example-report': typeof ExampleReportRoute
   '/methodology': typeof MethodologyRoute
   '/pst-verify-Wi3Tk2ZRWoLOnCtT.txt': typeof PstVerifyWi3Tk2ZRWoLOnCtTDottxtRoute
+  '/api/v1/metrics': typeof ApiV1MetricsRoute
   '/api/v1/predict': typeof ApiV1PredictRoute
   '/api/v1/unlock': typeof ApiV1UnlockRoute
   '/api/v1/audits/$auditId': typeof ApiV1AuditsAuditIdRoute
@@ -131,6 +139,7 @@ export interface FileRoutesById {
   '/example-report': typeof ExampleReportRoute
   '/methodology': typeof MethodologyRoute
   '/pst-verify-Wi3Tk2ZRWoLOnCtT.txt': typeof PstVerifyWi3Tk2ZRWoLOnCtTDottxtRoute
+  '/api/v1/metrics': typeof ApiV1MetricsRoute
   '/api/v1/predict': typeof ApiV1PredictRoute
   '/api/v1/unlock': typeof ApiV1UnlockRoute
   '/api/v1/audits/$auditId': typeof ApiV1AuditsAuditIdRoute
@@ -148,6 +157,7 @@ export interface FileRouteTypes {
     | '/example-report'
     | '/methodology'
     | '/pst-verify-Wi3Tk2ZRWoLOnCtT.txt'
+    | '/api/v1/metrics'
     | '/api/v1/predict'
     | '/api/v1/unlock'
     | '/api/v1/audits/$auditId'
@@ -163,6 +173,7 @@ export interface FileRouteTypes {
     | '/example-report'
     | '/methodology'
     | '/pst-verify-Wi3Tk2ZRWoLOnCtT.txt'
+    | '/api/v1/metrics'
     | '/api/v1/predict'
     | '/api/v1/unlock'
     | '/api/v1/audits/$auditId'
@@ -178,6 +189,7 @@ export interface FileRouteTypes {
     | '/example-report'
     | '/methodology'
     | '/pst-verify-Wi3Tk2ZRWoLOnCtT.txt'
+    | '/api/v1/metrics'
     | '/api/v1/predict'
     | '/api/v1/unlock'
     | '/api/v1/audits/$auditId'
@@ -194,6 +206,7 @@ export interface RootRouteChildren {
   ExampleReportRoute: typeof ExampleReportRoute
   MethodologyRoute: typeof MethodologyRoute
   PstVerifyWi3Tk2ZRWoLOnCtTDottxtRoute: typeof PstVerifyWi3Tk2ZRWoLOnCtTDottxtRoute
+  ApiV1MetricsRoute: typeof ApiV1MetricsRoute
   ApiV1PredictRoute: typeof ApiV1PredictRoute
   ApiV1UnlockRoute: typeof ApiV1UnlockRoute
   ApiV1AuditsAuditIdRoute: typeof ApiV1AuditsAuditIdRoute
@@ -233,6 +246,13 @@ declare module '@tanstack/react-router' {
       path: '/pst-verify-Wi3Tk2ZRWoLOnCtT.txt'
       fullPath: '/pst-verify-Wi3Tk2ZRWoLOnCtT.txt'
       preLoaderRoute: typeof PstVerifyWi3Tk2ZRWoLOnCtTDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/metrics': {
+      id: '/api/v1/metrics'
+      path: '/api/v1/metrics'
+      fullPath: '/api/v1/metrics'
+      preLoaderRoute: typeof ApiV1MetricsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/predict': {
@@ -306,6 +326,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExampleReportRoute: ExampleReportRoute,
   MethodologyRoute: MethodologyRoute,
   PstVerifyWi3Tk2ZRWoLOnCtTDottxtRoute: PstVerifyWi3Tk2ZRWoLOnCtTDottxtRoute,
+  ApiV1MetricsRoute: ApiV1MetricsRoute,
   ApiV1PredictRoute: ApiV1PredictRoute,
   ApiV1UnlockRoute: ApiV1UnlockRoute,
   ApiV1AuditsAuditIdRoute: ApiV1AuditsAuditIdRoute,

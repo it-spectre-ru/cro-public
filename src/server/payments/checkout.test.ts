@@ -40,6 +40,7 @@ mock.module("../reports/audits.server.ts", {
     savePstOrder: async (_: string, key: string) => Boolean(orders.unshift(key)),
     hasPstOrder: async () => true,
     markAuditPaid: markPaid,
+    confirmWebhookMetrics: mock.fn(),
   },
 });
 mock.module("../reports/report-access.server.ts", {

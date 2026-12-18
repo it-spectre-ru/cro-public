@@ -1,4 +1,6 @@
+import { smallJson } from "../small-json.server.ts";
 import { sendMessage } from "./transport.server.ts";
+import { record, traceId } from "../metrics.server.ts";
 import { z } from "zod";
 import { getAuditHeader, maintainAudits } from "../reports/audits.server.ts";
 import {
@@ -32,28 +34,6 @@ function reply(status: number, body: Record<string, unknown> = {}) {
   return Response.json(body, { status, headers: noStore });
 }
 
-async function smallJson(request: Request) {
-  if (!request.headers.get("content-type")?.startsWith("application/json") || !request.body)
-    return null;
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  let bytes = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) return JSON.parse(text + decoder.decode()) as unknown;
-      bytes += value.byteLength;
-      if (bytes > 16_384) return null;
-      text += decoder.decode(value, { stream: true });
-    }
-  } catch {
-    return null;
-  } finally {
-    void reader.cancel().catch(() => undefined);
-  }
-}
-
 async function deliver(
   config: DeliveryConfig,
   input: {
@@ -83,6 +63,11 @@ async function deliver(
     const host = new URL(audit.targetUrl).hostname;
     if (await sendMessage(config, delivery, host, false)) {
       const reminder = await completeDelivery(delivery, delivery.wants_reminder && !audit.isPaid);
+      record("report_delivered", {
+        trace_id: traceId(delivery.audit_id),
+        channel: delivery.channel,
+        reminder,
+      });
       return reply(200, { reminder });
     }
   } catch {
@@ -147,7 +132,13 @@ export async function handleReportReminders(request: Request) {
     deliveries.map(async (delivery) => {
       const audit = await getAuditHeader(delivery.audit_id);
       if (!audit || audit.isPaid) return false;
-      return sendMessage(config, delivery, new URL(audit.targetUrl).hostname, true);
+      const sent = await sendMessage(config, delivery, new URL(audit.targetUrl).hostname, true);
+      if (sent)
+        record("reminder_sent", {
+          trace_id: traceId(delivery.audit_id),
+          channel: delivery.channel,
+        });
+      return sent;
     }),
   );
   const sent = results.filter((result) => result.status === "fulfilled" && result.value).length;

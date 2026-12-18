@@ -15,6 +15,7 @@ const {
   getStatusAudit,
   saveAudit,
   markAuditPaid,
+  confirmWebhookMetrics,
   savePstOrder,
   hasPstOrder,
   pstOrderBatches,
@@ -55,7 +56,14 @@ test("unpaid status omits gated data and a repeated save cannot overwrite paid c
     email: null,
     transactionId: null,
   };
+  assert.equal(await confirmWebhookMetrics(id, order), null);
   assert.ok(await markAuditPaid(notice));
+  assert.equal(await confirmWebhookMetrics(id, crypto.randomUUID()), null);
+  const claims = await Promise.all([
+    confirmWebhookMetrics(id, order),
+    confirmWebhookMetrics(id, null),
+  ]);
+  assert.equal(claims.filter(Number.isFinite).length, 1);
   assert.equal(await markAuditPaid(notice), false);
   assert.equal(await hasPstOrder(id, order, true), false);
   assert.ok(await hasPstOrder(id, order));
@@ -107,4 +115,88 @@ test("cleanup only removes stale unpaid audits without payment or delivery activ
   assert.equal(await getAuditHeader("stale"), null);
   for (const id of ["paid", "order", "lease", "event", "delivery", "fresh"])
     assert.ok(await getAuditHeader(id), id);
+});
+
+test("predict → preview → PST checkout → signed webhook → persistent paid access", async (t) => {
+  const { createHmac } = await import("node:crypto");
+  const merchant = crypto.randomUUID();
+  const order = crypto.randomUUID();
+  Object.assign(process.env, {
+    VITE_AUDIT_METRICS: "true",
+    PST_SECRET_KEY: "test",
+    PST_MERCHANT_UUID: merchant,
+    PST_API_BASE_URL: "https://example.org",
+    PST_KEY_ID: "test",
+  });
+  t.mock.module("./report-access.server.ts", {
+    namedExports: {
+      freeReportDownloads: () => false,
+      paymentsEnabled: () => true,
+      reportDownloadUrl: () => "download",
+      downloadAuditReport: mock.fn(),
+    },
+  });
+  t.mock.module("../ai/analyze.server.ts", {
+    namedExports: {
+      analyze: async () => ({
+        response: { public_report: { locale: "en", readiness_score: 60 }, error: null },
+        gated: { fixes: [], antipatterns: [], extended: { screens: [{}, {}] } },
+      }),
+    },
+  });
+  const { handlePredictRequest } = await import("../ai/predict-route.server.ts");
+  const { handlePaymentWebhook, handleCreateCheckout, handleAuditStatus } =
+    await import("../payments/payments.server.ts");
+  const logs: string[] = [];
+  t.mock.method(console, "info", (line: string) => logs.push(line));
+  const post = (body: unknown) =>
+    new Request("https://example.org", { method: "POST", body: JSON.stringify(body) });
+  const predict = async () =>
+    (await handlePredictRequest(post({ url: "https://1.1.1.1", lang: "en" }))).json();
+  const first = await predict();
+  assert.equal(first.public_report.readiness_score, 60);
+  assert.equal(first.metrics.forecast_cache_hit, false);
+  const cached = await predict();
+  assert.equal(cached.metrics.forecast_cache_hit, true);
+  assert.equal(cached.metrics.html_cache_hit, false);
+  assert.notEqual(cached.trace_id, first.trace_id);
+  const id = first.report_id;
+  const status = async (auditId = id) =>
+    (await handleAuditStatus(auditId, new URLSearchParams())).json();
+  assert.equal((await status()).pro_report, null);
+  const data = {
+    merchant_uuid: merchant,
+    uuid: order,
+    meta: { id },
+    status: "completed",
+    amount: "19.00",
+    target_currency: "usdt",
+  };
+  const notify = () => {
+    const mac = createHmac("sha256", "test").update(JSON.stringify({ data })).digest("hex");
+    return handlePaymentWebhook(post({ data, signatures: { test: "sha256=" + mac } }));
+  };
+  assert.equal((await notify()).status, 404);
+  t.mock.method(globalThis, "fetch", async (url: string) =>
+    url.endsWith("/payment-variants")
+      ? Response.json([
+          { chain: "tron", currency: "USDT", deposit_address: "address", amount: "19.0" },
+        ])
+      : Response.json({ data: { ...data, status: "pending" } }),
+  );
+  const invoice = await handleCreateCheckout(post({ audit_id: id, lang: "en" }));
+  assert.equal((await invoice.json()).order_uuid, order);
+  assert.equal((await notify()).status, 200);
+  assert.equal((await notify()).status, 200);
+  assert.equal((await status()).pro_report.readiness_score, 60);
+  assert.equal((await status(cached.report_id)).pro_report, null);
+  const money = logs
+    .map((line) => JSON.parse(line))
+    .filter((e) => ["payment_succeeded", "report_unlocked"].includes(e.event));
+  assert.deepEqual(
+    money.map((e) => e.event),
+    ["payment_succeeded", "report_unlocked"],
+  );
+  assert.ok(money.every((e) => e.trace_id === first.trace_id && e.source === "server"));
+  assert.ok(!logs.join("").includes(id));
 });

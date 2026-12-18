@@ -1,3 +1,4 @@
+import type { AuditTrace } from "../metrics.server.ts";
 import { readiness } from "../scraping/readiness.ts";
 import { getSegment } from "../../lib/benchmarks.ts";
 import { getLocaleInstance, type Locale } from "../../i18n/index.ts";
@@ -109,6 +110,7 @@ function normalizeForecast(
   locale: Locale,
   screens: Screen[],
   features: FeatureVector,
+  audit: ReturnType<typeof readiness>,
 ): ModelForecast | null {
   if (!raw || typeof raw !== "object") return null;
   const t = getLocaleInstance(locale).getFixedT(locale, "report");
@@ -120,7 +122,6 @@ function normalizeForecast(
     : [];
   if (internal.length < 4 || /[0-9]\s*[%％]/u.test(JSON.stringify(data))) return null;
 
-  const audit = readiness(features, screens);
   const summary = scrubPublic(asString(data.summary, 700), 700, locale);
   if (!summary) return null;
 
@@ -290,12 +291,16 @@ function stringList(value: unknown, limit: number): string[] {
     .map((item) => clip(item, 160));
 }
 
-function modelPayload(features: FeatureVector, screens: Screen[]): string {
+function modelPayload(
+  features: FeatureVector,
+  screens: Screen[],
+  audit: ReturnType<typeof readiness>,
+): string {
   const { text_excerpt: pageText, ...rest } = features;
   const heroText = rest.hero.text_excerpt;
   const structured = {
     ...rest,
-    current: readiness(features, screens).current,
+    current: audit.current,
     ...(screens.length && {
       lcp: undefined,
       notes: rest.notes.filter((note) => !note.startsWith("LCP")),
@@ -431,25 +436,31 @@ export async function forecastConversion(
   features: FeatureVector,
   locale: Locale = DEFAULT_LOCALE,
   screens: Screen[] = [],
+  trace?: AuditTrace,
 ): Promise<ModelForecast> {
-  const baseUser = modelPayload(features, screens);
+  const request = (...args: Parameters<typeof callModel>) =>
+    trace ? trace.measure("llm", () => callModel(...args)) : callModel(...args);
+  const measured = trace?.start("benchmarks");
+  const audit = readiness(features, screens);
+  measured?.(true);
+  const baseUser = modelPayload(features, screens, audit);
   let mode: "json_schema" | "json_object" = "json_schema";
-  let first = await callModel(baseUser, mode, 0.2, locale, screens);
+  let first = await request(baseUser, mode, 0.2, locale, screens);
   if (first.schemaUnsupported) {
     mode = "json_object";
-    first = await callModel(baseUser, mode, 0.2, locale, screens);
+    first = await request(baseUser, mode, 0.2, locale, screens);
   }
 
-  let forecast = safeNormalize(first.text, locale, screens, features);
+  let forecast = safeNormalize(first.text, locale, screens, features, audit);
   if (!forecast) {
-    const retry = await callModel(
+    const retry = await request(
       `${baseUser}\n\nПредыдущий ответ не прошёл проверку. Верни JSON: internal_reasoning из 4–7 строк,  summary не пустой, четыре зоны, две разные variants с headline, subtitle и cta на языке сайта, три fixes со всеми полями, наблюдения по каждому приложенному снимку и comparison при двух снимках. Без markdown.`,
       mode,
       0.4,
       locale,
       screens,
     );
-    forecast = safeNormalize(retry.text, locale, screens, features);
+    forecast = safeNormalize(retry.text, locale, screens, features, audit);
   }
   if (!forecast) {
     throw new LlmError("LLM_RESPONSE_INVALID", "Не удалось собрать отчёт. Повторите запрос.");
@@ -462,9 +473,10 @@ function safeNormalize(
   locale: Locale,
   screens: Screen[],
   features: FeatureVector,
+  audit: ReturnType<typeof readiness>,
 ): ModelForecast | null {
   try {
-    return normalizeForecast(extractJson(text), locale, screens, features);
+    return normalizeForecast(extractJson(text), locale, screens, features, audit);
   } catch {
     return null;
   }

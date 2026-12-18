@@ -1,3 +1,4 @@
+import { AuditTrace, metricsEnabled, record } from "../metrics.server.ts";
 import { empty, steps } from "./prediction-copy.ts";
 import { saveAudit } from "../reports/audits.server.ts";
 import { DEFAULT_LOCALE, type Locale } from "../../i18n/constants.ts";
@@ -12,6 +13,7 @@ export type Prediction = { response: PredictResponse; gated: GatedReport | null 
 
 const cache = new Map<string, { at: number; prediction: Prediction }>();
 type Flight = {
+  trace?: AuditTrace;
   job: Promise<Prediction>;
   listeners: Set<StepHook>;
   history: Parameters<StepHook>[];
@@ -52,10 +54,11 @@ async function savePrediction(
   { response, gated }: Prediction,
   url: string,
   locale: Locale,
+  trace?: AuditTrace,
 ): Promise<PredictResponse> {
   if (!response.public_report || !gated) return { ...response, input_url: url };
 
-  const reportId = crypto.randomUUID();
+  const reportId = trace?.auditId ?? crypto.randomUUID();
   try {
     await saveAudit({ id: reportId, targetUrl: url, publicReport: response.public_report, gated });
     rememberGated(reportId);
@@ -72,6 +75,26 @@ export async function runPrediction(
   onStep?: StepHook,
   locale: Locale = DEFAULT_LOCALE,
 ): Promise<PredictResponse> {
+  const trace = metricsEnabled() ? new AuditTrace() : undefined;
+  const start = performance.now();
+  const response = await predict(rawUrl, ip, onStep, locale, trace);
+  if (!trace) return response;
+  record("prediction_finished", {
+    ...trace.metrics,
+    total_ms: Math.round(performance.now() - start),
+    error: response.error?.code,
+  });
+  const { trace_id, ...metrics } = trace.metrics;
+  return { ...response, trace_id, metrics };
+}
+
+async function predict(
+  rawUrl: string,
+  ip: string,
+  onStep: StepHook | undefined,
+  locale: Locale,
+  trace?: AuditTrace,
+) {
   const trimmed = rawUrl.trim();
   try {
     await resolvePublicUrl(trimmed);
@@ -90,31 +113,38 @@ export async function runPrediction(
   const key = `${locale}:${cacheKey(trimmed)}`;
   const cached = cache.get(key);
   if (cached) {
+    if (trace) trace.forecastHit = true;
     const messages = steps(locale);
     for (const step of [1, 2, 3] as const) onStep?.(step, messages[step - 1]);
-    return savePrediction(cached.prediction, trimmed, locale);
+    return savePrediction(cached.prediction, trimmed, locale, trace);
   }
   const pending = inflight.get(key);
   if (pending) {
+    if (trace) trace.shared = pending.trace?.trace_id;
     if (onStep) {
       for (const event of pending.history) onStep(...event);
       pending.listeners.add(onStep);
     }
-    return savePrediction(await pending.job, trimmed, locale);
+    return savePrediction(await pending.job, trimmed, locale, trace);
   }
   const history: Flight["history"] = [];
   const listeners = new Set<StepHook>();
   if (onStep) listeners.add(onStep);
-  const job = analyze(trimmed, locale, (...event) => {
-    history.push(event);
-    for (const listener of listeners) {
-      try {
-        listener(...event);
-      } catch {
-        listeners.delete(listener);
+  const job = analyze(
+    trimmed,
+    locale,
+    (...event) => {
+      history.push(event);
+      for (const listener of listeners) {
+        try {
+          listener(...event);
+        } catch {
+          listeners.delete(listener);
+        }
       }
-    }
-  })
+    },
+    trace,
+  )
     .then((prediction) => {
       if (prediction.response.public_report && prediction.gated?.extended?.screens.length === 2) {
         // Screenshots are retained in the private audit. Bound the short-lived reuse cache.
@@ -126,6 +156,6 @@ export async function runPrediction(
     .finally(() => {
       inflight.delete(key);
     });
-  inflight.set(key, { job, history, listeners });
-  return savePrediction(await job, trimmed, locale);
+  inflight.set(key, { job, history, listeners, trace });
+  return savePrediction(await job, trimmed, locale, trace);
 }

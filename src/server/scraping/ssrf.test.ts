@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import { decodeObfuscatedIp, isBlockedAddress, resolvePublicUrl } from "./ssrf.server.ts";
+import test, { mock } from "node:test";
+
+// Keep the DNS boundary deterministic, including mixed public/private responses.
+const records = [{ address: "1.1.1.1", family: 4 }];
+mock.module("node:dns/promises", { namedExports: { lookup: async () => records } });
+const { decodeObfuscatedIp, isBlockedAddress, resolvePublicUrl } = await import("./ssrf.server.ts");
 
 test("blocks private and reserved addresses", () => {
   for (const ip of [
@@ -38,4 +42,13 @@ test("resolves a public host", async () => {
   const target = await resolvePublicUrl("https://example.com");
   assert.equal(target.url.hostname, "example.com");
   assert.equal(isBlockedAddress(target.address), false);
+});
+
+test("rejects a host if any DNS record is private", async () => {
+  records.push({ address: "fd00::1", family: 6 });
+  try {
+    await assert.rejects(resolvePublicUrl("https://example.com"), { code: "SSRF_BLOCKED" });
+  } finally {
+    records.pop();
+  }
 });

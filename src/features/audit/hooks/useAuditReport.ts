@@ -2,9 +2,10 @@ import { useTranslation } from "react-i18next";
 import { resolveLocale } from "@/i18n";
 import { useMemo, useState, type MouseEvent } from "react";
 import type { PredictResponse, ProReport } from "@/lib/predict-types";
+import { trackAction } from "./useAuditMetrics";
 import { buildAuditReportView, buildProReportView } from "../report";
 
-function usePdfDownload(url: string | null) {
+function usePdfDownload(url: string | null, traceId?: string) {
   const { t } = useTranslation("report");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<
@@ -12,6 +13,7 @@ function usePdfDownload(url: string | null) {
   >(null);
 
   async function downloadPdf(event: MouseEvent<HTMLAnchorElement>) {
+    if (url && !pending) trackAction("pdf_requested", traceId);
     if (!url || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (pending) return;
@@ -76,7 +78,7 @@ export function useAuditReport(report: PredictResponse, pro: ProReport | null) {
 
   const downloadUrl = report.download_url ? `${report.download_url}&lang=${locale}` : null;
 
-  const pdf = usePdfDownload(downloadUrl);
+  const pdf = usePdfDownload(downloadUrl, report.trace_id);
   const image = body?.preview_image;
   const previewImage = image && failedImageUrl !== image ? image : null;
   const offerLabel = t("offer");

@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { PredictResponse, ProReport, StepIndex } from "@/lib/predict-types";
 import { validateUrl } from "../utils";
+import { useAuditMetrics } from "./useAuditMetrics";
 import { useAnalysisProgress } from "./useAnalysisProgress";
 import { PREDICTION_ERRORS } from "@/i18n/prediction";
 import { useRestoreAudit } from "./useRestoreAudit";
@@ -63,6 +64,7 @@ export function useAuditScreen() {
   const [phase, setPhase] = useState<"idle" | "loading" | "done">("idle");
   const [report, setReport] = useState<PredictResponse | null>(null);
   const [pro, setPro] = useState<ProReport | null>(null);
+  const metrics = useAuditMetrics(report);
   const analysis = useAnalysisProgress(phase === "loading");
   const examples = useRef(new Map<string, { report: PredictResponse; expires: number }>());
   const inputRef = useRef<HTMLInputElement>(null);
@@ -116,10 +118,12 @@ export function useAuditScreen() {
     const problem = validateUrl(value);
     setClientError(problem);
     if (problem) return;
+    metrics.start(niche);
     const trimmedUrl = value.trim();
     const cacheKey = isExample ? `${locale}:${trimmedUrl}` : null;
     const cached = cacheKey && examples.current.get(cacheKey);
     if (cached && cached.expires > Date.now()) {
+      metrics.ready(cached.report, true);
       showAudit(cached.report, null);
       scheduleFocus(() => resultRef.current, 50);
       return;
@@ -154,6 +158,7 @@ export function useAuditScreen() {
             expires: Date.now() + EXAMPLE_CACHE_MS,
           });
         }
+        metrics.ready(payload);
         showAudit(payload, null);
         scheduleFocus(() => resultRef.current, 50);
       } else {

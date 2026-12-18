@@ -1,3 +1,4 @@
+import { record, type AuditTrace } from "../metrics.server.ts";
 import type { Locale } from "../../i18n/constants.ts";
 import type { PredictResponse } from "@/lib/predict-types";
 import { MIN_PAGE_TEXT_LENGTH } from "../constants.ts";
@@ -10,12 +11,17 @@ import { scrapePage, ScrapeError } from "../scraping/scrape.server.ts";
 
 import { empty, steps } from "./prediction-copy.ts";
 
-export async function analyze(url: string, locale: Locale, onStep?: StepHook): Promise<Prediction> {
+export async function analyze(
+  url: string,
+  locale: Locale,
+  onStep?: StepHook,
+  trace?: AuditTrace,
+): Promise<Prediction> {
   const messages = steps(locale);
   onStep?.(1, messages[0]);
   let page;
   try {
-    page = await scrapePage(url);
+    page = await (trace ? trace.measure("fetch", () => scrapePage(url)) : scrapePage(url));
   } catch (cause) {
     if (cause instanceof ScrapeError || cause instanceof SsrfError)
       return { response: empty(url, cause.code, locale), gated: null };
@@ -26,13 +32,22 @@ export async function analyze(url: string, locale: Locale, onStep?: StepHook): P
   }
 
   onStep?.(2, messages[1]);
-  const captures = await inspectScreens(page.finalUrl);
+  const inspect = () => inspectScreens(page.finalUrl);
+  const captures = await (trace ? trace.measure("visual", inspect) : inspect());
+  if (trace && captures.length)
+    record("visual_ready", {
+      trace_id: trace.trace_id,
+      visual_ms: trace.durations.visual,
+      screens: captures.length,
+    });
+  const parsed = trace?.start("parse");
   const rendered = captures.find((screen) => screen.text.length >= MIN_PAGE_TEXT_LENGTH);
   const features = extractFeatures(
     rendered?.dom ? { ...page, html: rendered.dom } : page,
     rendered?.text,
     rendered?.dom ? page.html : undefined,
   );
+  parsed?.(true);
   if (features.thin_html) {
     return {
       response: empty(url, "THIN_CONTENT", locale),
@@ -46,7 +61,9 @@ export async function analyze(url: string, locale: Locale, onStep?: StepHook): P
       features,
       locale,
       captures.map(({ text: _text, dom: _dom, ...screen }) => screen),
+      trace,
     );
+    if (trace) record("llm_ready", { trace_id: trace.trace_id, llm_ms: trace.durations.llm });
     console.info(
       JSON.stringify({
         event: "cro_internal_reasoning",

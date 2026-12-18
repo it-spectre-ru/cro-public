@@ -111,6 +111,7 @@ export type ProReport = {
 };
 
 export type AuditStatus = {
+  trace_id?: string;
   audit_id: string;
   target_url: string;
   is_paid: boolean;
@@ -125,6 +126,13 @@ export type PredictError = {
 };
 
 export type PredictResponse = {
+  trace_id?: string;
+  metrics?: {
+    html_cache_hit: boolean;
+    forecast_cache_hit: boolean;
+    fetch_ms: number;
+    shared_trace_id?: string;
+  };
   input_url: string;
   report_id: string | null;
   public_report: PublicReport | null;

@@ -65,6 +65,7 @@ test("the auth schema ships outside the globbed directory", () => {
     "0004_report_deliveries.sql",
     "0005_checkout_lease.sql",
     "0006_audit_retention.sql",
+    "0007_webhook_metrics.sql",
   ]);
   assert.ok(readdirSync(join(migrationsDir, "auth")).includes("0001_auth.sql"));
 });

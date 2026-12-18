@@ -1,8 +1,10 @@
 import { resolveLocale } from "../../i18n/locale.ts";
+import { metricsEnabled, record, traceId } from "../metrics.server.ts";
 import { checkout } from "./checkout.server.ts";
 import { env } from "../../lib/env.server.ts";
 import type { AuditStatus } from "@/lib/predict-types";
 import {
+  confirmWebhookMetrics,
   getAudit,
   hasPstOrder,
   markAuditPaid,
@@ -24,6 +26,7 @@ import {
 export function publicAudit(audit: StatusAudit): AuditStatus {
   return {
     audit_id: audit.id,
+    ...(metricsEnabled() && { trace_id: traceId(audit.id) }),
     target_url: audit.targetUrl,
     is_paid: audit.isPaid,
     free_report: audit.publicReport,
@@ -124,6 +127,20 @@ async function checkPstOrder(
   return { status, confirmed: true };
 }
 
+async function recordWebhook(auditId: string, orderId: string | null) {
+  if (!metricsEnabled()) return;
+  try {
+    const paid_ms = await confirmWebhookMetrics(auditId, orderId);
+    if (paid_ms === null) return;
+    const fields = { trace_id: traceId(auditId), paid_ms };
+    record("payment_succeeded", fields);
+    record("report_unlocked", fields);
+  } catch {
+    // Telemetry must not change the provider acknowledgement.
+    console.error("[metrics] webhook reconciliation failed");
+  }
+}
+
 export async function handlePaymentWebhook(request: Request): Promise<Response> {
   const raw = await request.text();
   if (raw.length > 1_000_000) {
@@ -161,12 +178,16 @@ export async function handlePaymentWebhook(request: Request): Promise<Response> 
       return Response.json({ error: { code: "PAYMENT_ORDER_MISMATCH" } }, { status: 404 });
     }
     const applied = await markAuditPaid(parsed.notice);
+    await recordWebhook(parsed.notice.auditId, parsed.notice.paymentId);
     return Response.json({ received: true, applied });
   }
 
   // Some signed notifications omit the order UUID. Confirm against a locally stored PST order.
   const audit = await getAuditHeader(parsed.notice.auditId);
-  if (audit?.isPaid) return Response.json({ received: true, applied: false });
+  if (audit?.isPaid) {
+    await recordWebhook(parsed.notice.auditId, null);
+    return Response.json({ received: true, applied: false });
+  }
   let found = false;
   for await (const orders of pstOrderBatches(parsed.notice.auditId)) {
     found = true;
@@ -174,6 +195,7 @@ export async function handlePaymentWebhook(request: Request): Promise<Response> 
       orders.map((orderId) => checkPstOrder(parsed.notice.auditId, orderId, config)),
     );
     if (results.some((result) => result.status === "fulfilled" && result.value?.confirmed)) {
+      await recordWebhook(parsed.notice.auditId, null);
       return Response.json({ received: true, applied: true });
     }
   }

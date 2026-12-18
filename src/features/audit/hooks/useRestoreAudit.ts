@@ -42,6 +42,7 @@ async function findSavedAudit(
 
 function toRestoredReport(audit: AuditStatus): PredictResponse {
   return {
+    trace_id: audit.trace_id,
     input_url: audit.target_url,
     report_id: audit.audit_id,
     public_report: audit.free_report,

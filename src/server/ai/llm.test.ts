@@ -1,3 +1,4 @@
+import { FORECAST_SCHEMA } from "./prompts/forecast-schema.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { extractFeatures } from "../scraping/extract.server.ts";
@@ -69,7 +70,12 @@ test("keeps measured screens private, validates copy and ranks fixes before expo
   }));
   let calls = 0;
   t.mock.method(globalThis, "fetch", async (_input: unknown, init: RequestInit) => {
-    const content = JSON.parse(String(init.body)).messages[1].content;
+    const body = JSON.parse(String(init.body));
+    assert.deepEqual(body.response_format, {
+      type: "json_schema",
+      json_schema: { name: "traffic_audit", strict: true, schema: FORECAST_SCHEMA },
+    });
+    const content = body.messages[1].content;
     if (calls < 2) {
       assert.equal(content.length, 3);
       assert.match(content[0].text, /"lcpMs":1300/);
@@ -138,4 +144,23 @@ test("rejects mixed-language and percentage claims in English copy", () => {
   assert.equal(validCopy("Try the demo", "en"), true);
   assert.equal(validCopy("Try демо", "en"), false);
   assert.equal(validCopy("Grow by 40%", "en"), false);
+});
+
+test("every forecast object is closed and requires all declared fields", () => {
+  function check(schema: Record<string, unknown>): void {
+    if (schema.type === "array") return check(schema.items as Record<string, unknown>);
+    if (schema.type !== "object") return;
+    const fields = schema.properties as Record<string, Record<string, unknown>>;
+    assert.equal(schema.additionalProperties, false);
+    assert.deepEqual(new Set(schema.required as string[]), new Set(Object.keys(fields)));
+    for (const child of Object.values(fields)) check(child);
+  }
+  check(FORECAST_SCHEMA);
+  assert.deepEqual(FORECAST_SCHEMA.properties.zones.items.properties.id.enum, [
+    "hero",
+    "trust",
+    "cta",
+    "tech",
+  ]);
+  assert.ok(FORECAST_SCHEMA.properties.brief.properties.segment.enum.includes("none"));
 });

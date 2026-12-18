@@ -238,3 +238,17 @@ export async function maintainAudits() {
     console.error("[audit] cleanup failed", error);
   }
 }
+
+// One claim per paid audit across retries, workers and concurrent webhook deliveries.
+export async function confirmWebhookMetrics(auditId: string, orderId: string | null) {
+  const sql = await getSql();
+  const [row] = await sql<{ paid_ms: string }>`
+    update audits a set webhook_confirmed_at = now()
+    from pst_orders o
+    where a.id = ${auditId} and a.is_paid and a.webhook_confirmed_at is null
+      and o.audit_id = a.id and o.order_id = a.payment_id
+      and (${orderId}::text is null or o.order_id = ${orderId})
+    returning (extract(epoch from a.paid_at) * 1000)::bigint as paid_ms
+  `;
+  return row ? Number(row.paid_ms) : null;
+}

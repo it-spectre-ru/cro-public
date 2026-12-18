@@ -1,3 +1,4 @@
+import { record, traceId } from "../metrics.server.ts";
 import { randomUUID } from "node:crypto";
 import { getSql } from "@/lib/db";
 import type { Locale } from "@/i18n/constants";
@@ -76,10 +77,12 @@ export async function completeDelivery(delivery: Delivery, reminder: boolean) {
 
 export async function cancelReportReminder(id: string) {
   const sql = await getSql();
-  await sql`
+  const [row] = await sql<{ audit_id: string; channel: string }>`
     update report_deliveries set reminder_at = null, recipient_ciphertext = null
-    where id = ${id}::uuid and wants_reminder
+    where id = ${id}::uuid and wants_reminder and recipient_ciphertext is not null
+    returning audit_id, channel
   `;
+  if (row) record("reminder_cancelled", { trace_id: traceId(row.audit_id), channel: row.channel });
 }
 
 export async function claimReportReminders(): Promise<Delivery[]> {

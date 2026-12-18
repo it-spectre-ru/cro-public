@@ -2,6 +2,7 @@ import { resolveLocale } from "@/i18n/locale";
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuditStatus, PredictResponse, ProReport } from "@/lib/predict-types";
+import { trackAction } from "./useAuditMetrics";
 import { PAYMENT_STATUS_INTERVAL_MS } from "./constants";
 
 type InvoiceMessage =
@@ -132,6 +133,7 @@ export function useAuditPayment(
       return;
     }
     const controller = new AbortController();
+    trackAction("checkout_started", report.trace_id);
     checkoutRequest.current = controller;
     setPaying(true);
     setGateMessage(null);
@@ -184,7 +186,7 @@ export function useAuditPayment(
       checkoutRequest.current = null;
       if (!controller.signal.aborted) setPaying(false);
     }
-  }, [lang, report.input_url, report.report_id, checkPstPaymentStatus]);
+  }, [lang, report.input_url, report.report_id, report.trace_id, checkPstPaymentStatus]);
 
   const activeVariant = pstOrder?.variants[selectedVariantIdx] ?? pstOrder?.variants[0];
 
