@@ -11,6 +11,7 @@ import appCss from "../styles.css?url";
 export const Route = createRootRoute({
   validateSearch: (search: Record<string, unknown>) => ({
     ...search,
+    niche: typeof search.niche === "string" ? search.niche : undefined,
     audit_id: typeof search.audit_id === "string" ? search.audit_id : undefined,
     order_id: typeof search.order_id === "string" ? search.order_id : undefined,
     payment: typeof search.payment === "string" ? search.payment : undefined,

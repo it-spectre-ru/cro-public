@@ -163,6 +163,17 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   resolve: { tsconfigPaths: true },
   plugins: [
+    {
+      name: "niche-catalog-cache",
+      configureServer(server) {
+        server.middlewares.use((request, response, next) => {
+          if (/\/data\/niche-audits-v2(?:\.en)?\.json(?:\?|$)/.test(request.url ?? "")) {
+            response.setHeader("Cache-Control", "public, max-age=86400");
+          }
+          next();
+        });
+      },
+    },
     pgliteBootstrapPlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
     authPopupPlugin(),
@@ -176,6 +187,9 @@ export default defineConfig(({ command, isPreview }) => ({
       ? [
           nitro({
             preset: resolveNitroPreset(),
+            routeRules: {
+              "/data/**": { headers: { "cache-control": "public, max-age=86400" } },
+            },
             baseURL: process.env.NITRO_APP_BASE_URL || "/",
             // Auto-registers server/middleware/* (the PWA install page +
             // manifest + head-tag middleware). Nitro v3 defaults serverDir to

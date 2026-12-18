@@ -1,3 +1,4 @@
+import { trackNiche, useNicheAttribution } from "./useNicheSelection";
 import { useTranslation } from "react-i18next";
 import { resolveLocale } from "@/i18n";
 import { useNavigate } from "@tanstack/react-router";
@@ -56,6 +57,7 @@ export function useAuditScreen() {
   const { t, i18n } = useTranslation("audit");
   const locale = resolveLocale(i18n.language);
   const navigate = useNavigate();
+  const attribution = useNicheAttribution();
   const [url, setUrl] = useState("");
   const [clientError, setClientError] = useState<ReturnType<typeof validateUrl>>(null);
   const [phase, setPhase] = useState<"idle" | "loading" | "done">("idle");
@@ -95,7 +97,13 @@ export function useAuditScreen() {
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void runAudit(url);
+    const niche = new FormData(event.currentTarget).get("niche");
+    if (typeof niche === "string") {
+      trackNiche("cta_audit_clicked", niche);
+      if (!validateUrl(url)) document.getElementById("audit-title")?.scrollIntoView();
+      else event.currentTarget.querySelector<HTMLInputElement>("input[type=url]")?.focus();
+      void runAudit(url, false, niche);
+    } else void runAudit(url, false, attribution);
   }
 
   function selectExample(value: string) {
@@ -103,7 +111,7 @@ export function useAuditScreen() {
     void runAudit(value, true);
   }
 
-  async function runAudit(value: string, isExample = false) {
+  async function runAudit(value: string, isExample = false, niche?: string) {
     if (predictAbortRef.current || confirming) return;
     const problem = validateUrl(value);
     setClientError(problem);
@@ -128,7 +136,11 @@ export function useAuditScreen() {
           "content-type": "application/json",
           accept: "application/json",
         },
-        body: JSON.stringify({ url: trimmedUrl, lang: locale }),
+        body: JSON.stringify({
+          url: trimmedUrl,
+          lang: locale,
+          ...(niche ? { niche, utm_content: niche + "_niche_example" } : {}),
+        }),
         signal: controller.signal,
       });
       const payload = await readPrediction(response);
@@ -137,7 +149,10 @@ export function useAuditScreen() {
         await analysis.finish();
         if (controller.signal.aborted) return;
         if (cacheKey) {
-          examples.current.set(cacheKey, { report: payload, expires: Date.now() + EXAMPLE_CACHE_MS });
+          examples.current.set(cacheKey, {
+            report: payload,
+            expires: Date.now() + EXAMPLE_CACHE_MS,
+          });
         }
         showAudit(payload, null);
         scheduleFocus(() => resultRef.current, 50);
@@ -194,6 +209,7 @@ export function useAuditScreen() {
         to: "/",
         search: (search) => ({
           ...search,
+          niche: search.niche,
           lang: resolveLocale(search.lang),
           audit_id: auditId,
           payment: undefined,
@@ -208,6 +224,7 @@ export function useAuditScreen() {
 
   return {
     url,
+    attribution,
     changeUrl,
     selectExample,
     phase,

@@ -1,0 +1,813 @@
+{
+  "version": "2.0",
+  "niches": [
+    {
+      "code": "01",
+      "slug": "e-commerce",
+      "name": "E-commerce",
+      "icon": "🛒",
+      "funnelType": "ecommerce",
+      "medians": {
+        "crMedianPct": 2.3,
+        "crTopQuartilePct": 4.7,
+        "targetAction": "оформление заказа",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише E-commerce. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Интернет-магазин эргономичных кресел",
+        "beforeImage": "/images/audits/e-commerce-before.webp",
+        "afterImage": "/images/audits/e-commerce-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Оффер",
+            "problem": "Обещание комфорта не объясняет, чем кресло отличается от аналогов.",
+            "fix": "Предложить 14 дней на домашний тест и 5 лет гарантии.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Условия доставки",
+            "problem": "Стоимость доставки и возврата спрятана в подвале.",
+            "fix": "Под кнопкой указать бесплатную доставку завтра и условия возврата.",
+            "x": 92,
+            "y": 87
+          },
+          {
+            "id": 3,
+            "element": "Кнопка покупки",
+            "problem": "«Подробнее» ведёт в длинное описание.",
+            "fix": "Открыть подбор модели по росту прямо с первого экрана.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Домашний тест и понятные условия возврата снижают риск покупки.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли доля переходов в каталог и добавлений в корзину."
+        },
+        "ctaText": "Проверить мой сайт (E-commerce)",
+        "tags": [
+          "b2c",
+          "trust",
+          "shipping"
+        ]
+      }
+    },
+    {
+      "code": "02",
+      "slug": "fintech",
+      "name": "Fintech",
+      "icon": "💳",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 2.1,
+        "crTopQuartilePct": 4.5,
+        "targetAction": "заявка на подключение или демо",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише Fintech. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Платёжный шлюз для малого бизнеса",
+        "beforeImage": "/images/audits/fintech-before.webp",
+        "afterImage": "/images/audits/fintech-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Тариф",
+            "problem": "Обещание роста ничего не говорит о комиссии и сроках.",
+            "fix": "Указать ставку от 1,9% и подключение за один рабочий день.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Кнопка заявки",
+            "problem": "Пользователь не знает, позвонят ли ему после заявки.",
+            "fix": "Предложить расчёт ставки до разговора с менеджером.",
+            "x": 55,
+            "y": 65
+          },
+          {
+            "id": 3,
+            "element": "Доверие",
+            "problem": "Нет сведений о безопасности платежей.",
+            "fix": "Показать сертификат PCI DSS и число подключённых компаний.",
+            "x": 92,
+            "y": 87
+          }
+        ],
+        "hypothesis": {
+          "summary": "Ставка и подтверждение безопасности помогают оценить сервис до заявки.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли конверсия из визита в заявку на подключение."
+        },
+        "ctaText": "Проверить мой сайт (Fintech)",
+        "tags": [
+          "b2b",
+          "payments",
+          "trust"
+        ]
+      }
+    },
+    {
+      "code": "03",
+      "slug": "healthcare",
+      "name": "Healthcare",
+      "icon": "🏥",
+      "funnelType": "booking",
+      "medians": {
+        "crMedianPct": 3.4,
+        "crTopQuartilePct": 6.8,
+        "targetAction": "запись на приём или звонок",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише Healthcare. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Частная стоматологическая клиника",
+        "beforeImage": "/images/audits/healthcare-before.webp",
+        "afterImage": "/images/audits/healthcare-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Цена визита",
+            "problem": "Неизвестны расходы на первый визит.",
+            "fix": "Указать единую цену приёма, снимка и плана лечения.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Запись",
+            "problem": "Нужно сразу выбрать врача, филиал и дату.",
+            "fix": "Запросить только телефон и предложить подбор времени за 10 минут.",
+            "x": 55,
+            "y": 65
+          },
+          {
+            "id": 3,
+            "element": "Отзывы",
+            "problem": "Отзывы доступны лишь в меню.",
+            "fix": "Показать рейтинг с карт и число оценок на первом экране.",
+            "x": 92,
+            "y": 87
+          }
+        ],
+        "hypothesis": {
+          "summary": "Фиксированная цена и короткая форма снижают тревогу перед записью.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли доля посетителей, оставивших контакты для записи."
+        },
+        "ctaText": "Проверить мой сайт (Healthcare)",
+        "tags": [
+          "b2c",
+          "booking",
+          "price"
+        ]
+      }
+    },
+    {
+      "code": "04",
+      "slug": "edtech",
+      "name": "EdTech",
+      "icon": "🎓",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 4.1,
+        "crTopQuartilePct": 8.2,
+        "targetAction": "пробный урок или консультация",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише EdTech. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Онлайн-курс по аналитике данных",
+        "beforeImage": "/images/audits/edtech-before.webp",
+        "afterImage": "/images/audits/edtech-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Заголовок",
+            "problem": "Неясно, какие навыки даст курс и сколько он длится.",
+            "fix": "Назвать инструменты, срок и формат работы с реальными кейсами.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Первый шаг",
+            "problem": "Запись на дорогой курс требует решения до знакомства с программой.",
+            "fix": "Предложить программу и первый урок бесплатно.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Пробный урок помогает оценить курс до покупки.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли доля скачиваний программы и записей на вводный урок."
+        },
+        "ctaText": "Проверить мой сайт (EdTech)",
+        "tags": [
+          "b2c",
+          "education",
+          "trial"
+        ]
+      }
+    },
+    {
+      "code": "05",
+      "slug": "travel",
+      "name": "Travel",
+      "icon": "✈️",
+      "funnelType": "booking",
+      "medians": {
+        "crMedianPct": 2.8,
+        "crTopQuartilePct": 5.5,
+        "targetAction": "бронь тура или заявка на подбор",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише Travel. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Сервис подбора авторских туров",
+        "beforeImage": "/images/audits/travel-before.webp",
+        "afterImage": "/images/audits/travel-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Поиск",
+            "problem": "Поиск требует точных дат и аэропорта даже на этапе выбора.",
+            "fix": "Добавить готовые подборки по сезону и бюджету.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Бронирование",
+            "problem": "Покупку предлагают до знакомства с маршрутом.",
+            "fix": "Предложить три тура от гида и бронь с авансом 10%.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Гибкие даты и частичная оплата упрощают первый шаг.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли конверсия в заявку на подбор тура."
+        },
+        "ctaText": "Проверить мой сайт (Travel)",
+        "tags": [
+          "b2c",
+          "booking",
+          "flexibility"
+        ]
+      }
+    },
+    {
+      "code": "06",
+      "slug": "real-estate",
+      "name": "Real Estate",
+      "icon": "🏢",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 1.8,
+        "crTopQuartilePct": 3.9,
+        "targetAction": "запрос презентации или просмотр",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише Real Estate. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Жилой комплекс комфорт-класса",
+        "beforeImage": "/images/audits/real-estate-before.webp",
+        "afterImage": "/images/audits/real-estate-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Параметры жилья",
+            "problem": "Слоган скрывает цену, расположение и срок сдачи.",
+            "fix": "Указать цену от 9,4 млн ₽, путь до метро и квартал выдачи ключей.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Способ связи",
+            "problem": "Звонок неудобен тем, кто сравнивает варианты.",
+            "fix": "Отправить цены и планировки в мессенджер без звонка.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Конкретные параметры помогают быстрее отобрать подходящие квартиры.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли доля запросов планировок и записей на просмотр."
+        },
+        "ctaText": "Проверить мой сайт (Real Estate)",
+        "tags": [
+          "b2c",
+          "high-ticket",
+          "messenger"
+        ]
+      }
+    },
+    {
+      "code": "07",
+      "slug": "auto",
+      "name": "Auto",
+      "icon": "🚗",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 1.5,
+        "crTopQuartilePct": 3.2,
+        "targetAction": "тест-драйв или оценка трейд-ин",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише Auto. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Дилерский центр китайских авто",
+        "beforeImage": "/images/audits/auto-before.webp",
+        "afterImage": "/images/audits/auto-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Наличие и цены",
+            "problem": "Покупатель не видит, есть ли авто в салоне.",
+            "fix": "Указать наличие, срок поставки и выгоду по трейд-ин.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Форма записи",
+            "problem": "Нужен VIN или точная комплектация.",
+            "fix": "Оставить выбор модели и предложить тест-драйв на завтра.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Ясное наличие и простая запись сокращают путь к визиту.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли конверсия в запись на тест-драйв."
+        },
+        "ctaText": "Проверить мой сайт (Auto)",
+        "tags": [
+          "b2c",
+          "high-ticket",
+          "local"
+        ]
+      }
+    },
+    {
+      "code": "08",
+      "slug": "manufacturing",
+      "name": "Manufacturing",
+      "icon": "🏭",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 1.2,
+        "crTopQuartilePct": 2.9,
+        "targetAction": "запрос КП или спецификации",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише Manufacturing. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Завод металлоконструкций",
+        "beforeImage": "/images/audits/manufacturing-before.webp",
+        "afterImage": "/images/audits/manufacturing-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Каталог",
+            "problem": "По фото нельзя проверить размеры и допуски.",
+            "fix": "Дать CAD-чертежи и технические условия для каждого изделия.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Мощности",
+            "problem": "Закупщик не может оценить объём производства.",
+            "fix": "Показать месячную выработку, фото цехов и выполненные заказы.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Спецификации помогают инженерам проверить соответствие проекту.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли доля скачиваний ТУ и запросов КП."
+        },
+        "ctaText": "Проверить мой сайт (Промышленность)",
+        "tags": [
+          "b2b",
+          "specs",
+          "trust"
+        ]
+      }
+    },
+    {
+      "code": "09",
+      "slug": "building-industry",
+      "name": "Building Industry",
+      "icon": "🏗️",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 2,
+        "crTopQuartilePct": 4.1,
+        "targetAction": "вызов замерщика или расчёт сметы",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише Building Industry. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Строительство каркасных домов",
+        "beforeImage": "/images/audits/building-industry-before.webp",
+        "afterImage": "/images/audits/building-industry-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Калькулятор",
+            "problem": "Для расчёта нужны 15 параметров и телефон.",
+            "fix": "Показать вилку цен по площади, этажности и материалу.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Портфолио",
+            "problem": "Рендеры не дают представления о реальных расходах.",
+            "fix": "Сопоставить проекты с фото готовых домов, сметами и сроками.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Открытая смета помогает оценить бюджет до звонка.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли доля скачиваний смет и вызовов замерщика."
+        },
+        "ctaText": "Проверить мой сайт (Строительство)",
+        "tags": [
+          "b2c",
+          "calculator",
+          "transparency"
+        ]
+      }
+    },
+    {
+      "code": "10",
+      "slug": "service-sector",
+      "name": "Service Sector",
+      "icon": "🧹",
+      "funnelType": "booking",
+      "medians": {
+        "crMedianPct": 3.8,
+        "crTopQuartilePct": 7.5,
+        "targetAction": "заказ услуги или вызов мастера",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише Service Sector. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Ремонт бытовой техники",
+        "beforeImage": "/images/audits/service-sector-before.webp",
+        "afterImage": "/images/audits/service-sector-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Условия выезда",
+            "problem": "Неясно, сколько стоит диагностика.",
+            "fix": "Указать срок выезда и когда диагностика бесплатна.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Заявка",
+            "problem": "Сразу нужен полный адрес и описание поломки.",
+            "fix": "Спросить район, детали уточнить по телефону.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Понятные условия помогают быстрее принять решение при срочном ремонте.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли конверсия в срочный вызов мастера."
+        },
+        "ctaText": "Проверить мой сайт (Услуги)",
+        "tags": [
+          "b2c",
+          "local",
+          "urgency"
+        ]
+      }
+    },
+    {
+      "code": "11",
+      "slug": "tech",
+      "name": "Tech",
+      "icon": "💻",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 2.6,
+        "crTopQuartilePct": 5.4,
+        "targetAction": "пробный период или демо",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише Tech. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Сервис автоматизации отчётности",
+        "beforeImage": "/images/audits/tech-before.webp",
+        "afterImage": "/images/audits/tech-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Интерфейс",
+            "problem": "Абстрактная иллюстрация скрывает сам продукт.",
+            "fix": "Показать дашборд с ключевыми показателями.",
+            "x": 89,
+            "y": 23
+          },
+          {
+            "id": 2,
+            "element": "Пробный доступ",
+            "problem": "Единственный путь к продукту проходит через менеджера.",
+            "fix": "Дать 14 дней без карты и короткое видео.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Знакомство с интерфейсом до регистрации снижает порог входа.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли доля регистраций пробного аккаунта."
+        },
+        "ctaText": "Проверить мой сайт (Tech)",
+        "tags": [
+          "b2b",
+          "saas",
+          "freemium"
+        ]
+      }
+    },
+    {
+      "code": "12",
+      "slug": "green-industry",
+      "name": "Green Industry",
+      "icon": "🌱",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 1.9,
+        "crTopQuartilePct": 4,
+        "targetAction": "расчёт окупаемости или монтаж",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише Green Industry. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Установка солнечных электростанций",
+        "beforeImage": "/images/audits/green-industry-before.webp",
+        "afterImage": "/images/audits/green-industry-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Окупаемость",
+            "problem": "Экологический призыв не раскрывает выгоду владельца.",
+            "fix": "Показать пример экономии для крыши 100 м² и расчёт окупаемости.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Гарантия",
+            "problem": "Неясно, как контролировать снижение мощности.",
+            "fix": "Указать гарантию выработки и мониторинг в приложении.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Пример расчёта помогает примерить экономию к своему дому.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли доля заявок на индивидуальный расчёт окупаемости."
+        },
+        "ctaText": "Проверить мой сайт (Энергетика)",
+        "tags": [
+          "b2c",
+          "roi",
+          "eco"
+        ]
+      }
+    },
+    {
+      "code": "13",
+      "slug": "media-and-entertainment",
+      "name": "Media & Entertainment",
+      "icon": "🎬",
+      "funnelType": "subscription",
+      "medians": {
+        "crMedianPct": 5.2,
+        "crTopQuartilePct": 9.8,
+        "targetAction": "подписка или регистрация",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише Media & Entertainment. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Онлайн-кинотеатр документальных фильмов",
+        "beforeImage": "/images/audits/media-and-entertainment-before.webp",
+        "afterImage": "/images/audits/media-and-entertainment-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Каталог",
+            "problem": "По постерам сложно оценить фильмы.",
+            "fix": "Добавить трейлеры без звука, описание и метки эксклюзивов.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Подписка",
+            "problem": "Оплату просят до знакомства с каталогом.",
+            "fix": "Открыть десять фильмов на неделю с простой отменой.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Трейлеры и пробный период помогают оценить подборку.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли доля регистраций с последующей оплатой."
+        },
+        "ctaText": "Проверить мой сайт (Медиа)",
+        "tags": [
+          "b2c",
+          "subscription",
+          "content"
+        ]
+      }
+    },
+    {
+      "code": "14",
+      "slug": "agritech",
+      "name": "AgriTech",
+      "icon": "🚜",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 1.1,
+        "crTopQuartilePct": 2.5,
+        "targetAction": "полевое демо или расчёт урожайности",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише AgriTech. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Платформа точного земледелия",
+        "beforeImage": "/images/audits/agritech-before.webp",
+        "afterImage": "/images/audits/agritech-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Польза для агронома",
+            "problem": "Общие слова не объясняют, где можно сэкономить.",
+            "fix": "Показать, как съёмка с дрона помогает снизить расход удобрений.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Кейсы",
+            "problem": "Примеры не привязаны к местным условиям.",
+            "fix": "Дать фильтры по культуре и региону.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Релевантный пример помогает оценить пользу для хозяйства.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли доля запросов на пилотный облёт полей."
+        },
+        "ctaText": "Проверить мой сайт (AgriTech)",
+        "tags": [
+          "b2b",
+          "niche",
+          "data"
+        ]
+      }
+    },
+    {
+      "code": "15",
+      "slug": "mobile-apps",
+      "name": "Mobile Apps",
+      "icon": "📱",
+      "funnelType": "app_install",
+      "medians": {
+        "crMedianPct": 8.5,
+        "crTopQuartilePct": 15,
+        "targetAction": "переход в App Store или Google Play",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише Mobile Apps. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Приложение для трекинга привычек",
+        "beforeImage": "/images/audits/mobile-apps-before.webp",
+        "afterImage": "/images/audits/mobile-apps-after.webp",
+        "imageAspect": "9/16",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Экран приложения",
+            "problem": "Мелкий скриншот не показывает прогресс.",
+            "fix": "Увеличить экран с недельной статистикой и показать динамику.",
+            "x": 78,
+            "y": 47
+          },
+          {
+            "id": 2,
+            "element": "Отзывы",
+            "problem": "До перехода в магазин рейтинг неизвестен.",
+            "fix": "Показать среднюю оценку и число отзывов из магазина.",
+            "x": 88,
+            "y": 86
+          }
+        ],
+        "hypothesis": {
+          "summary": "Видимый прогресс и оценки помогают решиться на установку.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли доля переходов по кнопкам магазинов приложений."
+        },
+        "ctaText": "Проверить мой сайт (Приложения)",
+        "tags": [
+          "b2c",
+          "mobile",
+          "aso"
+        ]
+      }
+    },
+    {
+      "code": "16",
+      "slug": "logistics",
+      "name": "Logistics",
+      "icon": "📦",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 1.6,
+        "crTopQuartilePct": 3.4,
+        "targetAction": "расчёт доставки или заявка на фуру",
+        "sourceNote": "Демонстрационные ориентиры для посадочных страниц в нише Logistics. Объём выборки и период не указаны.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Пример авторазбора",
+        "siteContext": "Международные грузоперевозки",
+        "beforeImage": "/images/audits/logistics-before.webp",
+        "afterImage": "/images/audits/logistics-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Калькулятор",
+            "problem": "Для расчёта нужен таможенный код, которого у клиента ещё нет.",
+            "fix": "Начать с маршрута и веса, подбор кода поручить логисту.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Сроки",
+            "problem": "Обещание доставки по всему миру не даёт сроков.",
+            "fix": "Указать время в пути из Китая и Турции.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Простой расчёт позволяет запросить тариф без таможенных знаний.",
+          "expectedMetric": "В A/B-тесте проверим, вырастет ли конверсия в запрос предварительной ставки."
+        },
+        "ctaText": "Проверить мой сайт (Logistics)",
+        "tags": [
+          "b2b",
+          "calculator",
+          "global"
+        ]
+      }
+    }
+  ]
+}

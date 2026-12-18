@@ -42,6 +42,7 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
   const { t } = useTranslation("audit");
   const {
     url,
+    attribution,
     changeUrl,
     selectExample,
     phase,
@@ -87,6 +88,7 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
           {payNote && <Message role="status">{payNote}</Message>}
 
           <Form onSubmit={onSubmit} noValidate>
+            {attribution && <input type="hidden" name="niche_slug" value={attribution} />}
             {confirming ? (
               <Message role="status">{t("confirmingPayment")}</Message>
             ) : phase === "loading" ? (
@@ -151,7 +153,7 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
           {phase === "idle" && !confirming && (
             <>
               <ReportComparison offer={offer} />
-              <AuditPreview />
+              <AuditPreview url={url} changeUrl={changeUrl} onSubmit={onSubmit} clientError={clientError} />
               <Examples aria-labelledby="examples-title">
                 <h2 id="examples-title">{t("examples")}</h2>
                 <p id="examples-hint">{t("examplesHint")}</p>

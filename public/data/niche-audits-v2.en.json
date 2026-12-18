@@ -1,0 +1,813 @@
+{
+  "version": "2.0",
+  "niches": [
+    {
+      "code": "01",
+      "slug": "e-commerce",
+      "name": "E-commerce",
+      "icon": "🛒",
+      "funnelType": "ecommerce",
+      "medians": {
+        "crMedianPct": 2.3,
+        "crTopQuartilePct": 4.7,
+        "targetAction": "checkout",
+        "sourceNote": "Illustrative landing page benchmarks for E-commerce. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Ergonomic chair store",
+        "beforeImage": "/images/audits/e-commerce-en-before.webp",
+        "afterImage": "/images/audits/e-commerce-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Offer",
+            "problem": "Comfort alone does not distinguish these chairs.",
+            "fix": "Show the home trial and warranty.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Shipping",
+            "problem": "Delivery and returns are buried in the footer.",
+            "fix": "State free next-day delivery and return terms below the button.",
+            "x": 92,
+            "y": 87
+          },
+          {
+            "id": 3,
+            "element": "Purchase button",
+            "problem": "Learn more opens a long description.",
+            "fix": "Let buyers choose a chair by height.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "A home trial and clear returns can reduce purchase anxiety.",
+          "expectedMetric": "Test for an increase in catalog visits and add-to-cart rate."
+        },
+        "ctaText": "Audit my site (E-commerce)",
+        "tags": [
+          "b2c",
+          "trust",
+          "shipping"
+        ]
+      }
+    },
+    {
+      "code": "02",
+      "slug": "fintech",
+      "name": "Fintech",
+      "icon": "💳",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 2.1,
+        "crTopQuartilePct": 4.5,
+        "targetAction": "application or demo",
+        "sourceNote": "Illustrative landing page benchmarks for Fintech. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Payment gateway for small businesses",
+        "beforeImage": "/images/audits/fintech-en-before.webp",
+        "afterImage": "/images/audits/fintech-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Fees",
+            "problem": "The growth promise leaves pricing unclear.",
+            "fix": "Show rates from 1.9% and one-day setup.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Application",
+            "problem": "Visitors may expect a sales call.",
+            "fix": "Let visitors calculate fees first.",
+            "x": 55,
+            "y": 65
+          },
+          {
+            "id": 3,
+            "element": "Trust",
+            "problem": "Payment security is unclear.",
+            "fix": "Show PCI DSS certification and merchant count.",
+            "x": 92,
+            "y": 87
+          }
+        ],
+        "hypothesis": {
+          "summary": "Clear fees and security details can build confidence.",
+          "expectedMetric": "Test for an increase in visitor-to-application conversion."
+        },
+        "ctaText": "Audit my site (Fintech)",
+        "tags": [
+          "b2b",
+          "payments",
+          "trust"
+        ]
+      }
+    },
+    {
+      "code": "03",
+      "slug": "healthcare",
+      "name": "Healthcare",
+      "icon": "🏥",
+      "funnelType": "booking",
+      "medians": {
+        "crMedianPct": 3.4,
+        "crTopQuartilePct": 6.8,
+        "targetAction": "appointment or callback",
+        "sourceNote": "Illustrative landing page benchmarks for Healthcare. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Private dental practice",
+        "beforeImage": "/images/audits/healthcare-en-before.webp",
+        "afterImage": "/images/audits/healthcare-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Price",
+            "problem": "First visit costs are unclear.",
+            "fix": "Bundle the visit, scan and treatment plan.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Booking",
+            "problem": "The form requires three choices upfront.",
+            "fix": "Ask for a phone number and offer a time within ten minutes.",
+            "x": 55,
+            "y": 65
+          },
+          {
+            "id": 3,
+            "element": "Reviews",
+            "problem": "Ratings are hidden in the menu.",
+            "fix": "Show the map rating and review count.",
+            "x": 92,
+            "y": 87
+          }
+        ],
+        "hypothesis": {
+          "summary": "A fixed price and short form can ease booking anxiety.",
+          "expectedMetric": "Test for an increase in share of visitors leaving contact details."
+        },
+        "ctaText": "Audit my site (Healthcare)",
+        "tags": [
+          "b2c",
+          "booking",
+          "price"
+        ]
+      }
+    },
+    {
+      "code": "04",
+      "slug": "edtech",
+      "name": "EdTech",
+      "icon": "🎓",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 4.1,
+        "crTopQuartilePct": 8.2,
+        "targetAction": "trial lesson or consultation",
+        "sourceNote": "Illustrative landing page benchmarks for EdTech. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Online data analytics course",
+        "beforeImage": "/images/audits/edtech-en-before.webp",
+        "afterImage": "/images/audits/edtech-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Headline",
+            "problem": "Skills and duration are unclear.",
+            "fix": "List tools, duration and practical case reviews.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "First step",
+            "problem": "Enrollment requires an early commitment.",
+            "fix": "Offer the syllabus and a free lesson.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "A sample lesson helps students evaluate the course.",
+          "expectedMetric": "Test for an increase in syllabus downloads and trial lesson bookings per visit."
+        },
+        "ctaText": "Audit my site (EdTech)",
+        "tags": [
+          "b2c",
+          "education",
+          "trial"
+        ]
+      }
+    },
+    {
+      "code": "05",
+      "slug": "travel",
+      "name": "Travel",
+      "icon": "✈️",
+      "funnelType": "booking",
+      "medians": {
+        "crMedianPct": 2.8,
+        "crTopQuartilePct": 5.5,
+        "targetAction": "booking or trip request",
+        "sourceNote": "Illustrative landing page benchmarks for Travel. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Curated group tours",
+        "beforeImage": "/images/audits/travel-en-before.webp",
+        "afterImage": "/images/audits/travel-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Search",
+            "problem": "Exact travel details are mandatory.",
+            "fix": "Offer seasonal and budget presets.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Booking",
+            "problem": "Payment precedes itinerary review.",
+            "fix": "Offer three local picks and a 10% deposit.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Flexible dates and deposits can encourage inquiries.",
+          "expectedMetric": "Test for an increase in trip request rate."
+        },
+        "ctaText": "Audit my site (Travel)",
+        "tags": [
+          "b2c",
+          "booking",
+          "flexibility"
+        ]
+      }
+    },
+    {
+      "code": "06",
+      "slug": "real-estate",
+      "name": "Real Estate",
+      "icon": "🏢",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 1.8,
+        "crTopQuartilePct": 3.9,
+        "targetAction": "brochure request or viewing",
+        "sourceNote": "Illustrative landing page benchmarks for Real Estate. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Residential development",
+        "beforeImage": "/images/audits/real-estate-en-before.webp",
+        "afterImage": "/images/audits/real-estate-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Location and price",
+            "problem": "The slogan hides essential facts.",
+            "fix": "Show starting price, walking time and completion date.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Contact",
+            "problem": "A call feels premature.",
+            "fix": "Send prices and floor plans by chat.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Concrete details help buyers shortlist homes.",
+          "expectedMetric": "Test for an increase in floor plan requests and viewing rate."
+        },
+        "ctaText": "Audit my site (Real Estate)",
+        "tags": [
+          "b2c",
+          "high-ticket",
+          "messenger"
+        ]
+      }
+    },
+    {
+      "code": "07",
+      "slug": "auto",
+      "name": "Auto",
+      "icon": "🚗",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 1.5,
+        "crTopQuartilePct": 3.2,
+        "targetAction": "test drive or trade-in",
+        "sourceNote": "Illustrative landing page benchmarks for Auto. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Car dealership",
+        "beforeImage": "/images/audits/auto-en-before.webp",
+        "afterImage": "/images/audits/auto-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Inventory",
+            "problem": "Availability is unknown.",
+            "fix": "Show stock, lead time and trade-in savings.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Booking",
+            "problem": "A VIN or trim is required.",
+            "fix": "Ask for the model and offer a slot tomorrow.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Stock details and easier booking can speed up visits.",
+          "expectedMetric": "Test for an increase in test drive booking rate."
+        },
+        "ctaText": "Audit my site (Auto)",
+        "tags": [
+          "b2c",
+          "high-ticket",
+          "local"
+        ]
+      }
+    },
+    {
+      "code": "08",
+      "slug": "manufacturing",
+      "name": "Manufacturing",
+      "icon": "🏭",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 1.2,
+        "crTopQuartilePct": 2.9,
+        "targetAction": "quote or specification",
+        "sourceNote": "Illustrative landing page benchmarks for Manufacturing. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Structural steel plant",
+        "beforeImage": "/images/audits/manufacturing-en-before.webp",
+        "afterImage": "/images/audits/manufacturing-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Catalog",
+            "problem": "Photos omit tolerances.",
+            "fix": "Provide CAD files and specifications per item.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Capacity",
+            "problem": "Production scale is unknown.",
+            "fix": "Show monthly output and completed projects.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Specifications help engineers verify fit.",
+          "expectedMetric": "Test for an increase in spec downloads and quote request rate."
+        },
+        "ctaText": "Audit my site (Manufacturing)",
+        "tags": [
+          "b2b",
+          "specs",
+          "trust"
+        ]
+      }
+    },
+    {
+      "code": "09",
+      "slug": "building-industry",
+      "name": "Building Industry",
+      "icon": "🏗️",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 2,
+        "crTopQuartilePct": 4.1,
+        "targetAction": "estimate or site visit",
+        "sourceNote": "Illustrative landing page benchmarks for Building Industry. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Timber home builder",
+        "beforeImage": "/images/audits/building-industry-en-before.webp",
+        "afterImage": "/images/audits/building-industry-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Calculator",
+            "problem": "A phone number and 15 inputs are required.",
+            "fix": "Estimate from size, floors and materials.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Portfolio",
+            "problem": "Renderings omit actual costs.",
+            "fix": "Pair plans with photos, budgets and dates.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "An open estimate clarifies costs before a call.",
+          "expectedMetric": "Test for an increase in estimate downloads and site visit rate."
+        },
+        "ctaText": "Audit my site (Building Industry)",
+        "tags": [
+          "b2c",
+          "calculator",
+          "transparency"
+        ]
+      }
+    },
+    {
+      "code": "10",
+      "slug": "service-sector",
+      "name": "Service Sector",
+      "icon": "🧹",
+      "funnelType": "booking",
+      "medians": {
+        "crMedianPct": 3.8,
+        "crTopQuartilePct": 7.5,
+        "targetAction": "service booking",
+        "sourceNote": "Illustrative landing page benchmarks for Service Sector. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Appliance repair",
+        "beforeImage": "/images/audits/service-sector-en-before.webp",
+        "afterImage": "/images/audits/service-sector-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Callout",
+            "problem": "Diagnostic fees are unclear.",
+            "fix": "Show ETA and fee conditions.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Request",
+            "problem": "Full address and details are mandatory.",
+            "fix": "Start with the district and follow up by phone.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Clear terms help customers decide quickly.",
+          "expectedMetric": "Test for an increase in urgent booking rate."
+        },
+        "ctaText": "Audit my site (Service Sector)",
+        "tags": [
+          "b2c",
+          "local",
+          "urgency"
+        ]
+      }
+    },
+    {
+      "code": "11",
+      "slug": "tech",
+      "name": "Tech",
+      "icon": "💻",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 2.6,
+        "crTopQuartilePct": 5.4,
+        "targetAction": "trial or demo",
+        "sourceNote": "Illustrative landing page benchmarks for Tech. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Reporting automation",
+        "beforeImage": "/images/audits/tech-en-before.webp",
+        "afterImage": "/images/audits/tech-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Interface",
+            "problem": "An abstract visual hides the product.",
+            "fix": "Show a dashboard with key metrics.",
+            "x": 89,
+            "y": 23
+          },
+          {
+            "id": 2,
+            "element": "Trial",
+            "problem": "Visitors have to contact sales.",
+            "fix": "Offer a card-free trial and short video.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "A product preview can encourage activation.",
+          "expectedMetric": "Test for an increase in trial signup rate."
+        },
+        "ctaText": "Audit my site (Tech)",
+        "tags": [
+          "b2b",
+          "saas",
+          "freemium"
+        ]
+      }
+    },
+    {
+      "code": "12",
+      "slug": "green-industry",
+      "name": "Green Industry",
+      "icon": "🌱",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 1.9,
+        "crTopQuartilePct": 4,
+        "targetAction": "payback estimate or installation",
+        "sourceNote": "Illustrative landing page benchmarks for Green Industry. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Solar installation",
+        "beforeImage": "/images/audits/green-industry-en-before.webp",
+        "afterImage": "/images/audits/green-industry-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Payback",
+            "problem": "The message omits financial benefits.",
+            "fix": "Show estimated savings for a sample roof.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Warranty",
+            "problem": "Output monitoring is unclear.",
+            "fix": "Explain performance coverage and monitoring.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "A sample estimate makes savings tangible.",
+          "expectedMetric": "Test for an increase in personalized payback request rate."
+        },
+        "ctaText": "Audit my site (Green Industry)",
+        "tags": [
+          "b2c",
+          "roi",
+          "eco"
+        ]
+      }
+    },
+    {
+      "code": "13",
+      "slug": "media-and-entertainment",
+      "name": "Media & Entertainment",
+      "icon": "🎬",
+      "funnelType": "subscription",
+      "medians": {
+        "crMedianPct": 5.2,
+        "crTopQuartilePct": 9.8,
+        "targetAction": "subscription or registration",
+        "sourceNote": "Illustrative landing page benchmarks for Media & Entertainment. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Documentary streaming",
+        "beforeImage": "/images/audits/media-and-entertainment-en-before.webp",
+        "afterImage": "/images/audits/media-and-entertainment-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Catalog",
+            "problem": "Posters give little context.",
+            "fix": "Add muted trailers, summaries and exclusive labels.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Subscription",
+            "problem": "Payment comes before browsing.",
+            "fix": "Offer ten films for a week with easy cancellation.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Previews help viewers assess the catalog.",
+          "expectedMetric": "Test for an increase in signups converting to paid subscriptions."
+        },
+        "ctaText": "Audit my site (Media & Entertainment)",
+        "tags": [
+          "b2c",
+          "subscription",
+          "content"
+        ]
+      }
+    },
+    {
+      "code": "14",
+      "slug": "agritech",
+      "name": "AgriTech",
+      "icon": "🚜",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 1.1,
+        "crTopQuartilePct": 2.5,
+        "targetAction": "field demo or yield estimate",
+        "sourceNote": "Illustrative landing page benchmarks for AgriTech. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Precision farming platform",
+        "beforeImage": "/images/audits/agritech-en-before.webp",
+        "afterImage": "/images/audits/agritech-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Grower value",
+            "problem": "The message omits savings.",
+            "fix": "Show how drone maps reduce fertilizer use.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Cases",
+            "problem": "Examples lack local context.",
+            "fix": "Filter by crop and region.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Local cases help growers assess value.",
+          "expectedMetric": "Test for an increase in pilot flight request rate."
+        },
+        "ctaText": "Audit my site (AgriTech)",
+        "tags": [
+          "b2b",
+          "niche",
+          "data"
+        ]
+      }
+    },
+    {
+      "code": "15",
+      "slug": "mobile-apps",
+      "name": "Mobile Apps",
+      "icon": "📱",
+      "funnelType": "app_install",
+      "medians": {
+        "crMedianPct": 8.5,
+        "crTopQuartilePct": 15,
+        "targetAction": "App Store or Google Play click",
+        "sourceNote": "Illustrative landing page benchmarks for Mobile Apps. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "Habit tracker",
+        "beforeImage": "/images/audits/mobile-apps-en-before.webp",
+        "afterImage": "/images/audits/mobile-apps-en-after.webp",
+        "imageAspect": "9/16",
+        "issues": [
+          {
+            "id": 1,
+            "element": "App screen",
+            "problem": "The screenshot hides progress.",
+            "fix": "Enlarge the weekly progress view.",
+            "x": 78,
+            "y": 47
+          },
+          {
+            "id": 2,
+            "element": "Ratings",
+            "problem": "Ratings are only visible in the store.",
+            "fix": "Show the store rating and review count.",
+            "x": 88,
+            "y": 86
+          }
+        ],
+        "hypothesis": {
+          "summary": "Visible progress and ratings can encourage installs.",
+          "expectedMetric": "Test for an increase in store click-through rate."
+        },
+        "ctaText": "Audit my site (Mobile Apps)",
+        "tags": [
+          "b2c",
+          "mobile",
+          "aso"
+        ]
+      }
+    },
+    {
+      "code": "16",
+      "slug": "logistics",
+      "name": "Logistics",
+      "icon": "📦",
+      "funnelType": "lead_gen",
+      "medians": {
+        "crMedianPct": 1.6,
+        "crTopQuartilePct": 3.4,
+        "targetAction": "freight quote or truck request",
+        "sourceNote": "Illustrative landing page benchmarks for Logistics. Sample size and dates were not provided.",
+        "methodologyUrl": "/methodology"
+      },
+      "auditExample": {
+        "badge": "Sample automated audit",
+        "siteContext": "International freight",
+        "beforeImage": "/images/audits/logistics-en-before.webp",
+        "afterImage": "/images/audits/logistics-en-after.webp",
+        "imageAspect": "16/9",
+        "issues": [
+          {
+            "id": 1,
+            "element": "Calculator",
+            "problem": "Shippers may lack a customs code.",
+            "fix": "Start with route and weight and offer code assistance.",
+            "x": 61,
+            "y": 37
+          },
+          {
+            "id": 2,
+            "element": "Transit time",
+            "problem": "Worldwide delivery gives no timing.",
+            "fix": "Show sample lead times for China and Turkey.",
+            "x": 55,
+            "y": 65
+          }
+        ],
+        "hypothesis": {
+          "summary": "Simpler inputs allow inquiries without customs expertise.",
+          "expectedMetric": "Test for an increase in initial freight quote request rate."
+        },
+        "ctaText": "Audit my site (Logistics)",
+        "tags": [
+          "b2b",
+          "calculator",
+          "global"
+        ]
+      }
+    }
+  ]
+}
