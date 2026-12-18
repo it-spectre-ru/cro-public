@@ -13,10 +13,7 @@ import { appEnvPlugin } from "./scripts/app-env-plugin.mjs";
 import { isMigrationFile } from "./scripts/migration-plan.mjs";
 
 function resolveNitroPreset(): string {
-  const explicit = process.env.NITRO_PRESET?.trim();
-  if (explicit) return explicit;
-  if (process.env.NETLIFY) return "netlify";
-  return "vercel";
+  return process.env.NITRO_PRESET?.trim() || "node-server";
 }
 
 /** The files `src/lib/db.ts` globs — same directory, same non-recursive scope. */

@@ -4,3 +4,26 @@
 
 # Local Netlify folder
 .netlify
+
+# Dependencies and build output
+/node_modules/
+/.node_modules.lock
+/.vercel/
+/.output/
+/.nitro/
+/.tanstack/
+/.vite/
+/dist/
+/coverage/
+/.audit-browsers/
+*.tsbuildinfo
+*.log
+
+# Local builder state, attachments and browser checks
+/.project_id
+/.grok/*
+!/.grok/app-env.json
+/attachments/
+/screenshots/
+/public/1.pdf
+/public/live-preview.svg

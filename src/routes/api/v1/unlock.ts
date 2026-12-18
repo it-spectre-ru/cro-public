@@ -5,7 +5,7 @@ export const Route = createFileRoute("/api/v1/unlock")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const { handleUnlockRequest } = await import("@/server/unlock-route.server");
+          const { handleUnlockRequest } = await import("@/server/reports/unlock-route.server");
           return await handleUnlockRequest(request);
         } catch (error) {
           console.error("[unlock]", error);

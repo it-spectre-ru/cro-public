@@ -3,8 +3,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { AuditScreen } from "@features/audit";
 
 const getReportOffer = createServerFn({ method: "GET" }).handler(async () => {
-  const { freeReportDownloads, paymentsEnabled } = await import("@/server/report-access.server");
-  const { deliveryOptions } = await import("@/server/report-delivery-config.server");
+  const { freeReportDownloads, paymentsEnabled } = await import("@/server/reports/report-access.server");
+  const { deliveryOptions } = await import("@/server/delivery/report-delivery-config.server");
   const { PRO_AMOUNT_CENTS } = await import("@/server/constants");
   const free = freeReportDownloads();
   return {

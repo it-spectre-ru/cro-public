@@ -81,7 +81,7 @@ SVG
 
 bash deploy/stas-stage/build.sh /stas/
 cd .output
-NITRO_HOST=127.0.0.1 NITRO_PORT=18081 NITRO_APP_BASE_URL=/stas/ node server/index.mjs &
+NITRO_HOST=127.0.0.1 NITRO_PORT=18081 NITRO_APP_BASE_URL=/stas/ node server/runtime.mjs &
 candidate=$!
 verify http://127.0.0.1:18081/stas/
 kill "$candidate"

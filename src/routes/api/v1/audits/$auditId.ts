@@ -7,7 +7,7 @@ export const Route = createFileRoute("/api/v1/audits/$auditId")({
         try {
           const parsedUrl = new URL(request.url);
           const auditId = decodeURIComponent(parsedUrl.pathname.split("/").pop() ?? "");
-          const { handleAuditStatus } = await import("@/server/payments.server");
+          const { handleAuditStatus } = await import("@/server/payments/payments.server");
           return await handleAuditStatus(auditId, parsedUrl.searchParams);
         } catch (error) {
           console.error("[audit] status", error);

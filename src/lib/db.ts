@@ -1,27 +1,8 @@
 import { pendingMigrations } from "../../scripts/migration-plan.mjs";
 
-/** Which database backend is active. */
-export type DbSource = "neon" | "netlify" | "pglite";
-
-// An empty/whitespace DATABASE_URL (an easy misconfig in deploy UIs) must mean
-// "unset" — otherwise production would silently run on the PGLite fallback.
-const rawDatabaseUrl =
-  typeof process !== "undefined" ? process.env.DATABASE_URL : undefined;
-const databaseUrl =
-  rawDatabaseUrl && rawDatabaseUrl.trim() ? rawDatabaseUrl : undefined;
-
-/**
- * Active backend: real **Neon** when `DATABASE_URL` is set (deployed / configured
- * sandbox), otherwise a local embedded **PGLite** (Postgres compiled to WASM) so
- * the app has a working database even with nothing configured — the live preview
- * included. Swap in Neon later by just setting `DATABASE_URL`; no code changes.
- */
-// Netlify Database (managed Postgres) exposes its connection via NETLIFY_DB_URL
-// on Netlify deploys and in `netlify dev`.
-const netlifyDbUrl =
-  typeof process !== "undefined" ? process.env.NETLIFY_DB_URL?.trim() || undefined : undefined;
-
-export const dbSource: DbSource = databaseUrl ? "neon" : netlifyDbUrl ? "netlify" : "pglite";
+export type DbSource = "neon" | "pglite";
+const databaseUrl = typeof process !== "undefined" ? process.env.DATABASE_URL?.trim() : undefined;
+export const dbSource: DbSource = databaseUrl ? "neon" : "pglite";
 
 /**
  * Minimal shared SQL surface, satisfied by both Neon and PGLite. Both the
@@ -110,26 +91,6 @@ function createNeonSql(): Promise<Sql> {
   return globalRef.__pgSqlPromise__;
 }
 
-function createNetlifySql(): Promise<Sql> {
-  globalRef.__pgSqlPromise__ ??= (async () => {
-    const { types } = await import("pg");
-    types.setTypeParser(OID_INT8, Number);
-    types.setTypeParser(OID_DATE, identity);
-    types.setTypeParser(OID_INTERVAL, identity);
-    const { getDatabase } = await import("@netlify/database");
-    // Both driver variants (pg / Neon serverless) expose a pg-compatible pool.
-    const pool = getDatabase().pool as unknown as import("pg").Pool;
-    return toSql(async <T>(text: string, params: unknown[]) => {
-      const res = await pool.query(text, params);
-      return res.rows as T[];
-    });
-  })().catch((err) => {
-    globalRef.__pgSqlPromise__ = undefined;
-    throw err;
-  });
-  return globalRef.__pgSqlPromise__;
-}
-
 async function createPgliteSql(): Promise<Sql> {
   // Embedded Postgres, imported on demand so it never loads on the Neon path.
   // One in-memory instance per process, shared across HMR module instances, so
@@ -202,7 +163,6 @@ async function createSql(): Promise<Sql> {
     );
   }
   if (dbSource === "neon") return createNeonSql();
-  if (dbSource === "netlify") return createNetlifySql();
   return createPgliteSql();
 }
 

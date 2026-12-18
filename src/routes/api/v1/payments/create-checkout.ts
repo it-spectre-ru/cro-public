@@ -5,7 +5,7 @@ export const Route = createFileRoute("/api/v1/payments/create-checkout")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const { handleCreateCheckout } = await import("@/server/payments.server");
+          const { handleCreateCheckout } = await import("@/server/payments/payments.server");
           return await handleCreateCheckout(request);
         } catch (error) {
           console.error("[payment] create", error);

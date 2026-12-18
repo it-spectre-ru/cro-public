@@ -5,7 +5,7 @@ export const Route = createFileRoute("/api/v1/predict")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const { handlePredictRequest } = await import("@/server/predict-route.server");
+          const { handlePredictRequest } = await import("@/server/ai/predict-route.server");
           return await handlePredictRequest(request);
         } catch (error) {
           console.error("[predict] route failed", error);
