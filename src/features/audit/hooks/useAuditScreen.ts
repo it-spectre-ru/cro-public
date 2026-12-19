@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { resolveLocale } from "@/i18n";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { PredictResponse, ProReport, StepIndex } from "@/lib/predict-types";
+import type { PredictResponse, ProReport } from "@/lib/predict-types";
+import { readPrediction } from "@/lib/prediction-stream";
 import { validateUrl } from "../utils";
 import { useAuditMetrics } from "./useAuditMetrics";
 import { useAnalysisProgress } from "./useAnalysisProgress";
@@ -11,48 +12,6 @@ import { PREDICTION_ERRORS } from "@/i18n/prediction";
 import { useRestoreAudit } from "./useRestoreAudit";
 
 const EXAMPLE_CACHE_MS = 30 * 60 * 1000;
-
-async function readPrediction(
-  response: Response,
-  onStep?: (step: StepIndex) => void,
-): Promise<PredictResponse> {
-  const contentType = response.headers.get("content-type") ?? "";
-  if (!contentType.includes("application/x-ndjson") || !response.body) {
-    const text = await response.text();
-    try {
-      return JSON.parse(text) as PredictResponse;
-    } catch {
-      throw new Error(`Invalid prediction response (HTTP ${response.status})`);
-    }
-  }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let result: PredictResponse | null = null;
-  const consume = (line: string) => {
-    if (!line.trim()) return;
-    const event = JSON.parse(line) as {
-      type?: string;
-      step?: StepIndex;
-      payload?: PredictResponse;
-    };
-    if (event.type === "step" && event.step) onStep?.(event.step);
-    if (event.type === "result" && event.payload) result = event.payload;
-  };
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-    for (const line of lines) consume(line);
-  }
-  if (buffer.trim()) consume(buffer);
-  if (!result) {
-    throw new Error(`Prediction stream ended before returning a result (HTTP ${response.status}).`);
-  }
-  return result;
-}
 
 export function useAuditScreen() {
   const { t, i18n } = useTranslation("audit");
@@ -65,7 +24,7 @@ export function useAuditScreen() {
   const [report, setReport] = useState<PredictResponse | null>(null);
   const [pro, setPro] = useState<ProReport | null>(null);
   const metrics = useAuditMetrics(report);
-  const analysis = useAnalysisProgress(phase === "loading");
+  const analysis = useAnalysisProgress();
   const examples = useRef(new Map<string, { report: PredictResponse; expires: number }>());
   const inputRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLElement>(null);
@@ -131,6 +90,7 @@ export function useAuditScreen() {
     }
     const controller = new AbortController();
     predictAbortRef.current = controller;
+    analysis.start();
     setPhase("loading");
     setReport(null);
     setPro(null);
@@ -139,7 +99,7 @@ export function useAuditScreen() {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          accept: "application/json",
+          accept: "application/x-ndjson, application/json",
         },
         body: JSON.stringify({
           url: trimmedUrl,
@@ -148,7 +108,7 @@ export function useAuditScreen() {
         }),
         signal: controller.signal,
       });
-      const payload = await readPrediction(response);
+      const payload = await readPrediction(response, analysis.advance);
       if (controller.signal.aborted) return;
       if (payload.public_report) {
         await analysis.finish();

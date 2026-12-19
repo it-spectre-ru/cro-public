@@ -258,27 +258,31 @@ function crossSiteBlockedResult(): CallToolResult | null {
 const FAILURE_MEMO_TTL_MS = 5_000;
 const failureMemo = new Map<string, { at: number; result: CallToolResult }>();
 
+function readTokenClaims(payload: string): unknown {
+  try {
+    return JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+
 function tokenIdentityKey(token: string): string {
   const payload = token.split(".")[1];
   if (payload) {
-    try {
-      const claims: unknown = JSON.parse(
-        Buffer.from(payload, "base64url").toString("utf8"),
-      );
-      if (claims && typeof claims === "object" && !Array.isArray(claims)) {
-        const { sub, team_id: teamId } = claims as {
-          sub?: unknown;
-          team_id?: unknown;
-        };
-        if (typeof sub === "string" && sub) {
-          return createHash("sha256")
-            .update(
-              JSON.stringify([sub, typeof teamId === "string" ? teamId : null]),
-            )
-            .digest("base64url");
-        }
+    const claims = readTokenClaims(payload);
+    if (claims && typeof claims === "object" && !Array.isArray(claims)) {
+      const { sub, team_id: teamId } = claims as {
+        sub?: unknown;
+        team_id?: unknown;
+      };
+      if (typeof sub === "string" && sub) {
+        return createHash("sha256")
+          .update(
+            JSON.stringify([sub, typeof teamId === "string" ? teamId : null]),
+          )
+          .digest("base64url");
       }
-    } catch {}
+    }
   }
   return createHash("sha256").update(token).digest("base64url");
 }

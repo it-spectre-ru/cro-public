@@ -95,13 +95,13 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
               <Progress>
                 <ProgressHeading>
                   <span role="status">{analysis.label}</span>
-                  <strong aria-hidden="true">{analysis.display}%</strong>
+                  <strong aria-hidden="true">{analysis.percent}%</strong>
                 </ProgressHeading>
                 <ProgressTrack
                   role="progressbar"
                   aria-valuemin={0}
                   aria-valuemax={100}
-                  aria-valuenow={analysis.display}
+                  aria-valuenow={analysis.percent}
                   aria-label={t("progress")}
                 >
                   <span style={{ width: analysis.percent + "%" }} />

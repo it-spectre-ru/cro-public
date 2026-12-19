@@ -1,11 +1,10 @@
-export const STATUS_STEPS = [
-  { at: 0, key: "progressScan" },
-  { at: 3, key: "progressReview" },
-  { at: 6, key: "progressEstimate" },
-  { at: 9, key: "progressFinalize" },
-] as const;
+export const STATUS_STEPS = {
+  1: { percent: 0, key: "progressScan" },
+  2: { percent: 33, key: "progressReview" },
+  3: { percent: 67, key: "progressEstimate" },
+  done: { percent: 100, key: "progressDone" },
+} as const;
 
-export const ANALYSIS_PROGRESS_INTERVAL_MS = 100;
 export const ANALYSIS_FINISH_DELAY_MS = 350;
 export const COUNT_UP_DURATION_MS = 380;
 export const PAYMENT_STATUS_INTERVAL_MS = 4000;

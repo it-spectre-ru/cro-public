@@ -62,7 +62,6 @@ const DEV_USER_STATE: CurrentUserState = {
  */
 export function useCurrentUserState(): CurrentUserState {
   if (!authEnabled) return DEV_USER_STATE;
-  // eslint-disable-next-line react-hooks/rules-of-hooks -- authEnabled is constant for the app's lifetime
   const { data, isPending } = authClient.useSession();
   const rawUser = data?.user;
   // eslint-disable-next-line react-hooks/rules-of-hooks -- authEnabled is constant for the app's lifetime
@@ -79,7 +78,7 @@ export function useCurrentUserState(): CurrentUserState {
         : null,
       isPending,
     }),
-    [rawUser?.id, rawUser?.name, rawUser?.email, rawUser?.image, isPending],
+    [rawUser, isPending],
   );
 }
 

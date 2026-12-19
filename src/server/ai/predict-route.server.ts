@@ -70,7 +70,7 @@ export async function handlePredictRequest(request: Request): Promise<Response> 
           console.error("[predict] stream failed", error);
           send({
             type: "result",
-            payload: empty(url, "TARGET_SITE_UNREACHABLE", locale),
+            payload: empty(url, "PREDICT_INTERNAL", locale),
           });
         } finally {
           if (controller.desiredSize !== null) controller.close();
@@ -81,6 +81,7 @@ export async function handlePredictRequest(request: Request): Promise<Response> 
     return new Response(stream, {
       headers: {
         "content-type": "application/x-ndjson; charset=utf-8",
+        "x-accel-buffering": "no",
         "cache-control": "no-store",
         "x-content-type-options": "nosniff",
       },
