@@ -97,6 +97,9 @@ export const Grid = styled(TabsList)`
     font-weight: 650;
     color: var(--muted);
     font-size: clamp(13px, 1.45vw, 15px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
     @media (prefers-reduced-motion: no-preference) {
       transition:
         background 180ms,

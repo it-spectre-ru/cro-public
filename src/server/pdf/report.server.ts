@@ -76,10 +76,10 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     });
   }
   const headings = [
-    "Traffic Readiness Score",
+    t("Оценка первого экрана", "First-screen score"),
     t("Первый экран на двух устройствах", "First impressions across devices"),
     t("Два варианта первого экрана", "Two opening messages to test"),
-    t("Измерение рекламных событий", "Ad tracking and performance"),
+    t("Как проверить учёт обращений", "Ad tracking and performance"),
     audit && !audit.verifiedIssues.length
       ? t("Контрольные проверки", "Control checks")
       : t("Приоритетные эксперименты", "Prioritized experiments"),
@@ -157,7 +157,7 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     t("Доверие", "Trust"),
     "CTA",
     t("Мобильный LCP", "Mobile LCP"),
-    t("Трекинг", "Tracking"),
+    t("Аналитика", "Tracking"),
   ];
   const levels =
     locale === "ru"

@@ -91,7 +91,7 @@ export function buildProPlanHtml(
     t("exportTitle") + " — " + viewModel.host,
     `  <div class="meta">URL: ${escapeHtml(inputUrl)} · ${escapeHtml(t("exportCategory"))}: <span lang="${viewModel.contentLocale}">${escapeHtml(viewModel.categoryLabel)}</span></div>
   <div class="kpi">
-    <strong>Traffic Readiness Score</strong> ${viewModel.score}
+    <strong>${escapeHtml(t("readiness"))}</strong> ${viewModel.score}
   </div>
   ${proView.extended?.brief ? extendedHtml : `<p>${escapeHtml(viewModel.verdict)}</p>`}
   <h2>${escapeHtml(t("exportDiagnosis"))}</h2>

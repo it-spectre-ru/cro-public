@@ -1,5 +1,5 @@
 {
-  "readiness": "Traffic readiness score",
+  "readiness": "First-screen score",
   "mainFinding": "Key finding",
   "back": "Audit another website",
   "estimate": "Estimated CR",
@@ -132,5 +132,7 @@
   "checkoutAction": "Checkout",
   "planTracking": "Tracking checks to help you measure the impact of changes on inquiries.",
   "readinessHint": "This score is based on the page review. Measuring actual conversion requires visit and conversion data.",
-  "validationPlan": "What to change and how to measure results"
+  "validationPlan": "What to change and how to measure results",
+  "paymentMethod": "Pay with cryptocurrency via PST.NET. Choose a network and token on the next step. Your report opens once the transfer is confirmed.",
+  "crypto": "Cryptocurrency"
 }

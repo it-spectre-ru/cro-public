@@ -204,7 +204,7 @@ export function assess(
       !devices.length
         ? missing
         : !offer
-          ? t("H1 не виден до сгиба", "No visible H1")
+          ? t("На первом экране не видно главного заголовка", "No visible H1")
           : offer === 6
             ? t("Заголовок не объясняет продукт", "Product unclear")
             : offer === 13
@@ -227,7 +227,7 @@ export function assess(
               )
             : trust === 6
               ? t("Только косвенные признаки", "Indirect signals only")
-              : t("Нет маркеров до сгиба", "No markers above the fold"),
+              : t("На первом экране не найдено подтверждений доверия", "No markers above the fold"),
     ),
     cta: criterion(
       cta,
@@ -244,8 +244,14 @@ export function assess(
                 "%"
               : t("Главное действие не выделено", "No clear primary action")
             : cta === 6
-              ? t("Только шапка или одно устройство", "Header only or one device")
-              : t("До сгиба нет целевого действия", "No action above the fold"),
+              ? t(
+                  "Кнопка видна только в шапке или на одном устройстве",
+                  "Header only or one device",
+                )
+              : t(
+                  "На первом экране не видно, как сделать следующий шаг",
+                  "No action above the fold",
+                ),
     ),
     mobile: criterion(
       speed(lcp),
@@ -256,7 +262,7 @@ export function assess(
       points,
       [...detected, ...(hasConsentBanner ? [t("Баннер cookies", "Consent banner")] : [])],
       points === 20
-        ? t("База, реклама и расширенный трекинг", "Analytics, ads and advanced signals")
+        ? t("Найдены инструменты аналитики и учёта рекламы", "Analytics, ads and advanced signals")
         : points === 13
           ? t("Аналитика и рекламный пиксель", "Analytics and ad pixel")
           : points === 6
@@ -271,8 +277,8 @@ export function assess(
   const cap =
     points === 0
       ? t(
-          "Потолок оценки 65/100: без измеримых конверсий масштабирование платного трафика ведёт к потере бюджета",
-          "Score capped at 65/100. Scaling traffic without measurable conversions is unsafe.",
+          "Максимальная оценка в этом случае — 65/100. На странице не обнаружены признаки аналитики. Перед увеличением расходов на рекламу проверьте, фиксируются ли обращения",
+          "Score capped at 65/100. No tracking signals were detected. Check that inquiries are recorded before increasing ad spend.",
         )
       : "";
   const verifiedIssues = keys

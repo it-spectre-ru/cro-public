@@ -116,7 +116,7 @@ export const FormFields = styled.div`
     color: ${(p) => p.theme.tone.low.ink};
   }
   @media (min-width: 768px) {
-    grid-template-columns: minmax(0, 1fr) 240px;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, max-content);
     > button {
       grid-column: 2;
       grid-row: 1;

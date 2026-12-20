@@ -6,7 +6,8 @@ import { scrollBehavior, trackNiche } from "./niche";
 import { useNicheAttribution } from "./useNicheAttribution";
 import { useTranslation } from "react-i18next";
 import { resolveLocale } from "@/i18n";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { auditQuery } from "@/lib/audience";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { PredictResponse, ProReport } from "@/lib/predict-types";
 import { requestPrediction } from "./requests";
@@ -25,7 +26,8 @@ export function useAuditScreen() {
   const attribution = useNicheAttribution();
   const items = useNicheCatalog(locale);
   const selectedNiche = items?.find((item) => item.slug === attribution);
-  const query = `?lang=${locale}${attribution ? "&niche=" + attribution : ""}`;
+  const audience = useSearch({ from: "/", select: (search) => search.utm_audience });
+  const query = auditQuery(locale, attribution, audience);
   const { returning, returnToTop } = useAuditReturn();
   const { url, updateDraft } = useAuditDraft();
   const [clientError, setClientError] = useState<{
@@ -245,6 +247,9 @@ export function useAuditScreen() {
   );
 
   return {
+    headline: audience ? t(`audiences.${audience}.headline`) : t("headline"),
+    headlineAccent: audience ? t(`audiences.${audience}.headlineAccent`) : t("headlineAccent"),
+    intro: audience ? t(`audiences.${audience}.intro`) : t("intro"),
     url: errorCode ? report?.input_url || url : url,
     returning,
     attribution,

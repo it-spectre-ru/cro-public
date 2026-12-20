@@ -1,4 +1,5 @@
 import { reportV2Enabled } from "./version.ts";
+import { auditQuery } from "@/lib/audience";
 import { sampleSnapshot } from "./sample-snapshot.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -198,7 +199,8 @@ export async function sampleReport(params: URLSearchParams) {
       "Anonymized manual review of public product copy · December 2026. No screenshots, store analytics or experiment results.",
     );
   const niche = params.get("niche");
-  const home = `./?lang=${locale}${niche ? "&amp;niche=" + encodeURIComponent(niche) : ""}`;
+  const home =
+    "./" + auditQuery(locale, niche, params.get("utm_audience")).replaceAll("&", "&amp;");
   const links = download
     ? ""
     : `<nav class="sample-actions"><a href="${home}">← ${t("Проверить свой сайт", "Audit your site")}</a><a href="?lang=${locale}&amp;download=1" download>${t("Скачать PDF", "Download PDF")}</a><a href="?lang=${locale}&amp;download=1&amp;format=html" download>${t("Скачать HTML", "Download HTML")}</a></nav>`;

@@ -11,7 +11,7 @@ export function useNicheSelection(items: Niche[]) {
     const niche = items.find((item) => item.slug === slug)!;
     return {
       ...niche,
-      label: slug === "media-and-entertainment" ? "Media" : niche.name,
+      label: niche.name === "Media & Entertainment" ? "Media" : niche.name,
     };
   });
   const selected = items.find((n) => n.slug === query) ?? choices[0];

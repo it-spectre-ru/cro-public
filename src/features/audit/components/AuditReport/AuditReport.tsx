@@ -112,6 +112,7 @@ export function AuditReport({
               ) : (
                 <>
                   {t("proAudit")} <strong>{downloadUrl ? t("freeDownload") : "$19"}</strong>
+                  {!downloadUrl && <small>{t("crypto")}</small>}
                 </>
               )}
             </div>
@@ -376,6 +377,7 @@ export function AuditReport({
               </>
             ) : (
               <>
+                <Status>{t("paymentMethod")}</Status>
                 <Button type="button" data-block disabled={paying} onClick={handleCheckout}>
                   <span>{paying ? t("creatingInvoice") : offerLabel}</span>
                   {!paying && <ArrowRight size={16} aria-hidden="true" />}

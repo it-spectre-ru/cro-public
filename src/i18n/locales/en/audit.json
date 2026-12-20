@@ -8,14 +8,14 @@
   "loadingReport": "Loading report…",
   "nicheLabel": "Industry",
   "returnAudit": "Back to audit",
-  "headline": "Where is your website",
-  "headlineAccent": "losing leads?",
+  "headline": "What could help your site",
+  "headlineAccent": "generate more leads?",
   "sampleLink": "View sample report",
-  "intro": "See what could be costing you leads on your first screen and which fixes to test.",
+  "intro": "See what might stop visitors from getting in touch on your first screen. Find out what to check before increasing your ad budget.",
   "confirmingPayment": "Confirming payment…",
   "progress": "Analysis progress",
   "urlLabel": "Page URL",
-  "submit": "Get a website audit",
+  "submit": "Check my site for free",
   "examples": "Choose a site to audit",
   "examplesHint": "Select a card to start the audit immediately.",
   "predictionFailed": "Could not generate a report",
@@ -24,15 +24,16 @@
     "title": "What’s in each report",
     "basic": "Basic report",
     "free": "Free",
-    "diagnosis": "A five-point checklist for paid traffic readiness.",
+    "diagnosis": "Five checks of your first screen to identify potential obstacles and what to review first.",
     "pro": "Pro report",
     "freeNow": "Free for now",
     "price": "{{price}} per audit",
     "unavailable": "Currently unavailable",
-    "plan": "Seven PDF pages covering device views, copy variants, tracking checks and a test plan.",
+    "plan": "Get three prioritized fixes, two copy options and a way to check each change. Share the plan with your contractor to discuss costs and timing.",
     "later": "Once paid access launches, each audit will cost {{price}}.",
     "example": "Footwear store · Sneaker product page",
-    "open": "View the sample Pro audit"
+    "open": "View the sample Pro audit",
+    "payment": "One-time cryptocurrency payment via PST.NET."
   },
   "preview": {
     "quartileHint": "The conversion rate reached or exceeded by a quarter of pages in this example.",
@@ -70,7 +71,7 @@
   "urlNoDomain": "Enter a domain such as https://example.com",
   "progressScan": "Loading the page…",
   "progressReview": "Reviewing page content…",
-  "progressEstimate": "Checking traffic readiness…",
+  "progressEstimate": "Checking for potential obstacles…",
   "progressDone": "Done!",
   "paymentCancelled": "Payment was canceled. The Pro report is still locked.",
   "paymentPending": "Payment is still pending. If you already sent the transfer, refresh in a minute.",
@@ -81,5 +82,47 @@
   "errorThinContent": "The page returned too little text to generate a report.",
   "errorRedirects": "The website is stuck in a redirect loop.",
   "errorNetwork": "We couldn’t reach the audit service. Try again.",
-  "errorGeneric": "We couldn’t generate a report. Try again."
+  "errorGeneric": "We couldn’t generate a report. Try again.",
+  "audiences": {
+    "escalating-acquisition-costs": {
+      "headline": "Getting fewer leads for your budget?",
+      "headlineAccent": "Check your landing page",
+      "intro": "Compare your ad’s promise with what visitors see after the click. Find potential obstacles before you increase ad spend."
+    },
+    "analytics-attribution-gaps": {
+      "headline": "Do your reports capture",
+      "headlineAccent": "every inquiry?",
+      "intro": "Review the first screen and identify actions worth tracking. Compare those events with actual inquiries before making budget decisions."
+    },
+    "engineering-bottlenecks": {
+      "headline": "Which website changes",
+      "headlineAccent": "deserve development time?",
+      "intro": "Find obstacles on your first screen and decide which fixes to discuss with developers before committing to a rebuild."
+    },
+    "low-lead-quality-and-churn": {
+      "headline": "More leads, but too few",
+      "headlineAccent": "good customers?",
+      "intro": "Check whether your first screen explains who the offer is for, what it includes and what happens after someone signs up."
+    },
+    "insufficient-testing-traffic": {
+      "headline": "Too little traffic for",
+      "headlineAccent": "a reliable A/B test?",
+      "intro": "Review your first screen to identify potential sources of confusion and questions to ask customers before running a lengthy experiment."
+    },
+    "mobile-checkout-abandonment": {
+      "headline": "Can mobile shoppers",
+      "headlineAccent": "start an order easily?",
+      "intro": "Check whether visitors can understand your offer and find the next step on a phone. See what to investigate before changing your checkout."
+    },
+    "brand-and-compliance-constraints": {
+      "headline": "What can you improve",
+      "headlineAccent": "within brand guidelines?",
+      "intro": "Give marketing, legal and leadership a first-screen review to discuss. Explore clearer wording while preserving required disclosures."
+    },
+    "choice-overload": {
+      "headline": "Can customers find",
+      "headlineAccent": "the right product or plan?",
+      "intro": "Check whether your first screen helps visitors understand the options and decide where to start. Identify what could make choosing difficult."
+    }
+  }
 }

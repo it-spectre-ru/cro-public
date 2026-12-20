@@ -31,6 +31,7 @@ export function ReportComparison({
         </dt>
         <dd>
           {t("plan")}
+          {!offer.free && offer.price && <small>{t("payment")}</small>}
           {offer.free && <small>{t("later", { price: offer.price })}</small>}
         </dd>
       </dl>

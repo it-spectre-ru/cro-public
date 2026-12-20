@@ -1,5 +1,6 @@
 import { Global, ThemeProvider } from "@emotion/react";
 import { appTheme, documentStyles } from "@/ui";
+import { resolveAudience } from "@/lib/audience";
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
@@ -11,6 +12,7 @@ import appCss from "../styles.css?url";
 export const Route = createRootRoute({
   validateSearch: (search: Record<string, unknown>) => ({
     ...search,
+    utm_audience: resolveAudience(search.utm_audience),
     niche: typeof search.niche === "string" ? search.niche : undefined,
     audit_id: typeof search.audit_id === "string" ? search.audit_id : undefined,
     order_id: typeof search.order_id === "string" ? search.order_id : undefined,

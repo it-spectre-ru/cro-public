@@ -78,6 +78,9 @@ export function AuditScreen({
 }) {
   const { t } = useTranslation("audit");
   const {
+    headline,
+    headlineAccent,
+    intro,
     url,
     attribution,
     returning,
@@ -132,9 +135,9 @@ export function AuditScreen({
           <Intro aria-labelledby="audit-title">
             <Vortex />
             <Headline id="audit-title">
-              {t("headline")} <span>{t("headlineAccent")}</span>
+              {headline} <span>{headlineAccent}</span>
             </Headline>
-            <Lead>{t("intro")}</Lead>
+            <Lead>{intro}</Lead>
           </Intro>
 
           {payNote && <Message role="status">{payNote}</Message>}
