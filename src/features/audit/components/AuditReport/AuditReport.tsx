@@ -79,6 +79,8 @@ export function AuditReport({
     printProPlan,
   } = useAuditReport(report, pro);
   const {
+    checkoutRef,
+    checkoutErrorRef,
     gateMessage,
     paying,
     pstOrder,
@@ -279,7 +281,12 @@ export function AuditReport({
               ))}
             </FeatureList>
             {pstOrder ? (
-              <PaymentPanel>
+              <PaymentPanel
+                ref={checkoutRef}
+                tabIndex={-1}
+                role="region"
+                aria-label={t("checkoutTitle")}
+              >
                 <Row>
                   <h3>{t("checkoutTitle")}</h3>
                   <Button type="button" variant="ghost" onClick={closeOrder}>
@@ -377,7 +384,11 @@ export function AuditReport({
                 <PayHint>{t("payback")}</PayHint>
               </>
             )}
-            {gateMessage && <Status role="status">{gateMessage}</Status>}
+            {gateMessage && (
+              <div ref={checkoutErrorRef} tabIndex={-1}>
+                <Status role="status">{gateMessage}</Status>
+              </div>
+            )}
           </ProPlan>
         )}
       </TrafficPanel>

@@ -18,7 +18,7 @@ function watchField(
   };
 }
 
-export function useStickyAudit(slug: string) {
+export function useStickyAudit(slug: string, changeUrl: (value: string) => void) {
   const field = useRef<HTMLInputElement>(null);
   const [sticky, setSticky] = useState(false);
   useEffect(() => {
@@ -29,5 +29,9 @@ export function useStickyAudit(slug: string) {
     field.current?.focus({ preventScroll: true });
     field.current?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
   }
-  return { sticky, field, focus };
+  function clear() {
+    changeUrl("");
+    field.current?.focus();
+  }
+  return { sticky, field, focus, clear };
 }

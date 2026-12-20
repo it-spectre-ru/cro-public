@@ -42,6 +42,7 @@ export function LanguageSwitcher() {
           activeProps={{ "aria-current": lang === i18n.language ? "page" : undefined }}
           hrefLang={lang}
           lang={lang}
+          replace
           resetScroll={false}
         >
           {lang.toUpperCase()}

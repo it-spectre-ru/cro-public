@@ -64,38 +64,43 @@ export function useRestoreAudit(onRestore: RestoreAudit, clearReport: () => void
   const auditId = useSearch({ from: "/", select: (s) => s.audit_id });
   const orderId = useSearch({ from: "/", select: (s) => s.order_id });
   const payment = useSearch({ from: "/", select: (s) => s.payment });
+  const [restoring, setRestoring] = useState(Boolean(auditId && payment !== "cancel"));
   const hasAuditParams = auditId !== undefined || orderId !== undefined || payment !== undefined;
-  const unlocked = useRef<string | null>(null);
-  const markUnlocked = useCallback((id: string) => {
-    unlocked.current = id;
+  const displayed = useRef<string | null>(null);
+  const markDisplayed = useCallback((id: string) => {
+    displayed.current = id;
   }, []);
 
-  const clearRestoration = useCallback(() => {
-    unlocked.current = null;
-    pending.current?.abort();
-    pending.current = null;
-    setConfirming(false);
-    setPayNote(null);
-    if (hasAuditParams) {
-      void navigate({
-        search: (prev) => ({
-          ...prev,
-          audit_id: undefined,
-          payment: undefined,
-          order_id: undefined,
-        }),
-        hash: true,
-        replace: true,
-        resetScroll: false,
-      });
-    }
-  }, [hasAuditParams, navigate]);
+  const clearRestoration = useCallback(
+    (replace = true) => {
+      displayed.current = null;
+      pending.current?.abort();
+      pending.current = null;
+      setRestoring(false);
+      setConfirming(false);
+      setPayNote(null);
+      if (hasAuditParams) {
+        void navigate({
+          search: (prev) => ({
+            ...prev,
+            audit_id: undefined,
+            payment: undefined,
+            order_id: undefined,
+          }),
+          replace,
+          resetScroll: false,
+        });
+      }
+    },
+    [hasAuditParams, navigate],
+  );
 
   const syncReport = useCallback(() => {
     const previous = pending.current;
     pending.current = null;
-    const keepUnlocked = auditId === unlocked.current && !orderId && !payment;
-    unlocked.current = null;
+    const keepDisplayed = auditId === displayed.current && !orderId && !payment;
+    displayed.current = null;
+    setRestoring(false);
     setConfirming(false);
     setPayNote(null);
     if (!auditId) {
@@ -104,12 +109,13 @@ export function useRestoreAudit(onRestore: RestoreAudit, clearReport: () => void
     }
     const controller = new AbortController();
     pending.current = controller;
-    if (!keepUnlocked) {
+    if (!keepDisplayed) {
       clearReport();
       if (payment === "cancel") {
         setPayNote("paymentCancelled");
       } else {
         const waitForPayment = payment === "success";
+        setRestoring(true);
         setConfirming(waitForPayment);
         void findSavedAudit(auditId, orderId ?? null, waitForPayment, controller.signal).then(
           (audit) => {
@@ -119,6 +125,7 @@ export function useRestoreAudit(onRestore: RestoreAudit, clearReport: () => void
             } else {
               setPayNote(waitForPayment ? "paymentPending" : "savedReportUnavailable");
             }
+            setRestoring(false);
             setConfirming(false);
           },
         );
@@ -129,5 +136,11 @@ export function useRestoreAudit(onRestore: RestoreAudit, clearReport: () => void
 
   useEffect(() => syncReport(), [syncReport]);
 
-  return { confirming, clearRestoration, markUnlocked, payNote: payNote ? t(payNote) : null };
+  return {
+    restoring,
+    confirming,
+    clearRestoration,
+    markDisplayed,
+    payNote: payNote ? t(payNote) : null,
+  };
 }

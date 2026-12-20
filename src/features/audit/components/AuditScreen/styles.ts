@@ -1,4 +1,4 @@
-import { Progress as ReUIProgress } from "@/ui/reui";
+import { Skeleton, Progress as ReUIProgress } from "@/ui/reui";
 import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
 import { rgba } from "polished";
@@ -33,36 +33,6 @@ export const Page = styled.main`
     &[data-floating="true"] {
       padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
     }
-  }
-`;
-
-export const Brand = styled.header`
-  height: 64px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  letter-spacing: -0.055em;
-  font-size: 24px;
-  font-weight: 800;
-  @media (min-width: 768px) {
-    height: 72px;
-    font-size: 26px;
-  }
-  nav {
-    display: flex;
-    gap: 2px;
-    padding: 2px;
-    background: #edf0f6;
-    border-radius: 12px;
-  }
-  nav a {
-    border-radius: 10px;
-    text-decoration: none;
-  }
-  nav a[aria-current="page"] {
-    color: ${(p) => p.theme.color.accent};
-    background: white;
-    box-shadow: 0 1px 4px #17234412;
   }
 `;
 
@@ -147,7 +117,7 @@ export const FormFields = styled.div`
   }
   @media (min-width: 768px) {
     grid-template-columns: minmax(0, 1fr) 240px;
-    button {
+    > button {
       grid-column: 2;
       grid-row: 1;
     }
@@ -175,7 +145,7 @@ export const InputWrap = styled.div`
   }
 `;
 export const UrlField = styled(Field)`
-  padding-left: 50px;
+  padding-inline: 50px;
   background: white;
   box-shadow: 0 3px 8px #17234408;
   height: 56px;
@@ -414,5 +384,23 @@ export const Message = styled(Panel)`
   & > svg {
     flex-shrink: 0;
     margin-top: 2px;
+  }
+`;
+
+export const ReportPlaceholder = styled(Skeleton)`
+  margin: 24px auto;
+  max-width: 1040px;
+  background: transparent;
+  display: grid;
+  gap: 20px;
+  color: ${(p) => p.theme.color.muted};
+  div {
+    height: 180px;
+    background: #e8edf6;
+    border-radius: 16px;
+  }
+  div:first-of-type {
+    width: 52%;
+    height: 36px;
   }
 `;

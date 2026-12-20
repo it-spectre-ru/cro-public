@@ -1,4 +1,13 @@
 {
+  "home": "На главную",
+  "reportTitle": "{{host}} — Отчёт {{appName}}",
+  "cancel": "Отменить",
+  "clearUrl": "Очистить адрес",
+  "enterUrl": "Ввести адрес сайта",
+  "retry": "Повторить",
+  "loadingReport": "Загружаем отчёт…",
+  "nicheLabel": "Ниша",
+  "returnAudit": "Вернуться к диагностике",
   "headline": "Где сайт теряет",
   "headlineAccent": "заявки?",
   "sampleLink": "Смотреть пример отчёта",

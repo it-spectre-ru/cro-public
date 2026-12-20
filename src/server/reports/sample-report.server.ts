@@ -197,9 +197,11 @@ export async function sampleReport(params: URLSearchParams) {
       "Анонимизированный ручной разбор публичной страницы · декабрь 2026. По тексту карточки, без снимков, аналитики и результатов экспериментов.",
       "Anonymized manual review of public product copy · December 2026. No screenshots, store analytics or experiment results.",
     );
+  const niche = params.get("niche");
+  const home = `./?lang=${locale}${niche ? "&amp;niche=" + encodeURIComponent(niche) : ""}`;
   const links = download
     ? ""
-    : `<nav class="sample-actions"><a href="./">← ${t("Проверить свой сайт", "Audit your site")}</a><a href="?lang=${locale}&amp;download=1" download>${t("Скачать PDF", "Download PDF")}</a><a href="?lang=${locale}&amp;download=1&amp;format=html" download>${t("Скачать HTML", "Download HTML")}</a></nav>`;
+    : `<nav class="sample-actions"><a href="${home}">← ${t("Проверить свой сайт", "Audit your site")}</a><a href="?lang=${locale}&amp;download=1" download>${t("Скачать PDF", "Download PDF")}</a><a href="?lang=${locale}&amp;download=1&amp;format=html" download>${t("Скачать HTML", "Download HTML")}</a></nav>`;
   return new Response(
     reportDocument(locale, title, `<div class="meta">${note}</div>${links}${body}`),
     {

@@ -1,4 +1,5 @@
 import { Tabs, TabsTrigger, TabsContent, TabsList, InfoPopover, Hint } from "@/ui/reui";
+import { ClearAddress } from "../ClearAddress";
 import { nicheIcons } from "./constants";
 import { Component, type ReactNode, type FormEventHandler } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,7 +7,6 @@ import { ArrowUp, ArrowRight, Info, Check, FlaskConical } from "lucide-react";
 import { resolveLocale } from "@/i18n";
 import { Button, Field, Status } from "@/ui";
 import {
-  useNicheCatalog,
   useNicheSelection,
   useAuditComparison,
   useStickyAudit,
@@ -33,10 +33,12 @@ class PreviewBoundary extends Component<{ children: ReactNode; fallback: ReactNo
   }
 }
 
-export function AuditPreview(props: AuditFields) {
+export function AuditPreview({
+  items,
+  ...props
+}: AuditFields & { items: Niche[] | null | undefined }) {
   const { t, i18n } = useTranslation("audit");
   const locale = resolveLocale(i18n.language);
-  const items = useNicheCatalog(locale);
   const fallback = (
     <p role="alert">
       {t("preview.error")} <a href="#page-url">{t("preview.manual")}</a>
@@ -71,7 +73,7 @@ export function AuditPreview(props: AuditFields) {
 function Catalog({ items, ...props }: AuditFields & { items: Niche[] }) {
   const { t } = useTranslation("audit");
   const { grid, choices, selected, select, move, change } = useNicheSelection(items);
-  const { sticky, field, focus } = useStickyAudit(selected.slug);
+  const { sticky, field, focus, clear } = useStickyAudit(selected.slug, props.changeUrl);
   return (
     <>
       <p id="niche-title">{t("preview.pick")}</p>
@@ -93,18 +95,21 @@ function Catalog({ items, ...props }: AuditFields & { items: Niche[] }) {
             <input type="hidden" name="niche" value={selected.slug} />
             <input type="hidden" name="utm_content" value={selected.slug + "_niche_example"} />
             <label htmlFor="niche-url">{t("urlLabel")}</label>
-            <Field
-              id="niche-url"
-              name="url"
-              type="url"
-              autoComplete="url"
-              ref={field}
-              placeholder={t("urlPlaceholder")}
-              value={props.url}
-              onChange={(e) => props.changeUrl(e.currentTarget.value)}
-              aria-invalid={Boolean(props.clientError)}
-              aria-describedby={props.clientError ? "niche-error" : undefined}
-            />
+            <div className="relative">
+              <Field
+                id="niche-url"
+                name="url"
+                type="url"
+                autoComplete="url"
+                ref={field}
+                placeholder={t("urlPlaceholder")}
+                value={props.url}
+                onChange={(e) => props.changeUrl(e.currentTarget.value)}
+                aria-invalid={Boolean(props.clientError)}
+                aria-describedby={props.clientError ? "niche-error" : undefined}
+              />
+              {props.url && <ClearAddress onClear={clear} />}
+            </div>
             {props.clientError && (
               <Status role="alert" id="niche-error">
                 {props.clientError}
@@ -158,7 +163,14 @@ function Comparison({ niche, change }: { niche: Niche; change: () => void }) {
           >
             {m.sourceNote}
             <a
-              href={import.meta.env.BASE_URL + m.methodologyUrl.slice(1) + "?lang=" + i18n.language}
+              href={
+                import.meta.env.BASE_URL +
+                m.methodologyUrl.slice(1) +
+                "?lang=" +
+                i18n.language +
+                "&niche=" +
+                slug
+              }
               target="_blank"
               rel="noopener"
             >

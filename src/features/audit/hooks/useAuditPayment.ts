@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PredictResponse, ProReport } from "@/lib/predict-types";
 import { trackAction } from "./useAuditMetrics";
 import { requestCheckout, requestPaymentStatus, type PstVariant } from "./requests";
+import { scrollBehavior } from "./niche";
 import { usePaymentCopy } from "./usePaymentCopy";
 import { PAYMENT_STATUS_INTERVAL_MS } from "./constants";
 
@@ -24,6 +25,11 @@ type PstOrderState = {
   status: string;
   variants: PstVariant[];
 };
+
+function focusCheckout(element: HTMLElement | null) {
+  element?.focus({ preventScroll: true });
+  element?.scrollIntoView({ block: "start", behavior: scrollBehavior() });
+}
 
 function startPaymentStatusPolling(checkStatus: () => Promise<boolean>) {
   const timer = window.setInterval(function pollPaymentStatus() {
@@ -95,6 +101,14 @@ export function useAuditPayment(
   const auditId = report.report_id;
   const orderUuid = pstOrder?.orderUuid;
   const orderStatus = pstOrder?.status;
+  const checkoutRef = useRef<HTMLDivElement>(null);
+  const checkoutErrorRef = useRef<HTMLDivElement>(null);
+  const showCheckoutError = Boolean(gateMessage && !orderUuid);
+  useEffect(() => {
+    if (orderUuid) focusCheckout(checkoutRef.current);
+    else if (showCheckoutError) focusCheckout(checkoutErrorRef.current);
+  }, [orderUuid, showCheckoutError]);
+
   const hasProReport = Boolean(pro);
 
   useEffect(
@@ -183,6 +197,8 @@ export function useAuditPayment(
   }
 
   return {
+    checkoutRef,
+    checkoutErrorRef,
     gateMessage: gateMessage ? t(gateMessage) : null,
     paying,
     pstOrder,

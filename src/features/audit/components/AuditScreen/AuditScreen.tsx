@@ -10,15 +10,16 @@ import {
   ArrowUpLeft,
   Link2,
 } from "lucide-react";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { APP_NAME } from "@/constants";
-import { Status } from "@/ui";
+import { SiteHeader } from "@/components/SiteHeader";
+import { ClearAddress } from "../ClearAddress";
+
+import { Button, Status } from "@/ui";
 import { useAuditScreen, useProgressBar, useVortex } from "@features/audit/hooks";
 import { AuditPreview } from "../AuditPreview";
 import { AuditReport } from "../AuditReport";
 import { examples } from "./constants";
 import {
-  Brand,
+  ReportPlaceholder,
   ExampleButton,
   ExampleGrid,
   ExampleIcon,
@@ -42,9 +43,10 @@ import {
 } from "./styles";
 
 function AnalysisProgress({
+  cancel,
   step,
   label,
-}: Pick<ReturnType<typeof useAuditScreen>["analysis"], "step" | "label">) {
+}: Pick<ReturnType<typeof useAuditScreen>["analysis"], "step" | "label"> & { cancel: () => void }) {
   const { t } = useTranslation("audit");
   const { track, percent } = useProgressBar(step);
 
@@ -55,6 +57,9 @@ function AnalysisProgress({
         <strong aria-hidden="true">{percent}%</strong>
       </ProgressHeading>
       <ProgressTrack ref={track} value={percent} aria-label={t("progress")} />
+      <Button type="button" variant="ghost" onClick={cancel}>
+        {t("cancel")}
+      </Button>
     </Progress>
   );
 }
@@ -71,10 +76,19 @@ export function AuditScreen({
   offer: ReportOffer;
   delivery: ReportDeliveryOptions;
 }) {
-  const { t, i18n } = useTranslation("audit");
+  const { t } = useTranslation("audit");
   const {
     url,
     attribution,
+    returning,
+    restoring,
+    items,
+    selectedNiche,
+    home,
+    sampleLink,
+    cancelAudit,
+    retry,
+    clearUrl,
     changeUrl,
     selectExample,
     phase,
@@ -95,13 +109,16 @@ export function AuditScreen({
 
   return (
     <Page data-floating={phase === "done" && !pro}>
-      <Brand>
-        <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={38} height={38} />
-        {APP_NAME}
-        <LanguageSwitcher />
-      </Brand>
+      <SiteHeader home={home} />
 
-      {phase === "done" && report?.public_report ? (
+      {restoring ? (
+        <ReportPlaceholder role="status">
+          <span>{confirming ? t("confirmingPayment") : t("loadingReport")}</span>
+          <div />
+          <div />
+          <div />
+        </ReportPlaceholder>
+      ) : phase === "done" && report?.public_report ? (
         <AuditReport
           delivery={delivery}
           report={report}
@@ -124,48 +141,58 @@ export function AuditScreen({
 
           <Form onSubmit={onSubmit} noValidate>
             {attribution && <input type="hidden" name="niche_slug" value={attribution} />}
-            {confirming ? (
-              <Message role="status">{t("confirmingPayment")}</Message>
-            ) : phase === "loading" ? (
-              <AnalysisProgress step={analysis.step} label={analysis.label} />
+            {phase === "loading" ? (
+              <AnalysisProgress cancel={cancelAudit} step={analysis.step} label={analysis.label} />
             ) : (
-              <FormFields>
-                <FieldLabel htmlFor="page-url">{t("urlLabel")}</FieldLabel>
-                <InputWrap>
-                  <Link2 size={21} aria-hidden="true" />
-                  <UrlField
-                    ref={inputRef}
-                    id="page-url"
-                    name="url"
-                    type="url"
-                    inputMode="url"
-                    autoComplete="url"
-                    spellCheck={false}
-                    placeholder={t("urlPlaceholder")}
-                    value={url}
-                    aria-invalid={Boolean(clientError)}
-                    aria-describedby={clientError ? "url-error" : undefined}
-                    onChange={(event) => changeUrl(event.currentTarget.value)}
-                  />
-                </InputWrap>
-                {clientError && (
-                  <Status role="alert" id="url-error">
-                    {clientError}
-                  </Status>
-                )}
-                <Submit type="submit">
-                  {t("submit")} <ArrowRight size={17} aria-hidden="true" />
-                </Submit>
-                <SubmitNote>
-                  <span>
-                    <ShieldCheck size={16} aria-hidden />
-                    {t("noCardRequired")}
-                  </span>
-                  <a href={`${import.meta.env.BASE_URL}example-report?lang=${i18n.language}`}>
-                    {t("sampleLink")} <ArrowUpRight size={16} aria-hidden />
+              <>
+                {selectedNiche && (
+                  <a
+                    className="mb-1 inline-flex min-h-11 flex-wrap items-center gap-x-1 text-sm"
+                    href="#niche-title"
+                  >
+                    {t("nicheLabel")} · <strong>{selectedNiche.name}</strong> ·{" "}
+                    <span className="underline">{t("preview.change")}</span>
                   </a>
-                </SubmitNote>
-              </FormFields>
+                )}
+                <FormFields>
+                  <FieldLabel htmlFor="page-url">{t("urlLabel")}</FieldLabel>
+                  <InputWrap>
+                    <Link2 size={21} aria-hidden="true" />
+                    <UrlField
+                      ref={inputRef}
+                      id="page-url"
+                      name="url"
+                      type="url"
+                      inputMode="url"
+                      autoComplete="url"
+                      spellCheck={false}
+                      placeholder={t("urlPlaceholder")}
+                      value={url}
+                      aria-invalid={Boolean(clientError)}
+                      aria-describedby={clientError ? "url-error" : undefined}
+                      onChange={(event) => changeUrl(event.currentTarget.value)}
+                    />
+                    {url && <ClearAddress onClear={clearUrl} />}
+                  </InputWrap>
+                  {clientError && (
+                    <Status role="alert" id="url-error">
+                      {clientError}
+                    </Status>
+                  )}
+                  <Submit type="submit">
+                    {t("submit")} <ArrowRight size={17} aria-hidden="true" />
+                  </Submit>
+                  <SubmitNote>
+                    <span>
+                      <ShieldCheck size={16} aria-hidden />
+                      {t("noCardRequired")}
+                    </span>
+                    <a href={sampleLink}>
+                      {t("sampleLink")} <ArrowUpRight size={16} aria-hidden />
+                    </a>
+                  </SubmitNote>
+                </FormFields>
+              </>
             )}
           </Form>
 
@@ -175,19 +202,23 @@ export function AuditScreen({
               <div>
                 <strong>{t("predictionFailed")}</strong>
                 <p>{serverError}</p>
+                <Button type="button" onClick={retry} variant="ghost">
+                  {t("retry")}
+                </Button>
               </div>
             </Message>
           )}
 
-          {phase === "idle" && !confirming && (
-            <>
+          {(phase === "idle" || returning) && !confirming && (
+            <div inert={phase === "loading"}>
               <AuditPreview
+                items={items}
                 url={url}
                 changeUrl={changeUrl}
                 onSubmit={onSubmit}
                 clientError={nicheError}
               />
-              <ReportComparison offer={offer} />
+              <ReportComparison offer={offer} sampleLink={sampleLink} />
               <Examples aria-labelledby="examples-title">
                 <h2 id="examples-title">{t("examples")}</h2>
                 <p id="examples-hint">{t("examplesHint")}</p>
@@ -212,10 +243,10 @@ export function AuditScreen({
                 </ExampleGrid>
                 <a href="#page-url">
                   <ArrowUp size={18} />
-                  {t("submit")}
+                  {t("enterUrl")}
                 </a>
               </Examples>
-            </>
+            </div>
           )}
         </>
       )}

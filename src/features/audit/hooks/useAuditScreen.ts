@@ -1,4 +1,8 @@
-import { trackNiche } from "./niche";
+import { useNicheCatalog } from "./useNicheCatalog";
+import { useAuditReturn } from "./useAuditReturn";
+import { useAuditDraft } from "./useAuditDraft";
+import { useReportTitle } from "./useReportTitle";
+import { scrollBehavior, trackNiche } from "./niche";
 import { useNicheAttribution } from "./useNicheAttribution";
 import { useTranslation } from "react-i18next";
 import { resolveLocale } from "@/i18n";
@@ -17,9 +21,13 @@ import { EXAMPLE_CACHE_MS, INPUT_FOCUS_MS, RESULT_FOCUS_MS } from "./constants";
 export function useAuditScreen() {
   const { t, i18n } = useTranslation("audit");
   const locale = resolveLocale(i18n.language);
-  const navigate = useNavigate();
+  const navigate = useNavigate({ from: "/" });
   const attribution = useNicheAttribution();
-  const [url, setUrl] = useState("");
+  const items = useNicheCatalog(locale);
+  const selectedNiche = items?.find((item) => item.slug === attribution);
+  const query = `?lang=${locale}${attribution ? "&niche=" + attribution : ""}`;
+  const { returning, returnToTop } = useAuditReturn();
+  const { url, updateDraft } = useAuditDraft();
   const [clientError, setClientError] = useState<{
     field: "main" | "niche";
     key: NonNullable<ReturnType<typeof validateUrl>>;
@@ -27,8 +35,10 @@ export function useAuditScreen() {
   const [phase, setPhase] = useState<"idle" | "loading" | "done">("idle");
   const [report, setReport] = useState<PredictResponse | null>(null);
   const [pro, setPro] = useState<ProReport | null>(null);
+  useReportTitle(report?.public_report ? report.input_url : undefined);
   const metrics = useAuditMetrics(report);
   const analysis = useAnalysisProgress();
+  const lastNiche = useRef<string | undefined>(undefined);
   const examples = useRef(new Map<string, { report: PredictResponse; expires: number }>());
   const inputRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLElement>(null);
@@ -66,10 +76,33 @@ export function useAuditScreen() {
     setPro(null);
     setClientError(null);
   }, []);
-  const { confirming, payNote, clearRestoration, markUnlocked } = useRestoreAudit(
+  const { restoring, confirming, payNote, clearRestoration, markDisplayed } = useRestoreAudit(
     showAudit,
     clearReport,
   );
+
+  function presentResult(result: PredictResponse) {
+    showAudit(result, null);
+    if (result.report_id) {
+      markDisplayed(result.report_id);
+      void navigate({
+        to: "/",
+        search: (prev) => ({
+          ...prev,
+          audit_id: result.report_id ?? undefined,
+          payment: undefined,
+          order_id: undefined,
+        }),
+        resetScroll: false,
+      });
+    }
+    scheduleFocus(() => resultRef.current, RESULT_FOCUS_MS);
+  }
+
+  function cancelAudit() {
+    clearReport();
+    scheduleFocus(() => inputRef.current, INPUT_FOCUS_MS);
+  }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -83,13 +116,13 @@ export function useAuditScreen() {
     }
     if (isNiche) {
       trackNiche("cta_audit_clicked", niche);
-      document.getElementById("audit-title")?.scrollIntoView();
+      returnToTop();
       void runAudit(url, false, niche);
     } else void runAudit(url, false, attribution);
   }
 
   function selectExample(value: string) {
-    setUrl(value);
+    returnToTop();
     void runAudit(value, true);
   }
 
@@ -97,14 +130,14 @@ export function useAuditScreen() {
     if (predictAbortRef.current || confirming) return;
     setClientError(null);
     clearRestoration();
+    lastNiche.current = niche;
     metrics.start(niche);
     const trimmedUrl = value.trim();
     const cacheKey = isExample ? `${locale}:${trimmedUrl}` : null;
     const cached = cacheKey && examples.current.get(cacheKey);
     if (cached && cached.expires > Date.now()) {
       metrics.ready(cached.report, true);
-      showAudit(cached.report, null);
-      scheduleFocus(() => resultRef.current, RESULT_FOCUS_MS);
+      presentResult(cached.report);
       return;
     }
     const controller = new AbortController();
@@ -132,11 +165,11 @@ export function useAuditScreen() {
           });
         }
         metrics.ready(payload);
-        showAudit(payload, null);
-        scheduleFocus(() => resultRef.current, RESULT_FOCUS_MS);
+        presentResult(payload);
       } else {
         setReport(payload);
         setPhase("idle");
+        scheduleFocus(() => inputRef.current, INPUT_FOCUS_MS);
       }
     } catch {
       if (controller.signal.aborted) return;
@@ -150,16 +183,27 @@ export function useAuditScreen() {
         },
       });
       setPhase("idle");
+      scheduleFocus(() => inputRef.current, INPUT_FOCUS_MS);
     } finally {
       if (predictAbortRef.current === controller) predictAbortRef.current = null;
     }
   }
 
-  const reset = useCallback(() => {
-    clearRestoration();
-    clearReport();
-    scheduleFocus(() => inputRef.current, INPUT_FOCUS_MS);
-  }, [clearReport, clearRestoration, scheduleFocus]);
+  function reset() {
+    clearRestoration(false);
+    updateDraft("");
+    cancelAudit();
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+  }
+
+  function retry() {
+    void runAudit(report?.input_url || url, false, lastNiche.current);
+  }
+
+  function clearUrl() {
+    changeUrl("");
+    inputRef.current?.focus();
+  }
 
   const errorCode = !report?.public_report ? report?.error?.code : undefined;
   const errorKey =
@@ -168,7 +212,8 @@ export function useAuditScreen() {
       : "errorGeneric";
 
   function changeUrl(value: string) {
-    setUrl(value);
+    updateDraft(value);
+    setReport(null);
     setClientError(null);
   }
 
@@ -181,7 +226,7 @@ export function useAuditScreen() {
         current?.report_id === auditId ? { ...current, download_url: downloadUrl } : current,
       );
       setPro(unlockedPro);
-      markUnlocked(auditId);
+      markDisplayed(auditId);
       void navigate({
         to: "/",
         search: (search) => ({
@@ -196,12 +241,21 @@ export function useAuditScreen() {
         resetScroll: false,
       });
     },
-    [markUnlocked, navigate],
+    [markDisplayed, navigate],
   );
 
   return {
-    url,
+    url: errorCode ? report?.input_url || url : url,
+    returning,
     attribution,
+    items,
+    selectedNiche,
+    home: import.meta.env.BASE_URL + query,
+    sampleLink: import.meta.env.BASE_URL + "example-report" + query,
+    restoring,
+    cancelAudit,
+    retry,
+    clearUrl,
     changeUrl,
     selectExample,
     phase,

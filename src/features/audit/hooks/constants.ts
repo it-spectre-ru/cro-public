@@ -23,3 +23,6 @@ export const PROGRESS_CATCH_UP_MS = 850;
 export const PROGRESS_FINISH_MS = 260;
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 export const METRICS_ENABLED = import.meta.env?.VITE_AUDIT_METRICS === "true";
+
+export const AUDIT_DRAFT_KEY = "convertly:audit-draft";
+export const RETURN_SCROLL_TIMEOUT_MS = 1200;

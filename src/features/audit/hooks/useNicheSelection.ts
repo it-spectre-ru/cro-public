@@ -25,7 +25,7 @@ export function useNicheSelection(items: Niche[]) {
     void navigate({
       to: "/",
       search: (prev) => ({ ...prev, niche: slug }),
-      hash: true,
+      replace: true,
       resetScroll: false,
     });
   }

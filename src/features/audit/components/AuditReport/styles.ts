@@ -285,6 +285,7 @@ export const FeatureList = styled.ul`
 `;
 
 export const PaymentPanel = styled.div`
+  scroll-margin-top: 24px;
   display: grid;
   gap: ${({ theme }) => theme.space.sm}px;
   padding: ${({ theme }) => theme.space.md}px;

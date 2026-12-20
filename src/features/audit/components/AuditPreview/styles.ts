@@ -48,10 +48,13 @@ export const Preview = styled.section`
     gap: 12px;
     margin: 32px auto 0;
     max-width: 760px;
+    input {
+      padding-right: 48px;
+    }
     label {
       font-size: 14px;
     }
-    button,
+    > button,
     input {
       min-height: 56px;
     }
@@ -61,7 +64,7 @@ export const Preview = styled.section`
       [role="alert"] {
         grid-column: 1/-1;
       }
-      button {
+      > button {
         grid-column: 2;
         grid-row: 2;
       }

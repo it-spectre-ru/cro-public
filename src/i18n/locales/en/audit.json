@@ -1,4 +1,13 @@
 {
+  "home": "Home",
+  "reportTitle": "{{host}} — {{appName}} report",
+  "cancel": "Cancel",
+  "clearUrl": "Clear URL",
+  "enterUrl": "Enter website URL",
+  "retry": "Try again",
+  "loadingReport": "Loading report…",
+  "nicheLabel": "Industry",
+  "returnAudit": "Back to audit",
   "headline": "Where is your website",
   "headlineAccent": "losing leads?",
   "sampleLink": "View sample report",
