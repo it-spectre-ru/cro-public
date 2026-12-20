@@ -37,6 +37,10 @@ export function checkVocabulary(terms: string[], text: string) {
   }
 }
 
+export function editorialCopy(value: string) {
+  return /следующий шаг|кнопк[аеиу]|\bCTA\b|next step|\bbutton\b/iu.test(value);
+}
+
 export function promiseMatches(subtitle: string, cta: string) {
   return (
     (intents.some((re) => re.test(subtitle) && re.test(cta)) ||

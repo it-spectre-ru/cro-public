@@ -17,6 +17,7 @@ export function snapshotView({
       post: t.detectedPostConsent,
     }));
   const ru = meta.locale === "ru";
+  const store = classification.businessModel === "ecommerce";
   const devices = (["desktop", "mobile"] as const).map((device) => {
     const desk = device === "desktop";
     const actions = desk ? h.heroCtasDesktop : h.heroCtasMobile;
@@ -27,13 +28,19 @@ export function snapshotView({
       coverage: desk ? 0 : h.mobileOverlapPct / 100,
       action:
         actions.map((v) => v.text).join(" · ") ||
-        (ru ? "В основном блоке CTA не виден" : "No visible hero CTA"),
+        (store
+          ? ru
+            ? "Кнопка покупки не распознана"
+            : "Purchase button not detected"
+          : ru
+            ? "Основная кнопка не распознана"
+            : "No visible hero CTA"),
       trust:
         markers.join(" · ") ||
         (indirect.length
           ? (ru ? "Косвенные признаки · " : "Indirect signals · ") + indirect.join(" · ")
           : ru
-            ? "Маркеров доверия до сгиба нет"
+            ? "До прокрутки не распознаны отзывы или рейтинг"
             : "No trust markers above the fold"),
     };
   });
@@ -43,7 +50,9 @@ export function snapshotView({
     stages: classification.funnelStages,
     score: scoring.finalTotal,
     cap: scoring.capReason,
-    summary: scoring.verifiedIssues[0]?.fact ?? "",
+    summary:
+      scoring.verifiedIssues[0]?.fact ??
+      (ru ? "Все пять проверок пройдены" : "All five checks passed"),
     verifiedIssues: scoring.verifiedIssues.map((i) => i.id),
     criteria: { offer, trust, cta, mobile, tracking: trackingCriterion },
     hero: {

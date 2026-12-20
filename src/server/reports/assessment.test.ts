@@ -388,3 +388,47 @@ test("SaaS snapshots download as seven-page PDFs in both languages", async (t) =
     assert.equal((await PDFDocument.load(await response.arrayBuffer())).getPageCount(), 7);
   }
 });
+
+test("store cards count before scrolling, page benefits are not proof of visibility", () => {
+  const productScreens = structuredClone(screens);
+  const empty = { ...facts, heroCtas: [], headerCtas: [], primaryClear: false, h1Visible: false };
+  for (const screen of productScreens) {
+    const data = screen.observationData!;
+    data.header.ctas = [];
+    data.coverage = 0;
+    data.hero = { h1: "", subheadline: "", text: "", ctas: [], positions: [] };
+    data.store = { search: true, cart: true, purchase: { text: "В корзину", yPx: 370 } };
+  }
+  const store = () =>
+    assess(
+      {
+        ...f,
+        text_excerpt:
+          "Своя веломастерская. 20+ лет на рынке. Доставка по всей России. Гарантия производителя.",
+      },
+      productScreens,
+      { ...vision, businessModel: "ecommerce", desktop: empty, mobile: empty },
+      [],
+      "ru",
+    );
+  const result = store();
+  assert.equal(result.criteria.cta.score, 20);
+  assert.equal(result.criteria.trust.score, 0);
+  assert.equal(result.pageBenefits.length, 4);
+  assert.equal(result.devices[0].positions[0].yPx, 370);
+  productScreens[1].observationData!.store!.search = false;
+  assert.equal(store().criteria.cta.score, 13);
+  delete productScreens[1].observationData!.store!.purchase;
+  assert.equal(store().criteria.cta.score, 6);
+  assert.equal(
+    assess(f, productScreens, { ...vision, desktop: empty, mobile: empty }, [], "ru").criteria.cta
+      .score,
+    0,
+  );
+});
+
+test("customer copy excludes instructions", () => {
+  const draft = structuredClone(copy);
+  draft.variants[1].subtitle = "Следующий шаг — кнопка Получить макет";
+  assert.throws(() => validateCopy(audit, draft), /editorial/);
+});

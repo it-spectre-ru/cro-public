@@ -1,3 +1,4 @@
+import { sellingPoints } from "./constants.ts";
 import { z } from "zod";
 import type { Locale } from "../../i18n/constants.ts";
 import type { Screen } from "../../lib/predict-types.ts";
@@ -57,6 +58,15 @@ export function assess(
   const vision = VisionSchema.parse(raw);
   const t = (ru: string, en: string) => (locale === "ru" ? ru : en);
   const model = vision.businessModel;
+  const pageText = [
+    f.text_excerpt,
+    ...screens.flatMap((s) => s.observationData?.pageBenefits ?? []),
+  ]
+    .join(" ")
+    .replace(/\s+/g, " ");
+  const pageBenefits = sellingPoints
+    .flatMap((pattern) => pageText.match(pattern)?.[0] ?? [])
+    .filter((point) => model !== "b2b_saas" || !/доставка|delivery/i.test(point));
   const before = new Set([
     ...sourceSignals,
     ...screens.flatMap((s) => s.observationData?.signals ?? []),
@@ -75,6 +85,8 @@ export function assess(
     [...signals],
   );
   const dict = profile(model, locale, f.language, vision.guestCheckout);
+  const cardPurchase =
+    model === "ecommerce" && screens.some((s) => s.observationData?.store?.purchase);
   const devices = screens.map((s) => {
     const d = s.observationData;
     const v = vision[s.device];
@@ -83,10 +95,17 @@ export function assess(
     const relevant = (x: string) => !d || !matches(d.cookieBanner.buttons, x);
     const inHeader = (label: string) =>
       d && matches(d.header.ctas, label) && !matches(d.hero.ctas, label);
-    const heroCtas = compact(v.heroCtas).filter(
-      (x) => relevant(x) && !inHeader(x) && (!d?.hero.positions || matches(d.hero.ctas, x)),
-    );
+    const store = model === "ecommerce" ? d?.store : undefined;
+    const purchase = store?.purchase;
+    const heroCtas = compact([
+      ...(purchase ? [purchase.text] : []),
+      ...compact(v.heroCtas).filter(
+        (x) => relevant(x) && !inHeader(x) && (!d?.hero.positions || matches(d.hero.ctas, x)),
+      ),
+    ]);
     const headerCtas = compact([
+      ...(store?.search ? [t("Поиск", "Search")] : []),
+      ...(store?.cart ? [t("Корзина", "Cart")] : []),
       ...v.headerCtas,
       ...v.heroCtas.filter(inHeader),
       ...(d?.header.ctas.filter((x) =>
@@ -120,6 +139,7 @@ export function assess(
       positions: heroCtas.map((text) => ({
         text,
         yPx:
+          (purchase?.text === text ? purchase.yPx : undefined) ??
           d?.hero.positions?.find((v) => matches([v.text], text))?.yPx ??
           Math.round((s.regions.find((r) => matches([r.text], text))?.y ?? 0) * s.height),
       })),
@@ -128,7 +148,7 @@ export function assess(
       proof,
       indirect,
       coverage,
-      primaryClear: v.primaryClear,
+      primaryClear: cardPurchase ? !!purchase && !!store?.search && !!store.cart : v.primaryClear,
       h1Visible: v.h1Visible && (!d || !!d.hero.h1),
       action,
       trust,
@@ -166,6 +186,7 @@ export function assess(
   const proof = devices.filter((d) => d.proof.length);
   const trust =
     proof.length === 2 ? 20 : proof.length ? 13 : devices.some((d) => d.indirect.length) ? 6 : 0;
+
   const actions = devices.filter((d) => d.heroCtas.length);
   const cta =
     actions.length === 2
@@ -227,31 +248,38 @@ export function assess(
               )
             : trust === 6
               ? t("Только косвенные признаки", "Indirect signals only")
-              : t("На первом экране не найдено подтверждений доверия", "No markers above the fold"),
+              : t("До прокрутки не распознаны отзывы или рейтинг", "No markers above the fold"),
     ),
     cta: criterion(
       cta,
       devices.flatMap((d) => [...d.heroCtas, ...d.headerCtas].map((x) => d.device + " · " + x)),
       !devices.length
         ? missing
-        : cta === 20
-          ? t("Главное действие видно на обоих экранах", "Clear on both screens")
-          : cta === 13
-            ? mobile && mobile.coverage > 0.15
-              ? t("Перекрыто на телефоне", "Mobile overlay") +
-                " · " +
-                Math.round(mobile.coverage * 100) +
-                "%"
-              : t("Главное действие не выделено", "No clear primary action")
-            : cta === 6
-              ? t(
-                  "Кнопка видна только в шапке или на одном устройстве",
-                  "Header only or one device",
-                )
-              : t(
-                  "На первом экране не видно, как сделать следующий шаг",
-                  "No action above the fold",
-                ),
+        : cardPurchase
+          ? cta === 20
+            ? t(
+                "Цена и покупка видны на обоих экранах",
+                "Price and purchase visible on both screens",
+              )
+            : t(
+                "Можно купить из карточки. Проверьте поиск, корзину и видимость кнопки",
+                "Product action found. Check search and cart on both screens",
+              )
+          : cta === 20
+            ? t("Главное действие видно на обоих экранах", "Clear on both screens")
+            : cta === 13
+              ? mobile && mobile.coverage > 0.15
+                ? t("Перекрыто на телефоне", "Mobile overlay") +
+                  " · " +
+                  Math.round(mobile.coverage * 100) +
+                  "%"
+                : t("Главное действие не выделено", "No clear primary action")
+              : cta === 6
+                ? t(
+                    "Кнопка видна только в шапке или на одном устройстве",
+                    "Header only or one device",
+                  )
+                : t("До прокрутки не распознана целевая кнопка", "No action above the fold"),
     ),
     mobile: criterion(
       speed(lcp),
@@ -298,6 +326,7 @@ export function assess(
         : t("Часть измерений недоступна.", "Some measurements are unavailable."));
   return {
     summary,
+    pageBenefits,
     version: 2 as const,
     auditedAt: new Date().toISOString().slice(0, 10),
     url: f.final_url,

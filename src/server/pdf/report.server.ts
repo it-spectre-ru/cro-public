@@ -1,5 +1,6 @@
 import { AuditSnapshotSchema } from "../reports/snapshot.ts";
-import { checkVocabulary } from "../reports/guards.ts";
+import { benchmarks, getSegment } from "../../lib/benchmarks.ts";
+import { checkVocabulary, editorialCopy } from "../reports/guards.ts";
 import { snapshotView } from "./snapshot-view.ts";
 import { keys } from "../reports/assessment.ts";
 import { funnelMetric, validateCopy } from "../reports/report-copy.ts";
@@ -47,7 +48,15 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     : a?.current;
   const screens = plan?.screens ?? [];
   const mobile = screens.find((s) => s.device === "mobile");
-  const lcp = mobile?.lcpMs;
+  const lcp = snapshot ? snapshot.tracking.mobileLcpMs : (plan?.assessment?.lcp ?? mobile?.lcpMs);
+  const slow = lcp != null && lcp > 2500;
+  const shop =
+    (snapshot?.classification.businessModel ?? plan?.assessment?.businessModel) === "ecommerce";
+  const benefits = snapshot?.heroAndUx.pageBenefits ?? plan?.assessment?.pageBenefits ?? [];
+  const segment = getSegment(plan?.brief?.segment);
+  const benchmark = segment && (!audit || shop) ? benchmarks[segment] : undefined;
+  const price =
+    snapshot?.meta.tripwirePriceDisplay ?? (local || (!audit && locale === "ru") ? "790 ₽" : "$19");
   const unknown = t("Нет данных", "No data");
   const title = audit?.title || a?.title || site || t("Мужские кроссовки", "Men’s sneakers");
   const { doc, text, link } = await createLayout("Convertly · " + title, locale);
@@ -79,12 +88,12 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     t("Оценка первого экрана", "First-screen score"),
     t("Первый экран на двух устройствах", "First impressions across devices"),
     t("Два варианта первого экрана", "Two opening messages to test"),
-    t("Как проверить учёт обращений", "Ad tracking and performance"),
+    t("Как считаются баллы за аналитику и скорость", "Ad tracking and performance"),
     audit && !audit.verifiedIssues.length
       ? t("Контрольные проверки", "Control checks")
       : t("Приоритетные эксперименты", "Prioritized experiments"),
-    t("Как проверить результат", "How to validate the outcome"),
-    t("Что остаётся за пределами сканирования", "What the scan cannot see"),
+    t("Как оценить прирост выручки", "How to validate the outcome"),
+    t("Что исправить самим и когда нужен аудит", "Next steps and a full funnel audit"),
   ];
   pages.forEach((page, i) => {
     const p = i + 1;
@@ -122,6 +131,10 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     label(p, "Convertly", 86, 697, 140, 28, 21, navy, true);
     label(p, "Telegram   /   @adsmachine1", 245, 700, 370, 23, 16, blue, true);
     link(p, 245, 712, 230, telegram);
+    if (p !== 4) {
+      label(p, t("Аналитика и LCP →", "Tracking and LCP →"), 797, 700, 245, 24, 16, blue, true);
+      link(p, 797, 712, 220, 4);
+    }
     label(p, "0" + p + "   /   07", 1065, 700, 90, 25, 16, muted, true);
   });
   label(1, title, 52, 157, 1096, 57, 31, navy, true);
@@ -192,7 +205,13 @@ export async function renderReportPdf({ locale, report, site }: Input) {
       const c = audit.criteria[keys[i]];
       box(1, 390, y + 38, 758 * (c.score / 20), 3, colorFor(c.score));
       label(1, names[i], 390, y, 172, 34, 19, navy, true);
-      label(1, c.caption, 566, y, 360, 34, 17, muted);
+      const caption =
+        keys[i] === "mobile" && lcp && lcp > 0
+          ? (lcp / 1000).toLocaleString(locale, { maximumFractionDigits: 3 }) +
+            t(" с · цель ≤ 2,5 с", " s · target ≤ 2.5 s") +
+            (slow ? " · ×" + (lcp / 2500).toLocaleString(locale, { maximumFractionDigits: 2 }) : "")
+          : c.caption;
+      label(1, caption, 566, y, 360, 34, 17, muted);
       label(1, levels[c.status], 934, y, 105, 34, 16, colorFor(c.score), true);
       label(1, c.score + " / " + c.maxScore, 1060, y, 90, 34, 18, colorFor(c.score), true);
       return;
@@ -210,19 +229,38 @@ export async function renderReportPdf({ locale, report, site }: Input) {
       true,
     );
   });
+  if (audit)
+    label(
+      1,
+      t(
+        "5 критериев по 20 баллов. Для предложения, доверия и кнопок учитываем только первый экран.",
+        "Five checks worth 20 points each. Visibility is measured before scrolling.",
+      ),
+      52,
+      532,
+      1096,
+      23,
+      16,
+      muted,
+    );
   const issue = checks.find(([, pass]) => pass === false)?.[0].split(" · ")[0];
-  box(1, 52, 548, 1096, 104, navy);
+  box(1, 52, 562, 1096, 96, navy);
   label(
     1,
     audit
       ? audit.cap ||
-          (audit.verifiedIssues.length
-            ? t("Приоритет проверки — ", "Check first · ") +
-              names[keys.indexOf(audit.verifiedIssues[0])] +
-              ". " +
-              audit.summary +
-              "."
-            : audit.summary)
+          (slow
+            ? t(
+                "Сначала ускорьте мобильную страницу до 2,5 с по LCP. Если посетитель уходит до загрузки, он не успевает увидеть предложение.",
+                "Start with mobile LCP. Aim for 2.5 s so visitors see the offer before they leave.",
+              )
+            : audit.verifiedIssues.length
+              ? t("Приоритет проверки — ", "Check first · ") +
+                names[keys.indexOf(audit.verifiedIssues[0])] +
+                ". " +
+                audit.summary +
+                "."
+              : audit.summary)
       : issue
         ? t(
             `Зона риска — ${issue === "CTA" ? issue : issue.toLowerCase()}. До увеличения бюджета проверьте, как этот фактор влияет на стоимость привлечения клиента (CAC).`,
@@ -238,7 +276,7 @@ export async function renderReportPdf({ locale, report, site }: Input) {
               "Unknown checks earn no points. CAC requires spend and customer data.",
             ),
     77,
-    571,
+    580,
     1040,
     65,
     22,
@@ -271,8 +309,37 @@ export async function renderReportPdf({ locale, report, site }: Input) {
         x: x + (w - fit.width) / 2,
         y: 246 + (308 - fit.height) / 2,
       });
-    } else
-      label(2, t("Снимок недоступен", "Capture unavailable"), x + 24, 320, w - 48, 48, 20, muted);
+    } else {
+      label(2, t("Снимок недоступен", "Capture unavailable"), x + 24, 212, w - 48, 30, 17, muted);
+      label(
+        2,
+        desk
+          ? t("Что видно без прокрутки", "Above the fold")
+          : t("Проверка на телефоне", "Mobile check"),
+        x + 24,
+        265,
+        w - 48,
+        46,
+        23,
+        blue,
+        true,
+      );
+      const checklist = desk
+        ? shop
+          ? t(
+              "Откройте страницу в новом окне. Понятно ли по заголовку, что продаёт магазин? Проверьте, можно ли найти товар, увидеть его цену и добавить в корзину прямо из каталога. Посмотрите, какие условия покупки видны рядом с ценой.",
+              "Open a new window. Does the headline identify the products? Check whether shoppers can find an item, see the price and add it to their cart from the listing. Look for purchase terms near the price.",
+            )
+          : t(
+              "Откройте страницу в новом окне. Понятно ли, что вы предлагаете и кому это полезно? Проверьте, видны ли рядом с предложением отзывы, рейтинг и основная кнопка.",
+              "Open a new window. Is it clear what you offer and who benefits? Check for visible reviews, ratings and a primary action beside the offer.",
+            )
+        : t(
+            "Проверьте, не закрывают ли меню, чат или баннер основную кнопку. Нажмите её и убедитесь, что открывается нужный экран.",
+            "Check that menus, chat and banners leave the primary button visible. Tap it to verify the destination.",
+          );
+      label(2, checklist, x + 24, 322, w - 48, 148, 20);
+    }
     if (audit) {
       const d = audit.devices.find((v) => v.device === device);
       const x = desk ? 52 : 615;
@@ -350,7 +417,7 @@ export async function renderReportPdf({ locale, report, site }: Input) {
       muted,
     );
   }
-  if (audit) {
+  if (audit && !(benefits.length && audit.criteria.trust.score < 20)) {
     for (const [i, id] of (["trust", "cta"] as const).entries()) {
       const c = audit.criteria[id];
       label(
@@ -366,10 +433,27 @@ export async function renderReportPdf({ locale, report, site }: Input) {
       );
     }
   }
+  if (benefits.length && audit && audit.criteria.trust.score < 20) {
+    box(2, 52, 635, 1096, 32, pale);
+    label(
+      2,
+      t(
+        "На сайте уже есть аргументы для первого экрана — ",
+        "Already on the page. Check visibility beside the offer — ",
+      ) + benefits.slice(0, 3).join(" · "),
+      60,
+      642,
+      1080,
+      23,
+      16,
+      blue,
+      true,
+    );
+  }
   const cols = [
     t("Сейчас", "Current"),
     t("A   /   Холодный трафик", "A   /   Cold traffic"),
-    t("B   /   Быстрый старт", "B   /   Quick start"),
+    t("B   /   Выгода для клиента", "B   /   Customer benefit"),
   ];
   cols.forEach((name, i) => {
     const x = 52 + i * 370;
@@ -382,7 +466,11 @@ export async function renderReportPdf({ locale, report, site }: Input) {
           : (generated?.variants ?? plan?.variants)?.[i - 1];
     box(3, x, 165, 356, 470, i ? pale : navy);
     label(3, name, x + 22, 194, 312, 44, 22, i ? blue : white, true);
-    [copy?.headline, copy?.subtitle, copy?.cta].forEach((value, k) => {
+    const subtitle =
+      i && copy?.subtitle && editorialCopy(copy.subtitle)
+        ? benefits.slice(0, 3).join(" · ") || current?.subtitle
+        : copy?.subtitle;
+    [copy?.headline, subtitle, copy?.cta].forEach((value, k) => {
       const y = [258, 398, 548][k];
       label(
         3,
@@ -502,39 +590,67 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     4,
     tracking ? tracking.caption + "." + consent : a ? found.join(" · ") || unknown : unknown,
     687,
-    250,
+    234,
     425,
-    114,
-    20,
+    66,
+    17,
   );
   label(
     4,
-    audit?.callMissing
+    tracking
       ? t(
-          "В шапке указан телефон. Коллтрекинг не обнаружен. Сверьте звонки с источниками трафика.",
-          "Header phone detected. No call tracking detected. Match calls to traffic sources.",
+          "13 баллов за счётчик и рекламный пиксель. Для 20 нужен ещё " +
+            (local ? "коллтрекинг или серверный сигнал." : "серверный сигнал.") +
+            " Неполный набор даёт 6, отсутствие сигналов без ограничений cookies — 0.",
+          "Analytics and an ad pixel earn 13. Add " +
+            (local ? "call tracking or " : "") +
+            "a server signal for 20. Partial evidence earns 6, no signals without consent restrictions earns 0.",
         )
-      : t(
-          "Даже если тег найден, событие может не попасть в аналитику. Выполните тестовое действие и проверьте, появилось ли событие.",
-          "A tag alone does not confirm that analytics recorded the event. Perform a test action and check for the matching event.",
-        ),
+      : t("Проверьте счётчик и рекламные пиксели.", "Check analytics and ad pixels."),
     687,
-    375,
+    309,
     425,
-    116,
-    19,
+    97,
+    17,
   );
   label(
     4,
     t(
-      "Серверные сигналы определяются косвенно. LCP измеряется в лабораторном браузере через прокси.",
-      "Server-side signals are indirect. LCP is a lab observation through a proxy.",
+      "Тег не гарантирует запись события. Пройдите путь клиента и сверьте результат с CRM.",
+      "A tag alone cannot confirm that an event was recorded. Follow the customer journey and check the CRM.",
+    ) + (audit?.callMissing ? t(" Проверьте источники звонков.", " Check call attribution.") : ""),
+    687,
+    412,
+    425,
+    78,
+    17,
+  );
+  if (audit)
+    label(
+      4,
+      t(
+        "Мобильный LCP · до 2 с — 20 баллов, от 2 до 2,5 с включительно — 13, свыше 2,5 до 4 с — 6, дольше или нет данных — 0.",
+        "Mobile LCP · under 2 s earns 20, 2–2.5 s earns 13, over 2.5 through 4 s earns 6, slower or missing earns 0.",
+      ),
+      687,
+      495,
+      425,
+      72,
+      17,
+      blue,
+      true,
+    );
+  label(
+    4,
+    t(
+      "LCP измерен в лабораторном браузере через прокси. Серверные сигналы определяем косвенно.",
+      "Lab LCP uses a browser behind a proxy. Server signals are inferred.",
     ),
     687,
-    518,
-    421,
-    105,
-    17,
+    577,
+    425,
+    60,
+    15,
     muted,
   );
   const effort =
@@ -542,12 +658,24 @@ export async function renderReportPdf({ locale, report, site }: Input) {
       ? { low: "Низкая", medium: "Средняя", high: "Высокая" }
       : { low: "Low", medium: "Medium", high: "High" };
   const tests = copyV2
-    ? copyV2.experiments.map((e) => [
-        names[keys.indexOf(e.linkedIssueId)] + " · " + e.hypothesis,
-        e.funnelImpact,
-        effort[e.complexity.toLowerCase() as keyof typeof effort],
-        e.timeToFirstData,
-      ])
+    ? [...copyV2.experiments]
+        .sort((a, b) =>
+          slow ? Number(b.linkedIssueId === "mobile") - Number(a.linkedIssueId === "mobile") : 0,
+        )
+        .map((e) => [
+          names[keys.indexOf(e.linkedIssueId)] + " · " + e.hypothesis,
+          shop && stages
+            ? {
+                mobile: stages[0] + " → " + stages[1],
+                offer: stages[0] + " → " + stages[2],
+                trust: stages[1] + " → " + stages.at(-1),
+                cta: stages[1] + " → " + stages[2],
+                tracking: t("Оплаты в аналитике и CRM", "Payments in analytics vs CRM"),
+              }[e.linkedIssueId]
+            : e.funnelImpact,
+          effort[e.complexity.toLowerCase() as keyof typeof effort],
+          e.timeToFirstData,
+        ])
     : plan?.assessment && generated
       ? generated.experiments.map((e) => [
           names[keys.indexOf(e.issue)] + " · " + e.hypothesis,
@@ -588,10 +716,15 @@ export async function renderReportPdf({ locale, report, site }: Input) {
   });
   label(
     5,
-    t(
-      "Сроки ориентировочные при достаточном трафике. Первые данные ещё не означают, что выборка набрана.",
-      "Timing assumes sufficient traffic. Early data does not establish a conclusive result.",
-    ),
+    slow
+      ? t(
+          "Сначала ускорьте загрузку или обеспечьте одинаковый LCP в обеих группах. Иначе скорость может скрыть эффект нового предложения. Для выводов дождитесь расчётной выборки.",
+          "Improve speed first or match LCP across groups. Slow loading can mask the effect of the offer. Wait for the planned sample size.",
+        )
+      : t(
+          "Сроки ориентировочные при достаточном трафике. Первые данные ещё не означают, что выборка набрана.",
+          "Timing assumes sufficient traffic. Early data does not establish a conclusive result.",
+        ),
     52,
     608,
     1090,
@@ -613,144 +746,186 @@ export async function renderReportPdf({ locale, report, site }: Input) {
     white,
     true,
   );
+  const rub = price.includes("₽");
+  const amount = rub ? "3 000 ₽" : "$100";
+  const delta = rub ? "6 000–12 000 ₽" : "$200–400";
+  const deals = shop ? t("заказа", "orders") : t("сделки", "deals");
+  label(
+    6,
+    t("Пример за месяц · подставьте свои цифры", "Monthly example · replace with your figures"),
+    52,
+    285,
+    1096,
+    35,
+    23,
+    blue,
+    true,
+  );
+  label(
+    6,
+    t(
+      `При 1 000 мобильных визитов и конверсии 1% вы получаете 10 оплат. Если конверсия вырастет до 1,2–1,4%, это ещё 2–4 ${deals}. При среднем чеке ${amount} разница в выручке составит ${delta}.`,
+      `At 1,000 mobile visits and 1% conversion you receive 10 payments. At 1.2–1.4% you would gain 2–4 ${deals}. At ${amount} each, that adds ${delta} in revenue.`,
+    ),
+    52,
+    333,
+    1090,
+    78,
+    20,
+  );
+  label(
+    6,
+    t(
+      `Рост конверсии задан для примера. Реальный эффект покажет тест. Цена отчёта — ${price}.`,
+      `Illustration only. The scan cannot measure lost revenue. Report price — ${price}.`,
+    ),
+    52,
+    419,
+    1095,
+    44,
+    18,
+    muted,
+  );
   const methods = [
     [
-      t("Достаточный трафик", "Sufficient traffic"),
+      t("Если хватает трафика", "Higher traffic"),
       t(
-        "Проведите A/B-тест со случайным распределением пользователей. До запуска задайте минимальный значимый эффект и рассчитайте выборку по базовой конверсии, мощности и уровню значимости. Закрепите вариант за пользователем.",
-        "Run a randomized A/B test. Set the smallest meaningful effect and calculate sample size from baseline conversion, power and significance level. Keep each user in one group.",
+        "Случайно разделите посетителей на две группы. Заранее задайте минимальный эффект и размер выборки. Сравните итоговую конверсию за один период.",
+        "Randomize visitors and keep each in one group. Set the minimum effect and sample size in advance. Compare final conversion over the same period.",
       ),
     ],
     [
-      t("Ограниченный трафик", "Limited traffic"),
+      t("Если трафика мало", "Lower traffic"),
       t(
-        "Соберите сопоставимые когорты внутри каждого канала. Зафиксируйте доли кампаний, устройств и сегментов, задайте одинаковое окно наблюдения. Если состав групп меняется, укажите ограничение в выводе.",
-        "Build comparable cohorts within each channel. Control campaign, device and audience mix and use the same observation window. Document any shifts in group composition.",
+        "Сравните похожие группы по каждому каналу за равные периоды. Учтите устройства, акции и сезонность. Такая проверка не доказывает причину роста.",
+        "Compare matched groups within each channel over equal periods. Account for devices, promotions and seasonality. This cannot prove causality.",
       ),
     ],
   ];
   methods.forEach(([h, b], i) => {
     const x = 52 + 565 * i;
-    label(6, h, x, 305, 523, 43, 26, blue, true);
-    label(6, b, x, 367, 514, 192, 21);
+    label(6, h, x, 472, 530, 32, 21, blue, true);
+    label(6, b, x, 514, 520, 93, 18);
   });
-  box(6, 52, 574, 1096, 1, line);
+  box(6, 52, 610, 1096, 50, pale);
   label(
     6,
-    stages
+    benchmark
       ? t(
-          "Сравните долю посетителей, прошедших путь «",
-          "Compare the share of visitors completing “",
-        ) +
-          stages[0] +
-          " → " +
-          stages.at(-1) +
-          t(
-            "» в каждой группе. Используйте одинаковый период наблюдения.",
-            "” in each group. Use the same observation period.",
-          )
+          `Добавление в корзину · ${benchmark.ru} · медиана Littledata ${benchmark.median.toLocaleString("ru")}% (${benchmark.stores} магазинов). Вычтите её из вашей доли визитов с добавлением в корзину, чтобы получить разрыв в п. п.`,
+          `Add to cart · ${benchmark.en} · Littledata median ${benchmark.median}% (${benchmark.stores} stores). Subtract this from your share of sessions with a cart addition to get the gap in percentage points.`,
+        )
       : t(
-          "Не сравнивайте соседние недели. Сезонность и колебания аукциона искажают результат. Клик по кнопке используйте только для диагностики.",
-          "Avoid week-over-week comparisons. Seasonality and auction volatility distort results. Use button clicks only for diagnosis.",
+          "Для расчёта выручки умножьте визиты на разницу конверсий в долях и на средний чек.",
+          "Multiply visits by the change in conversion as a fraction and by average payment.",
         ),
-    52,
-    600,
-    1080,
-    63,
-    19,
-    muted,
+    66,
+    619,
+    1067,
+    37,
+    16,
+    navy,
+    true,
   );
-  const stack = local ? t("Метрика и CRM", "Metrica and CRM") : "GA4 / CAPI";
-  const outcome = stages?.at(-1);
+  const stack = local ? t("Метрика и CRM", "Metrica and CRM") : "GA4 + CRM";
   const steps = [
     [
-      t("Самостоятельно за 1–3 дня", "On your own in 1–3 days"),
-      t(
-        "Выберите первую гипотезу из таблицы и назначьте ответственного.",
-        "Choose one experiment and assign an owner.",
-      ),
-      t(
-        "Сохраните контрольную версию и проверьте весь путь на реальном телефоне.",
-        "Save the control and walk through the journey on a real phone.",
-      ),
-      snapshot
+      t("Своими силами за 1–3 дня", "On your own in 1–3 days"),
+      slow
         ? t(
-            `Сверьте этап «${outcome}» с данными аналитики (${stack}).`,
-            `Check “${outcome}” in ${stack}.`,
+            "Найдите самый крупный элемент на телефоне. Ускорьте его загрузку и повторите измерение LCP.",
+            "Identify the largest mobile element, speed up its loading and measure LCP again.",
           )
         : t(
-            "Согласуйте критерии целевого действия и зафиксируйте исходные данные.",
-            "Agree on success criteria with sales and record a baseline.",
+            "Пройдите путь клиента на телефоне. Проверьте, где прерывается запись событий.",
+            "Trace the mobile journey and check where event tracking stops.",
           ),
-    ],
-    [
-      t("Для глубокого аудита", "Inside a deeper audit"),
-      snapshot
+      benefits.length && audit && audit.criteria.trust.score < 20
         ? t(
-            `Как связать этап «${stages?.at(-2)}» с результатом «${outcome}» в ${stack}?`,
-            `Can ${stack} link “${stages?.at(-2)}” to “${outcome}”?`,
-          )
-        : local
+            "Вынесите на первый экран эти аргументы — ",
+            "Bring these selling points closer to the offer — ",
+          ) + benefits.slice(0, 3).join(" · ")
+        : shop
           ? t(
-              "Совпадают ли события Яндекс.Метрики с реальными заказами в CRM?",
-              "Do Yandex Metrica events match actual orders in the CRM?",
+              "Проверьте, видны ли до прокрутки цена, кнопка покупки, поиск и корзина.",
+              "Check whether price, buy button, search and cart are visible before scrolling.",
             )
           : t(
-              "Где расходятся события GA4, реальные заявки и оплаты в CRM?",
-              "Where do GA4 events diverge from CRM leads and payments?",
+              "Проверьте один вариант со страницы 3. Оставьте остальные условия прежними.",
+              "Test one version from page 3. Keep other conditions constant.",
             ),
-      local
-        ? t(
-            "Можно ли связать звонки и сообщения с источниками трафика и оплатами?",
-            "Can calls and messages be matched to traffic sources and payments?",
-          )
-        : t(
-            "Получают ли платформы данные о ценности клиентов (LTV) через CAPI и офлайн-конверсии?",
-            "Do ad platforms receive lifetime value signals through CAPI and offline conversions?",
-          ),
       t(
-        "Как связаны креатив, страница сегмента и стоимость привлечения клиента (CAC)?",
-        "How do creative and segment-specific landing pages affect acquisition cost (CAC)?",
+        "Бесплатно проверьте тот же URL в Convertly. Сравните баллы, затем сверьте оплаты в CRM.",
+        "Rescan the same URL for free in Convertly. Compare scores and check payments in your CRM.",
+      ),
+    ],
+    [
+      t("Что даст глубокий аудит", "Full audit deliverables"),
+      stack +
+        t(
+          " — сверим события с оплатами и покажем, какие каналы приводят клиентов.",
+          " — reconcile events with payments and identify the channels bringing customers.",
+        ),
+      t(
+        "Карта потерь покажет, где посетители уходят и сколько выручки приходится на каждый этап.",
+        "A funnel map shows drop-offs and the revenue associated with each stage.",
+      ),
+      t(
+        "План экспериментов на 90 дней с приоритетами, метриками и условиями остановки тестов.",
+        "A 90-day test plan with priorities, metrics and stopping rules.",
       ),
     ],
   ];
   steps.forEach(([h, ...items], i) => {
     const x = 52 + 564 * i;
-    label(7, h, x, 176, 530, 48, 26, navy, true);
+    label(7, h, x, 165, 530, 44, 25, navy, true);
     items.forEach((v, j) => {
-      const y = 246 + 85 * j;
+      const y = 222 + 78 * j;
       label(7, "0" + (j + 1), x, y, 36, 33, 18, blue, true);
-      label(7, v, x + 47, y, 476, 73, 20);
+      label(7, v, x + 43, y, 486, 68, 19);
     });
   });
-  box(7, 52, 524, 1096, 124, navy);
   label(
     7,
-    snapshot
-      ? t(
-          `Стоимость пре-аудита — ${snapshot.meta.tripwirePriceDisplay}. Зачтём всю сумму при заказе глубокого аудита трафика и воронки.`,
-          `Pre-audit price — ${snapshot.meta.tripwirePriceDisplay}. The full amount will be credited toward a full traffic and funnel audit.`,
-        )
-      : local
-        ? t(
-            "Стоимость пре-аудита — 790 ₽. Зачтём все 790 ₽ при заказе глубокого аудита трафика и воронки.",
-            "Pre-audit price — 790 ₽. The full 790 ₽ will be credited toward a full traffic and funnel audit.",
-          )
-        : t(
-            "Зачтём оплаченные $19 в счёт глубокого аудита трафика и воронки. За 20 минут разберём отчёт на ваших реальных цифрах.",
-            "We’ll credit your $19 toward a full traffic and funnel audit. Review this report with your actual numbers in 20 minutes.",
-          ),
+    t(
+      "Отчёт подготовлен автоматически по методике Convertly. У команды 10+ лет в performance-маркетинге и опыт работы с бюджетами до $150 000 в месяц.",
+      "Generated automatically using Convertly’s methodology. The team has 10+ years in performance marketing and experience managing up to $150,000 per month.",
+    ),
+    52,
+    470,
+    1096,
+    62,
+    18,
+    muted,
+  );
+  box(7, 52, 545, 1096, 109, navy);
+  label(
+    7,
+    t(
+      `Зачтём ${price} в стоимость глубокого аудита. Пришлите ссылку на сайт и цель, чтобы узнать стоимость и сроки.`,
+      `We’ll credit ${price} toward the full audit. Send your URL and goal for a quote and timeline.`,
+    ),
     78,
-    550,
-    720,
-    89,
+    569,
+    698,
+    70,
     21,
     white,
     true,
   );
-  box(7, 830, 555, 291, 62, blue);
-  label(7, "Telegram   /   @adsmachine1", 848, 577, 260, 32, 18, white, true);
-  link(7, 830, 598, 291, telegram);
+  box(7, 810, 568, 310, 62, blue);
+  label(
+    7,
+    t("Обсудить аудит в Telegram", "Discuss audit on Telegram"),
+    826,
+    589,
+    283,
+    32,
+    19,
+    white,
+    true,
+  );
+  link(7, 810, 610, 310, telegram);
   return doc.save();
 }
 export async function pdfDownload(input: Input, filename: string) {

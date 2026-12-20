@@ -1,5 +1,6 @@
 import {
   checkVocabulary,
+  editorialCopy,
   sameAction,
   promiseMatches,
   normalize,
@@ -94,6 +95,8 @@ export function validateCopy(a: Assessment, raw: unknown) {
     fail("Unverified claim");
   const allowed = availableActions(a);
   for (const variant of copy.variants) {
+    if (editorialCopy(variant.headline + " " + variant.subtitle))
+      fail("Remove editorial instructions from hero text");
     if (Object.values(variant).some((s) => !s.trim() || s.length > 240) || variant.cta.length > 55)
       fail("Invalid variant");
     if (existing(a).some((old) => sameAction(variant.cta, old))) fail("Existing CTA");
@@ -102,7 +105,11 @@ export function validateCopy(a: Assessment, raw: unknown) {
   }
   const [first, second] = copy.variants;
   if (sameAction(first.cta, second.cta)) fail("Duplicate CTA");
-  if (!promiseMatches(second.subtitle, second.cta)) fail("CTA B promise mismatch");
+  if (
+    !(a.businessModel === "ecommerce" && /каталог|catalog/i.test(second.cta)) &&
+    !promiseMatches(second.subtitle, second.cta)
+  )
+    fail("CTA B promise mismatch");
   if (new Set(copy.experiments.map((e) => normalize(e.hypothesis))).size !== 4)
     fail("Duplicate experiment");
   for (const e of copy.experiments) {

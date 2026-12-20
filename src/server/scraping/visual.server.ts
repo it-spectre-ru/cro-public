@@ -1,3 +1,4 @@
+import { sellingPoints } from "../reports/constants.ts";
 import { reportV2Enabled } from "../reports/version.ts";
 import {
   observationSchema,
@@ -229,7 +230,7 @@ async function capture(
           regions,
           lcpMs,
           cls,
-          text: document.body.innerText.trim().slice(0, 4000),
+          text: document.body.innerText.trim().slice(0, 100000),
           dom: dom.length <= 1_000_000 ? dom : "",
         };
       },
@@ -242,8 +243,10 @@ async function capture(
       const collect = async () => [
         ...new Set([...(await page.evaluate(browserSignals)), ...network]),
       ];
+      const pageText = data.text.replace(/\s+/g, " ");
       observationData = {
         ...zones,
+        pageBenefits: sellingPoints.flatMap((pattern) => pageText.match(pattern)?.[0] ?? []),
         signals: await collect(),
         afterConsent: [],
         consentClicked: false,
@@ -284,7 +287,7 @@ async function capture(
       regions: data.regions,
       lcpMs: metric(data.lcpMs),
       cls: metric(data.cls),
-      text: data.text,
+      text: data.text.slice(0, 4000),
       dom: data.dom,
     };
   } finally {

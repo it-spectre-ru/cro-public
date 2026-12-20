@@ -56,6 +56,7 @@ const schema = z.object({
     guestCheckout: z.boolean(),
   }),
   heroAndUx: z.object({
+    pageBenefits: list.optional(),
     h1: text.nullable(),
     subheadline: text.nullable(),
     headerCtas: list,
@@ -136,6 +137,7 @@ export function snapshotFacts(a: Assessment) {
       guestCheckout: a.guestCheckout,
     },
     heroAndUx: {
+      pageBenefits: a.pageBenefits,
       h1: a.criteria.offer.score ? a.hero.h1 : null,
       subheadline: a.hero.subheadline || null,
       headerCtas: [...new Set(a.devices.flatMap((d) => d.headerCtas))],
@@ -305,7 +307,11 @@ export const AuditSnapshotSchema = schema.superRefine(
       !sameAction(a.cta, b.cta) && !old.some((x) => sameAction(x, a.cta) || sameAction(x, b.cta)),
       "Existing CTA",
     );
-    check(promiseMatches(b.subheadline, b.cta), "CTA B promise mismatch");
+    check(
+      (c.businessModel === "ecommerce" && /каталог|catalog/i.test(b.cta)) ||
+        promiseMatches(b.subheadline, b.cta),
+      "CTA B promise mismatch",
+    );
     check(
       g.experiments.every((e) => !unsupportedExperiment(e.hypothesis)),
       "Unsupported experiment",

@@ -39,6 +39,14 @@ export function signalNames(source: string, site?: string) {
 
 const labels = z.array(z.string().max(160)).max(20);
 export const observationSchema = z.strictObject({
+  pageBenefits: labels.optional(),
+  store: z
+    .object({
+      search: z.boolean(),
+      cart: z.boolean(),
+      purchase: z.object({ text: z.string(), yPx: z.number() }).optional(),
+    })
+    .optional(),
   header: z.strictObject({ text: z.string().optional(), ctas: labels, phone: z.boolean() }),
   hero: z.strictObject({
     positions: z.array(z.object({ text: z.string(), yPx: z.number() })).optional(),
@@ -132,6 +140,57 @@ export function observeZones(limit = innerHeight) {
   const positions = positioned(hero, true).filter(
     ({ text }) => !/^(?:пауза|pause|play|next|prev)$/i.test(text),
   );
+  const above = (el: Element) => {
+    const rect = el.getBoundingClientRect();
+    return rect.top >= 0 && rect.bottom <= limit && !banner?.contains(el) && visible(el);
+  };
+  const hasControl = (selector: string) => [...document.querySelectorAll(selector)].some(above);
+  const store: NonNullable<Observation["store"]> = {
+    search: hasControl(
+      'input[type=search],input[name=q],[role=searchbox],[aria-label*="поиск" i],[aria-label*="Поиск"],[aria-label*="search" i],input[placeholder*="Поиск"]',
+    ),
+    cart: hasControl(
+      'header [href*="cart" i],header [href*="basket" i],a[href$="/cart/"],a[href$="/basket/"],[aria-label="Корзина"],[aria-label="Cart" i]',
+    ),
+  };
+  for (const button of main.querySelectorAll("button,a,[role=button],input[type=submit]")) {
+    if (excluded(button)) continue;
+    const label =
+      clean(button.textContent) ||
+      clean(
+        button.getAttribute("aria-label") ||
+          button.getAttribute("title") ||
+          button.getAttribute("value"),
+      );
+    if (
+      !/^(?:в корзину|добавить в корзину|купить|add to cart|buy now)/i.test(label) &&
+      !button.matches('[class*="add-to-cart"],[data-action="add2basket"],[class*="add2basket"]')
+    )
+      continue;
+    if (!above(button)) continue;
+    const card = button.closest(
+      'article,li,[itemtype$="/Product"],[class*="product-card"],[class*="catalog-item"],[class*="catalog_item"],[class*="product-item"],[class*="product_card"]',
+    );
+    if (!card) continue;
+    const price = [
+      ...card.querySelectorAll("[itemprop=price],[class*=price i],span,strong,b"),
+    ].some((el) => {
+      const value = clean(el.textContent);
+      return (
+        /\d/.test(value) &&
+        (el.matches("[itemprop=price],[class*=price i]") || /₽|руб|\$|€|USD/.test(value)) &&
+        above(el)
+      );
+    });
+    if (price) {
+      store.purchase = {
+        text:
+          label || (document.documentElement.lang.startsWith("en") ? "Add to cart" : "В корзину"),
+        yPx: Math.floor(button.getBoundingClientRect().top),
+      };
+      break;
+    }
+  }
   const text = (selector: string) =>
     clean(
       [...hero.querySelectorAll(selector)].find(
@@ -166,6 +225,7 @@ export function observeZones(limit = innerHeight) {
     .join(" ")
     .slice(0, 1600);
   return {
+    store,
     header: {
       text: header?.innerText.replace(/\s+/g, " ").trim().slice(0, 800) ?? "",
       ctas: actions(header),
