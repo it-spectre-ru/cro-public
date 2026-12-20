@@ -8,7 +8,18 @@ function streamed(body: BodyInit) {
 
 test("reports stages before completion and decodes fragmented UTF-8 without a final newline", async () => {
   const stages: number[] = [];
-  const payload = { public_report: { summary: "Готово" } };
+  const payload = {
+    input_url: "https://example.org",
+    report_id: null,
+    error: null,
+    public_report: {
+      category_label: "Shop",
+      summary: "Готово",
+      band: "medium",
+      paywall_hook: "",
+      zones: [],
+    },
+  };
   const bytes = new TextEncoder().encode(JSON.stringify({ type: "result", payload }));
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -44,5 +55,27 @@ test("preserves server errors in JSON and streamed results", async () => {
     streamed(JSON.stringify({ type: "result", payload }) + "\n"),
   ]) {
     assert.deepEqual(await readPrediction(response, () => assert.fail()), payload);
+  }
+});
+
+test("rejects malformed prediction payloads in JSON and NDJSON", async () => {
+  for (const payload of [
+    {},
+    { public_report: null, error: { code: "" } },
+    { input_url: "https://example.org", public_report: { summary: "Incomplete" } },
+    {
+      input_url: "https://example.org",
+      public_report: { category_label: "Shop", summary: "Incomplete", zones: [null] },
+    },
+  ]) {
+    for (const response of [
+      Response.json(payload),
+      streamed(JSON.stringify({ type: "result", payload })),
+    ]) {
+      await assert.rejects(
+        readPrediction(response, () => assert.fail()),
+        /Invalid prediction/,
+      );
+    }
   }
 });

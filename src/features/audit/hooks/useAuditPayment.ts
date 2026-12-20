@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuditStatus, PredictResponse, ProReport } from "@/lib/predict-types";
 import { trackAction } from "./useAuditMetrics";
-import { PAYMENT_STATUS_INTERVAL_MS } from "./constants";
+import { COPY_FEEDBACK_MS, PAYMENT_STATUS_INTERVAL_MS } from "./constants";
 
 type InvoiceMessage =
   | "invoiceExpired"
@@ -52,6 +52,7 @@ export function useAuditPayment(
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const [copiedField, setCopiedField] = useState<"address" | "amount" | null>(null);
   const [checkingPayment, setCheckingPayment] = useState(false);
+  const copySequence = useRef(0);
   const paymentCheck = useRef<AbortController | null>(null);
   const checkoutRequest = useRef<AbortController | null>(null);
 
@@ -59,6 +60,7 @@ export function useAuditPayment(
     return () => {
       paymentCheck.current?.abort();
       checkoutRequest.current?.abort();
+      copySequence.current = 0;
     };
   }, []);
 
@@ -93,8 +95,10 @@ export function useAuditPayment(
       } catch {
         if (manual && !controller.signal.aborted) setGateMessage("invoiceCheckFailed");
       } finally {
-        paymentCheck.current = null;
-        if (manual && !controller.signal.aborted) setCheckingPayment(false);
+        if (paymentCheck.current === controller) {
+          paymentCheck.current = null;
+          if (manual && !controller.signal.aborted) setCheckingPayment(false);
+        }
       }
       return false;
     },
@@ -117,10 +121,15 @@ export function useAuditPayment(
   );
 
   const handleCopy = useCallback(async (value: string, field: "address" | "amount") => {
+    const sequence = ++copySequence.current;
+    setCopiedField(null);
     try {
       await navigator.clipboard.writeText(value);
+      if (sequence !== copySequence.current) return;
       setCopiedField(field);
-      window.setTimeout(() => setCopiedField((prev) => (prev === field ? null : prev)), 2000);
+      window.setTimeout(() => {
+        if (sequence === copySequence.current) setCopiedField(null);
+      }, COPY_FEEDBACK_MS);
     } catch {
       return;
     }
@@ -190,7 +199,19 @@ export function useAuditPayment(
 
   const activeVariant = pstOrder?.variants[selectedVariantIdx] ?? pstOrder?.variants[0];
 
+  function selectVariant(index: number) {
+    copySequence.current++;
+    setCopiedField(null);
+    setSelectedVariantIdx(index);
+  }
+
   function closeOrder() {
+    paymentCheck.current?.abort();
+    paymentCheck.current = null;
+    setCheckingPayment(false);
+    setGateMessage(null);
+    copySequence.current++;
+    setCopiedField(null);
     setPstOrder(null);
   }
 
@@ -206,7 +227,7 @@ export function useAuditPayment(
     pstOrder,
     activeVariant,
     selectedVariantIdx,
-    setSelectedVariantIdx,
+    setSelectedVariantIdx: selectVariant,
     copiedField,
     checkingPayment,
     handleCheckout,

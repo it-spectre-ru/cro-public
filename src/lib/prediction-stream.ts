@@ -1,5 +1,31 @@
 import type { PredictEvent, PredictResponse, StepIndex } from "./predict-types";
 
+function validatePrediction(payload: PredictResponse | null): PredictResponse {
+  const report = payload?.public_report;
+  if (payload && !report && typeof payload.error?.code === "string" && payload.error.code.trim()) {
+    return payload;
+  }
+  if (
+    !payload ||
+    payload.error ||
+    !report ||
+    typeof payload.input_url !== "string" ||
+    typeof report.category_label !== "string" ||
+    typeof report.summary !== "string" ||
+    !Array.isArray(report.zones) ||
+    !report.zones.every(
+      (zone) =>
+        zone &&
+        ["hero", "trust", "cta", "tech"].includes(zone.id) &&
+        typeof zone.label === "string" &&
+        typeof zone.diagnosis === "string",
+    )
+  ) {
+    throw new Error("Invalid prediction payload");
+  }
+  return payload;
+}
+
 export async function readPrediction(
   response: Response,
   onStep: (step: StepIndex) => void,
@@ -8,7 +34,7 @@ export async function readPrediction(
   if (!contentType.includes("application/x-ndjson") || !response.body) {
     const text = await response.text();
     try {
-      return JSON.parse(text) as PredictResponse;
+      return validatePrediction(JSON.parse(text));
     } catch {
       throw new Error(`Invalid prediction response (HTTP ${response.status})`);
     }
@@ -36,5 +62,5 @@ export async function readPrediction(
   if (!result) {
     throw new Error(`Prediction stream ended before returning a result (HTTP ${response.status}).`);
   }
-  return result;
+  return validatePrediction(result);
 }
