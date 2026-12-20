@@ -19,26 +19,33 @@ import type {
   ZoneStatus,
 } from "../../lib/predict-types.ts";
 
-export const ReportCopySchema = z.strictObject({
-  category: z.string(),
-  goal: z.string(),
-  segment: z.string(),
-  variants: z.array(
-    z.strictObject({
-      headline: z.string(),
-      subtitle: z.string(),
-      cta: z.string(),
-      evidence: z.string(),
-    }),
-  ),
-  experiments: z.array(
-    z.strictObject({
-      issue: z.enum(keys),
-      hypothesis: z.string(),
-      effort: z.enum(["low", "medium", "high"]),
-    }),
-  ),
-});
+function copySchema(issues: readonly CriterionId[], actions: string[]) {
+  return z.strictObject({
+    category: z.string(),
+    goal: z.string(),
+    segment: z.string(),
+    variants: z.array(
+      z.strictObject({
+        headline: z.string(),
+        subtitle: z.string(),
+        cta: actions.length >= 2 ? z.enum(actions) : z.string(),
+        evidence: z.string(),
+      }),
+    ),
+    experiments: z.array(
+      z.strictObject({
+        issue: z.enum(issues),
+        hypothesis: z.string(),
+        effort: z.enum(["low", "medium", "high"]),
+      }),
+    ),
+  });
+}
+
+export const ReportCopySchema = copySchema(keys, []);
+export function generationSchema(a: Assessment) {
+  return copySchema(a.verifiedIssues, /^(ru|en)$/.test(a.language) ? availableActions(a) : []);
+}
 export type ReportCopy = z.infer<typeof ReportCopySchema>;
 export { sameAction } from "./guards.ts";
 function existing(a: Assessment) {
@@ -119,11 +126,7 @@ export function validateCopy(a: Assessment, raw: unknown) {
   }
   const [first, second] = copy.variants;
   if (sameAction(first.cta, second.cta)) fail("Duplicate CTA");
-  if (
-    !(a.businessModel === "ecommerce" && /каталог|catalog/i.test(second.cta)) &&
-    !promiseMatches(second.subtitle, second.cta)
-  )
-    fail("CTA B promise mismatch");
+  if (!promiseMatches(second.subtitle, second.cta, a.businessModel)) fail("CTA B promise mismatch");
   if (new Set(copy.experiments.map((e) => normalize(e.hypothesis))).size !== 4)
     fail("Duplicate experiment");
   for (const [index, e] of copy.experiments.entries()) {

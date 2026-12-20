@@ -24,8 +24,16 @@ export const normalize = (s: string) =>
     .replace(/ё/g, "е")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
+function actionLabel(text: string) {
+  return normalize(text)
+    .replace(/(?:^| )\d+ (?:товар(?:а|ов)?|products?)(?= |$)/gu, "")
+    .trim();
+}
+
 export function sameAction(a: string, b: string) {
-  return normalize(a) === normalize(b) || intents.some((re) => re.test(a) && re.test(b));
+  const left = actionLabel(a);
+  const right = actionLabel(b);
+  return normalize(a) === normalize(b) || intents.some((re) => re.test(left) && re.test(right));
 }
 
 export function checkVocabulary(terms: string[], text: string) {
@@ -41,7 +49,9 @@ export function editorialCopy(value: string) {
   return /следующий шаг|кнопк[аеиу]|\bCTA\b|next step|\bbutton\b/iu.test(value);
 }
 
-export function promiseMatches(subtitle: string, cta: string) {
+export function promiseMatches(subtitle: string, cta: string, model: string) {
+  if (model === "ecommerce" && /каталог|catalog|^выбрать товар$|^choose a product$/i.test(cta))
+    return true;
   return (
     (intents.some((re) => re.test(subtitle) && re.test(cta)) ||
       normalize(subtitle).includes(normalize(cta))) &&

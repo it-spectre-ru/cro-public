@@ -82,6 +82,8 @@
   "errorThinContent": "The page returned too little text to generate a report.",
   "errorRedirects": "The website is stuck in a redirect loop.",
   "errorNetwork": "We couldn’t reach the audit service. Try again.",
+  "errorCapture": "We couldn’t capture the first screen on both desktop and mobile. Try again later.",
+  "errorValidation": "We couldn’t verify the report against the page data. Run the check again.",
   "errorGeneric": "We couldn’t generate a report. Try again.",
   "audiences": {
     "escalating-acquisition-costs": {

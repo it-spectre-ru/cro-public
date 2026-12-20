@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { assess, speed, type Vision } from "./assessment.ts";
 import { geoFor, profile, trackingProfile } from "./profiles.ts";
-import { validateCopy, sameAction, type ReportCopy } from "./report-copy.ts";
+import { availableActions, validateCopy, sameAction, type ReportCopy } from "./report-copy.ts";
 import { signalNames } from "../scraping/signals.ts";
 import { extractFeatures } from "../scraping/extract.server.ts";
 import { structuredForecast } from "../ai/llm.server.ts";
@@ -193,20 +193,33 @@ test("Vision receives both screenshots, copy sees a locked snapshot, a bad CTA g
   });
   const invalid = structuredClone(copy);
   invalid.variants[0].cta = "Смотреть каталог";
+  const revision = structuredClone(copy);
+  revision.experiments[0].hypothesis = "Проверить поля формы";
   const requests: {
     messages: { content: string }[];
-    response_format: { json_schema: { name: string } };
+    response_format: {
+      json_schema: {
+        name: string;
+        schema: {
+          properties: Record<string, { items: { properties: Record<string, { enum: string[] }> } }>;
+        };
+      };
+    };
   }[] = [];
   t.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
     requests.push(JSON.parse(String(init.body)));
-    const content = JSON.stringify([vision, invalid, copy][requests.length - 1]);
+    const content = JSON.stringify([vision, invalid, revision][requests.length - 1]);
     return Response.json({ choices: [{ message: { content } }] });
   });
   const result = await structuredForecast(f, "ru", screens, []);
   assert.equal(requests.length, 3);
+  assert.deepEqual(JSON.parse(requests[2].messages[1].content).previous_draft, invalid);
   assert.equal(requests[0].messages[1].content.length, 3);
   assert.equal(requests[0].response_format.json_schema.name, "VisionFacts");
   assert.equal(requests[1].response_format.json_schema.name, "ReportCopySchema");
+  const properties = requests[1].response_format.json_schema.schema.properties;
+  assert.deepEqual(properties.variants.items.properties.cta.enum, availableActions(audit));
+  assert.deepEqual(properties.experiments.items.properties.issue.enum, audit.verifiedIssues);
   assert.equal(JSON.parse(requests[1].messages[1].content).business_model, "custom_production");
   assert.equal(result.public_report.readiness_score, audit.score);
   assert.deepEqual(result.gated.extended?.snapshot, makeSnapshot(audit, copy));
@@ -502,8 +515,41 @@ test("store benefits support trust experiments without generic keywords", async 
     draft.experiments[1].hypothesis,
   );
   const a = assess(site, captures, storeVision, [], "ru");
+  draft.variants.reverse();
+  assert.doesNotThrow(() => makeSnapshot(a, validateCopy(a, draft)));
   draft.experiments[1].hypothesis = "Показать гарантию производителя рядом с ценой";
   assert.doesNotThrow(() => validateCopy(a, draft));
   draft.experiments[1].hypothesis = "Показать 50 лет на рынке рядом с ценой";
   assert.throws(() => validateCopy(a, draft), /Unsupported experiment/);
+});
+
+test("cart counter leaves two viable store actions without one-click checkout", () => {
+  const view = { ...facts, heroCtas: [], headerCtas: ["0 товар / 0"] };
+  const captures = structuredClone(screens);
+  for (const screen of captures) {
+    screen.observationData!.store = { cart: true, search: true };
+    screen.observationData!.hero.ctas = [];
+  }
+  const store = assess(
+    f,
+    captures,
+    { ...vision, businessModel: "ecommerce", desktop: view, mobile: view },
+    [],
+    "ru",
+  );
+  assert.deepEqual(availableActions(store), ["Смотреть каталог", "Выбрать товар"]);
+  assert.equal(sameAction("0 товаров / 0 ₽", "Выбрать товар"), false);
+  assert.equal(sameAction("Выбрать товары", "Выбрать товар"), true);
+  assert.equal(sameAction("Корзина", "В корзину"), true);
+});
+
+test("a missing capture is distinguished from rejected copy before requesting AI", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const request = t.mock.method(globalThis, "fetch", async () => {
+    throw Error("unexpected request");
+  });
+  await assert.rejects(structuredForecast(f, "ru", screens.slice(0, 1), []), {
+    code: "CAPTURE_INCOMPLETE",
+  });
+  assert.equal(request.mock.callCount(), 0);
 });

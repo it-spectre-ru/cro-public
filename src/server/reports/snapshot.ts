@@ -307,11 +307,7 @@ export const AuditSnapshotSchema = schema.superRefine(
       !sameAction(a.cta, b.cta) && !old.some((x) => sameAction(x, a.cta) || sameAction(x, b.cta)),
       "Existing CTA",
     );
-    check(
-      (c.businessModel === "ecommerce" && /каталог|catalog/i.test(b.cta)) ||
-        promiseMatches(b.subheadline, b.cta),
-      "CTA B promise mismatch",
-    );
+    check(promiseMatches(b.subheadline, b.cta, c.businessModel), "CTA B promise mismatch");
     check(
       g.experiments.every((e) => !unsupportedExperiment(e.hypothesis)),
       "Unsupported experiment",

@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { assess, VisionSchema } from "../reports/assessment.ts";
 import {
+  generationSchema,
   ReportCopySchema,
+  type ReportCopy,
   buildForecast,
   copyContext,
   validateCopy,
@@ -27,7 +29,7 @@ import { buildSystemPrompt } from "./prompts/conversion-predictor.ts";
 import { ENDPOINT, JARGON_SENTENCE, MODEL, ZONE_ORDER } from "../constants.ts";
 
 export class LlmError extends Error {
-  code: "AI_UNAVAILABLE" | "LLM_UPSTREAM" | "LLM_RESPONSE_INVALID";
+  code: "AI_UNAVAILABLE" | "LLM_UPSTREAM" | "LLM_RESPONSE_INVALID" | "CAPTURE_INCOMPLETE";
 
   constructor(code: LlmError["code"], message: string) {
     super(message);
@@ -513,7 +515,7 @@ export async function structuredForecast(
     const run = () => callModel(user, "json_schema", 0.1, locale, images, step);
     return trace ? trace.measure("llm", run) : run();
   };
-  const review = (errors: string[]): never => {
+  const review = (errors: string[], code: LlmError["code"] = "LLM_RESPONSE_INVALID"): never => {
     console.error(
       JSON.stringify({
         event: "report_manual_review",
@@ -523,14 +525,14 @@ export async function structuredForecast(
         errors,
       }),
     );
-    throw new LlmError("LLM_RESPONSE_INVALID", "Report requires manual review");
+    throw new LlmError(code, "Report requires manual review");
   };
   if (
     !["desktop", "mobile"].every((device) =>
       screens.some((s) => s.device === device && s.observationData && s.jpeg),
     )
   )
-    return review(["Incomplete browser capture"]);
+    return review(["Incomplete browser capture"], "CAPTURE_INCOMPLETE");
   const payload = {
     url: f.final_url,
     description: f.meta_description,
@@ -555,26 +557,45 @@ export async function structuredForecast(
     return review(["Invalid visual evidence"]);
   }
   if (!a.verifiedIssues.length) return review(["No verified issue for experiments"]);
-  const context = JSON.stringify(copyContext(a));
+  const context = copyContext(a);
+  let previous: ReportCopy | undefined;
   const system = copyPrompt(locale, f.language);
+  const schema = generationSchema(a);
   let correction = "";
   const errors: string[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const answer = await request(context, [], {
+      const answer = await request(JSON.stringify({ ...context, previous_draft: previous }), [], {
         name: "ReportCopySchema",
         system: system + correction,
-        schema: ReportCopySchema,
+        schema,
         maxTokens: 2800,
       });
-      const copy = validateCopy(a, JSON.parse(answer.text));
-      if (
-        !copy.variants.every((v) =>
-          [v.headline, v.subtitle, v.cta].every((t) => validCopy(t, f.language)),
-        )
-      )
-        throw Error("Site language mismatch");
-      return buildForecast(a, copy, screens);
+      const draft = ReportCopySchema.parse(JSON.parse(answer.text));
+      const candidates = previous
+        ? [
+            draft,
+            { ...draft, experiments: previous.experiments },
+            { ...previous, experiments: draft.experiments },
+          ]
+        : [draft];
+      previous = draft;
+      let failure: unknown;
+      for (const candidate of candidates) {
+        try {
+          const copy = validateCopy(a, candidate);
+          if (
+            !copy.variants.every((v) =>
+              [v.headline, v.subtitle, v.cta].every((t) => validCopy(t, f.language)),
+            )
+          )
+            throw Error("Site language mismatch");
+          return buildForecast(a, copy, screens);
+        } catch (error) {
+          failure ??= error;
+        }
+      }
+      throw failure;
     } catch (error) {
       if (error instanceof LlmError && error.code !== "LLM_RESPONSE_INVALID") throw error;
       const issues =
@@ -590,7 +611,9 @@ export async function structuredForecast(
                   : "Invalid copy",
             ];
       errors.push(...issues);
-      correction = "\nИсправь ошибки проверки: " + issues.join(", ");
+      correction =
+        "\nЕсли есть previous_draft, исправь в нём только указанные ошибки, сохрани остальные разделы и верни полный JSON. Ошибки проверки: " +
+        issues.join(", ");
     }
   }
   return review(errors);

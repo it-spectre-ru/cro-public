@@ -39,7 +39,7 @@ const profiles = {
   ecommerce: {
     ru: ["Визит", "Карточка товара", "Корзина", "Оформление заказа", "Оплата"],
     en: ["Visit", "Product page", "Cart", "Checkout", "Payment"],
-    actions: ["В корзину", "Купить в один клик", "Смотреть каталог", "Выбрать товар"],
+    actions: ["В корзину", "Смотреть каталог", "Выбрать товар"],
     english: ["Add to cart", "Buy now", "View catalog", "Choose a product"],
     forbidden: ["демо", "demo", "активац", "activation", "SAL", "SQL"],
   },
