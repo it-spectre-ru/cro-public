@@ -147,10 +147,10 @@ export function observeZones(limit = innerHeight) {
   const hasControl = (selector: string) => [...document.querySelectorAll(selector)].some(above);
   const store: NonNullable<Observation["store"]> = {
     search: hasControl(
-      'input[type=search],input[name=q],[role=searchbox],[aria-label*="поиск" i],[aria-label*="Поиск"],[aria-label*="search" i],input[placeholder*="Поиск"]',
+      'input[type=search],input[name=q],input[name=keyword],[role=searchbox],[aria-label*="поиск" i],[aria-label*="Поиск"],[aria-label*="search" i],input[placeholder*="Поиск"]',
     ),
     cart: hasControl(
-      'header [href*="cart" i],header [href*="basket" i],a[href$="/cart/"],a[href$="/basket/"],[aria-label="Корзина"],[aria-label="Cart" i]',
+      'header [href*="cart" i],header [href*="basket" i],a[href$="/cart/"],a[href$="/basket/"],a[href$="/basket.html"],[aria-label="Корзина"],[aria-label="Cart" i]',
     ),
   };
   for (const button of main.querySelectorAll("button,a,[role=button],input[type=submit]")) {
@@ -169,7 +169,7 @@ export function observeZones(limit = innerHeight) {
       continue;
     if (!above(button)) continue;
     const card = button.closest(
-      'article,li,[itemtype$="/Product"],[class*="product-card"],[class*="catalog-item"],[class*="catalog_item"],[class*="product-item"],[class*="product_card"]',
+      'article,li,.item-price-basket,[itemtype$="/Product"],[class*="product-card"],[class*="catalog-item"],[class*="catalog_item"],[class*="product-item"],[class*="product_card"]',
     );
     if (!card) continue;
     const price = [

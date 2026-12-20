@@ -66,7 +66,7 @@ export function assess(
     .replace(/\s+/g, " ");
   const pageBenefits = sellingPoints
     .flatMap((pattern) => pageText.match(pattern)?.[0] ?? [])
-    .filter((point) => model !== "b2b_saas" || !/доставка|delivery/i.test(point));
+    .filter((point) => model !== "b2b_saas" || !/доставк|delivery/i.test(point));
   const before = new Set([
     ...sourceSignals,
     ...screens.flatMap((s) => s.observationData?.signals ?? []),

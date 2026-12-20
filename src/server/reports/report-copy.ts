@@ -68,6 +68,20 @@ const topics: Record<CriterionId, RegExp> = {
   tracking:
     /событи|трекинг|аналитик|метрик|пиксел|сч[её]тчик|звонк|вызов|тег|event|tracking|analytics|pixel|tag|ga4|gtm/i,
 };
+function benefitText(value: string) {
+  return normalize(value)
+    .replace(/гаранти(?:я|ю|ей|и) (?:от )?производителя/gu, "гарантия производителя")
+    .replace(/веломастерск(?:ая|ую|ой)/gu, "веломастерская");
+}
+
+function mentionsBenefit(hypothesis: string, benefits: string[]) {
+  const text = " " + benefitText(hypothesis) + " ";
+  return benefits.some((benefit) => {
+    const phrase = benefitText(benefit).replace(/^(?:более|свыше|уже|своя|собственная|наша) /u, "");
+    return phrase && text.includes(" " + phrase + " ");
+  });
+}
+
 export function validateCopy(a: Assessment, raw: unknown) {
   const copy = ReportCopySchema.parse(raw);
   const fail = (msg: string): never => {
@@ -112,16 +126,18 @@ export function validateCopy(a: Assessment, raw: unknown) {
     fail("CTA B promise mismatch");
   if (new Set(copy.experiments.map((e) => normalize(e.hypothesis))).size !== 4)
     fail("Duplicate experiment");
-  for (const e of copy.experiments) {
+  for (const [index, e] of copy.experiments.entries()) {
     if (!a.verifiedIssues.includes(e.issue)) fail("Unknown issue");
     if (/(?:cookie|куки)/iu.test(e.hypothesis) && !a.hasConsentBanner)
       fail("Unobserved cookie banner");
+    const field = "experiments[" + index + "].hypothesis";
+    if (e.hypothesis.length > 140 || unsupportedExperiment(e.hypothesis))
+      fail("Unsupported experiment: " + field + " must be short and avoid forms and fields");
     if (
-      !topics[e.issue].test(e.hypothesis) ||
-      e.hypothesis.length > 140 ||
-      unsupportedExperiment(e.hypothesis)
+      !topics[e.issue].test(e.hypothesis) &&
+      !(e.issue === "trust" && mentionsBenefit(e.hypothesis, a.pageBenefits ?? []))
     )
-      fail("Unsupported experiment");
+      fail("Unsupported experiment: " + field + " must explicitly mention " + e.issue);
   }
   const sum = keys.reduce((total, id) => {
     const c = a.criteria[id];

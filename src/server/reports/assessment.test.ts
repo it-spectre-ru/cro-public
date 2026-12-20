@@ -432,3 +432,78 @@ test("customer copy excludes instructions", () => {
   draft.variants[1].subtitle = "Следующий шаг — кнопка Получить макет";
   assert.throws(() => validateCopy(audit, draft), /editorial/);
 });
+
+test("store benefits support trust experiments without generic keywords", async (t) => {
+  const old = process.env.XAI_API_KEY;
+  process.env.XAI_API_KEY = "fixture";
+  t.after(() => {
+    if (old === undefined) delete process.env.XAI_API_KEY;
+    else process.env.XAI_API_KEY = old;
+  });
+  const site = {
+    ...f,
+    final_url: "https://eurosportt.ru/",
+    title: "Магазин спорттоваров",
+    h1: [],
+    subtitle: "",
+    hero: { ...f.hero, h1: [], cta_texts: [] },
+    text_excerpt: "Популярные предложения",
+  };
+  const captures = structuredClone(screens);
+  for (const s of captures) {
+    const d = s.observationData!;
+    d.header.ctas = [];
+    d.hero = { h1: "", subheadline: "", text: "Популярные предложения", ctas: [], positions: [] };
+    d.store = { search: true, cart: true, purchase: { text: "Купить", yPx: 355 } };
+    d.pageBenefits = ["более 20 лет на рынке", "веломастерская", "гарантией от производителя"];
+    s.lcpMs = 4472;
+  }
+  const view = { ...facts, heroCtas: [], headerCtas: [], h1Visible: false };
+  const storeVision = { ...vision, businessModel: "ecommerce", desktop: view, mobile: view };
+  const draft = {
+    category: "Спортивные товары",
+    goal: "Оплата",
+    segment: "none",
+    variants: [
+      {
+        headline: "Велосипеды и сервис",
+        subtitle: "В магазине есть веломастерская",
+        cta: "Выбрать товар",
+        evidence: "веломастерская",
+      },
+      {
+        headline: "Спортивные товары в Оренбурге",
+        subtitle: "Более 20 лет на рынке",
+        cta: "Смотреть каталог",
+        evidence: "более 20 лет на рынке",
+      },
+    ],
+    experiments: [
+      { issue: "mobile", hypothesis: "Ускорить загрузку изображений", effort: "medium" },
+      {
+        issue: "trust",
+        hypothesis: "Показать «20 лет на рынке» рядом с ценой и сравнить долю оплат",
+        effort: "low",
+      },
+      { issue: "offer", hypothesis: "Упомянуть веломастерскую в заголовке", effort: "low" },
+      { issue: "tracking", hypothesis: "Проверить событие оплаты", effort: "low" },
+    ],
+  };
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      choices: [{ message: { content: JSON.stringify(calls++ === 0 ? storeVision : draft) } }],
+    }),
+  );
+  const result = await structuredForecast(site, "ru", captures, []);
+  assert.equal(calls, 2);
+  assert.equal(
+    result.gated.extended?.snapshot?.generatedCopy.experiments[1].hypothesis,
+    draft.experiments[1].hypothesis,
+  );
+  const a = assess(site, captures, storeVision, [], "ru");
+  draft.experiments[1].hypothesis = "Показать гарантию производителя рядом с ценой";
+  assert.doesNotThrow(() => validateCopy(a, draft));
+  draft.experiments[1].hypothesis = "Показать 50 лет на рынке рядом с ценой";
+  assert.throws(() => validateCopy(a, draft), /Unsupported experiment/);
+});
