@@ -48,7 +48,7 @@ export function createVortex(ctx: CanvasRenderingContext2D) {
     const scale = Math.min(1, w / 460);
     ctx.clearRect(0, 0, w, h);
     ctx.save();
-    ctx.translate(w - 96 * scale + dx * 11 * scale, h * (0.57 + (1 - scale) * 0.48) + dy * 10);
+    ctx.translate(w * 0.7 + dx * 9 * scale, h * 0.5 + dy * 8 * scale);
     ctx.scale(scale, scale);
     ctx.rotate(-0.38 + tilt * 0.16);
     ctx.scale(1, 0.72 + e * 0.07);
@@ -56,11 +56,11 @@ export function createVortex(ctx: CanvasRenderingContext2D) {
     shade.addColorStop(0, vortex.core);
     shade.addColorStop(0.13, vortex.core);
     shade.addColorStop(0.32, vortex.halo);
-    shade.addColorStop(1, "transparent");
+    shade.addColorStop(1, vortex.edge);
     ctx.fillStyle = shade;
     ctx.fillRect(-136, -136, 272, 272);
     ctx.strokeStyle = ctx.fillStyle = color;
-    ctx.lineWidth = 1.65;
+    ctx.lineWidth = 1.15 / Math.sqrt(scale);
     for (let i = 0; i <= rings; i++) {
       const t = i / rings;
       const r = 13 * Math.pow(23, t);
@@ -84,7 +84,7 @@ export function createVortex(ctx: CanvasRenderingContext2D) {
     for (let i = 0; i <= rings; i++) {
       const row = mesh[i];
       const strength = Math.min(1, i / 5) * (1 - i / (rings + 2));
-      ctx.globalAlpha = 0.055 + strength * 0.41;
+      ctx.globalAlpha = 0.1 + strength * 0.52;
       ctx.beginPath();
       for (let j = 0; j < spokes; j++) {
         const p = row[j];
@@ -119,7 +119,7 @@ export function createVortex(ctx: CanvasRenderingContext2D) {
       ctx.globalAlpha = opacity * 0.13;
       dot(x, y, 5);
       ctx.globalAlpha = opacity;
-      dot(x, y, 2.1);
+      dot(x, y, 2.1 / Math.sqrt(scale));
     });
     ctx.restore();
   };

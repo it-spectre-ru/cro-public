@@ -77,6 +77,7 @@ export const Intro = styled.section`
 `;
 
 export const Headline = styled.h1`
+  margin-inline: auto;
   font-size: clamp(34px, 9.25vw, 36px);
   font-weight: 800;
   line-height: 1.11;
@@ -85,7 +86,11 @@ export const Headline = styled.h1`
   span {
     color: ${(p) => p.theme.color.accent};
   }
+  @media (min-width: 410px) {
+    max-width: 78vw;
+  }
   @media (min-width: 768px) {
+    max-width: min(65vw, 740px);
     font-size: clamp(44px, 5vw, 56px);
   }
 `;
@@ -108,17 +113,17 @@ export const ScanGraphic = styled.canvas`
   position: absolute;
   z-index: -1;
   pointer-events: none;
-  width: 160px;
-  height: 160px;
+  width: clamp(112px, 30vw, 200px);
+  aspect-ratio: 4 / 3;
+  height: auto;
   right: calc(-1 * var(--gutter));
-  top: 0;
-  opacity: 0.1;
+  top: 36px;
+  transform: translateY(-50%);
   color: ${(p) => p.theme.color.accent};
-  mask-image: radial-gradient(ellipse at 75% 52%, black 15%, transparent 72%);
+  mask-image: radial-gradient(ellipse 30% 48% at 70% 50%, black 12%, transparent 100%);
   @media (min-width: 768px) {
-    width: 460px;
-    height: 340px;
-    top: -36px;
+    width: min(32vw, 444px);
+    top: 110px;
   }
 `;
 

@@ -52,6 +52,7 @@ export const vortex = {
   flows: 6,
   circle: Math.PI * 2,
   frameMs: 1000 / 30,
-  core: "rgba(41,78,219,0.2)",
-  halo: "rgba(77,194,206,0.42)",
+  core: "rgba(41,78,219,0.48)",
+  halo: "rgba(77,194,206,0.24)",
+  edge: "rgba(77,194,206,0)",
 } as const;
