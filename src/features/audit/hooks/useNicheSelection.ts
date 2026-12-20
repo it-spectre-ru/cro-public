@@ -1,37 +1,13 @@
+import { trackNiche, scrollBehavior } from "./niche";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect, useRef, type KeyboardEvent } from "react";
-import { featuredNicheSlugs, nicheSlugs } from "../nicheSlugs";
-import type { Niche } from "../nicheSchema";
-
-export function trackNiche(
-  event: "niche_selected" | "audit_example_viewed" | "cta_audit_clicked",
-  slug: string,
-  source?: "manual" | "utm",
-) {
-  const host = window as Window & { dataLayer?: unknown[] };
-  (host.dataLayer ??= []).push({
-    event,
-    niche_slug: slug,
-    ...(source ? { source } : {}),
-    ...(event === "cta_audit_clicked" ? { utm_content: slug + "_niche_example" } : {}),
-  });
-}
-export function useNicheAttribution() {
-  const query = useSearch({ from: "/", select: (s) => s.niche });
-  const slug = nicheSlugs.find((value) => value === query);
-  const initial = useRef(slug);
-  useEffect(() => {
-    if (initial.current) trackNiche("niche_selected", initial.current, "utm");
-    initial.current = undefined;
-  }, []);
-  return slug;
-}
+import { useRef, type KeyboardEvent } from "react";
+import { featuredNicheSlugs } from "@/lib/niches/constants";
+import type { Niche } from "@/lib/niches/schema";
 
 export function useNicheSelection(items: Niche[]) {
   const navigate = useNavigate({ from: "/" });
   const query = useSearch({ from: "/", select: (s) => s.niche });
   const choices = featuredNicheSlugs.map((slug, index) => {
-    // The catalog schema guarantees one entry for every supported slug.
     const niche = items.find((item) => item.slug === slug)!;
     return {
       ...niche,
@@ -74,7 +50,4 @@ export function useNicheSelection(items: Niche[]) {
     grid.current?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
   }
   return { grid, choices, activeIndex, selected, select, move, change };
-}
-export function scrollBehavior() {
-  return matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 }

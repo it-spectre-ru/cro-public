@@ -1,6 +1,17 @@
+import { MIN_SWIPE_PX, VIEW_THRESHOLD } from "./constants";
 import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react";
-import { scrollBehavior, trackNiche } from "./useNicheSelection";
+import { scrollBehavior, trackNiche } from "./niche";
 
+function observePreview(element: HTMLElement, markViewed: () => void) {
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      if (entry.isIntersecting && entry.intersectionRatio >= VIEW_THRESHOLD) markViewed();
+    },
+    { threshold: VIEW_THRESHOLD },
+  );
+  observer.observe(element);
+  return () => observer.disconnect();
+}
 export function useAuditComparison(slug: string) {
   const [after, setAfter] = useState(false);
   const [active, setActive] = useState<number>();
@@ -16,14 +27,7 @@ export function useAuditComparison(slug: string) {
   }, [slug]);
   useEffect(() => {
     if (!visual.current || !window.IntersectionObserver) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.3) markViewed();
-      },
-      { threshold: 0.3 },
-    );
-    observer.observe(visual.current);
-    return () => observer.disconnect();
+    return observePreview(visual.current, markViewed);
   }, [markViewed]);
   function compare(next: boolean) {
     markViewed();
@@ -37,7 +41,7 @@ export function useAuditComparison(slug: string) {
     start.current = null;
     if (!from) return;
     const dx = e.changedTouches[0].clientX - from.clientX;
-    if (Math.abs(dx) > Math.max(32, Math.abs(e.changedTouches[0].clientY - from.clientY)))
+    if (Math.abs(dx) > Math.max(MIN_SWIPE_PX, Math.abs(e.changedTouches[0].clientY - from.clientY)))
       compare(dx < 0);
   }
   function highlight(id: number) {
@@ -47,33 +51,4 @@ export function useAuditComparison(slug: string) {
     item?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
   }
   return { visual, after, compare, begin, end, highlight, active, info, setInfo };
-}
-
-export function useImageStatus() {
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  return { status, loaded: () => setStatus("ready"), failed: () => setStatus("error") };
-}
-
-export function useStickyAudit(slug: string) {
-  const field = useRef<HTMLInputElement>(null);
-  const [sticky, setSticky] = useState(false);
-  useEffect(() => {
-    function update() {
-      const box = field.current?.getBoundingClientRect();
-      setSticky(Boolean(box && window.scrollY >= innerHeight && box.top > innerHeight));
-    }
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => {
-      window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-    };
-  }, [slug]);
-  function focus() {
-    trackNiche("cta_audit_clicked", slug);
-    field.current?.focus({ preventScroll: true });
-    field.current?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
-  }
-  return { sticky, field, focus };
 }

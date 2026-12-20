@@ -25,15 +25,18 @@ export function useCountUp(target: number): number {
     setShown(value);
   }, []);
 
-  useEffect(function synchronizeCount() {
-    const from = shownRef.current;
-    if (from === target || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      showCount(target);
-      return;
-    }
+  useEffect(
+    function synchronizeCount() {
+      const from = shownRef.current;
+      if (from === target || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        showCount(target);
+        return;
+      }
 
-    return animateCount(from, target, showCount);
-  }, [target, showCount]);
+      return animateCount(from, target, showCount);
+    },
+    [target, showCount],
+  );
 
   return shown;
 }

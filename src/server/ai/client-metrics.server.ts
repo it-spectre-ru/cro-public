@@ -1,6 +1,6 @@
 import { smallJson } from "../small-json.server.ts";
 import { z } from "zod";
-import { nicheSlugs } from "../../features/audit/nicheSlugs.ts";
+import { nicheSlugs } from "../../lib/niches/constants.ts";
 import { metricsEnabled, record } from "../metrics.server.ts";
 
 const attempt_id = z.uuid();

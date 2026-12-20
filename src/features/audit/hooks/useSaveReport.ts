@@ -1,3 +1,4 @@
+import { EMAIL_TIMEOUT_MS } from "./constants";
 import { useState, type FormEvent } from "react";
 import type { Locale } from "@/i18n";
 import type { ReportDeliveryOptions } from "@/lib/predict-types";
@@ -40,7 +41,7 @@ export function useSaveReport(auditId: string, locale: Locale, options: ReportDe
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ auditId, email, locale, reminder }),
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
       });
       if (response.ok) {
         const data = (await response.json()) as { reminder?: boolean };

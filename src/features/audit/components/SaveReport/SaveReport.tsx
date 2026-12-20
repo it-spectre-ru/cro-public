@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Locale } from "@/i18n";
 import type { ReportDeliveryOptions } from "@/lib/predict-types";
 import { Button, Field, Status } from "@/ui";
-import { useSaveReport } from "../../hooks/useSaveReport";
+import { useSaveReport } from "@features/audit/hooks";
 import { Actions, ChannelLink, EmailForm, Heading, Reminder, SavePanel } from "./styles";
 
 type Props = { auditId: string; locale: Locale; options: ReportDeliveryOptions };

@@ -53,6 +53,7 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
     analysis,
     serverError,
     clientError,
+    nicheError,
     inputRef,
     resultRef,
     onSubmit,
@@ -153,7 +154,7 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
           {phase === "idle" && !confirming && (
             <>
               <ReportComparison offer={offer} />
-              <AuditPreview url={url} changeUrl={changeUrl} onSubmit={onSubmit} clientError={clientError} />
+              <AuditPreview url={url} changeUrl={changeUrl} onSubmit={onSubmit} clientError={nicheError} />
               <Examples aria-labelledby="examples-title">
                 <h2 id="examples-title">{t("examples")}</h2>
                 <p id="examples-hint">{t("examplesHint")}</p>

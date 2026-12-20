@@ -3,11 +3,9 @@ import { useTranslation } from "react-i18next";
 import { ArrowUp, ArrowRight, Info, Check, FlaskConical } from "lucide-react";
 import { resolveLocale } from "@/i18n";
 import { Button, Field, Status } from "@/ui";
-import { useNicheCatalog } from "../../hooks/useNicheCatalog";
-import { useNicheSelection } from "../../hooks/useNicheSelection";
-import { useAuditComparison, useStickyAudit, useImageStatus } from "../../hooks/useAuditComparison";
-import { featuredNicheSlugs } from "../../nicheSlugs";
-import type { Niche } from "../../nicheSchema";
+import { useNicheCatalog, useNicheSelection, useAuditComparison, useStickyAudit, useImageStatus } from "@features/audit/hooks";
+import { featuredNicheSlugs } from "@/lib/niches/constants";
+import type { Niche } from "@/lib/niches/schema";
 import { Preview, Grid, Review, Metrics, Stage, Sticky, Skeleton } from "./styles";
 
 type AuditFields = {
@@ -77,7 +75,6 @@ function Catalog({ items, ...props }: AuditFields & { items: Niche[] }) {
             role="tab"
             aria-label={code + " " + label}
             aria-selected={slug === selected.slug}
-            aria-pressed={slug === selected.slug}
             aria-controls="niche-panel"
             tabIndex={i === Math.max(activeIndex, 0) ? 0 : -1}
             onClick={() => select(slug)}

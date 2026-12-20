@@ -17,7 +17,6 @@ export const nicheSlugs = [
   "logistics",
 ] as const;
 
-// Keep the full catalog above for existing campaign links.
 export const featuredNicheSlugs = [
   "tech",
   "travel",

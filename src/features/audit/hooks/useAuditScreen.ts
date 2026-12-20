@@ -1,17 +1,18 @@
-import { trackNiche, useNicheAttribution } from "./useNicheSelection";
+import { trackNiche } from "./niche";
+import { useNicheAttribution } from "./useNicheAttribution";
 import { useTranslation } from "react-i18next";
 import { resolveLocale } from "@/i18n";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { PredictResponse, ProReport } from "@/lib/predict-types";
-import { readPrediction } from "@/lib/prediction-stream";
+import { requestPrediction } from "./requests";
 import { validateUrl } from "../utils";
 import { useAuditMetrics } from "./useAuditMetrics";
 import { useAnalysisProgress } from "./useAnalysisProgress";
 import { PREDICTION_ERRORS } from "@/i18n/prediction";
 import { useRestoreAudit } from "./useRestoreAudit";
 
-const EXAMPLE_CACHE_MS = 30 * 60 * 1000;
+import { EXAMPLE_CACHE_MS, INPUT_FOCUS_MS, RESULT_FOCUS_MS } from "./constants";
 
 export function useAuditScreen() {
   const { t, i18n } = useTranslation("audit");
@@ -19,7 +20,10 @@ export function useAuditScreen() {
   const navigate = useNavigate();
   const attribution = useNicheAttribution();
   const [url, setUrl] = useState("");
-  const [clientError, setClientError] = useState<ReturnType<typeof validateUrl>>(null);
+  const [clientError, setClientError] = useState<{
+    field: "main" | "niche";
+    key: NonNullable<ReturnType<typeof validateUrl>>;
+  } | null>(null);
   const [phase, setPhase] = useState<"idle" | "loading" | "done">("idle");
   const [report, setReport] = useState<PredictResponse | null>(null);
   const [pro, setPro] = useState<ProReport | null>(null);
@@ -54,15 +58,32 @@ export function useAuditScreen() {
     },
     [],
   );
-  const { confirming, payNote, clearRestoration } = useRestoreAudit(showAudit);
+  const clearReport = useCallback(() => {
+    predictAbortRef.current?.abort();
+    predictAbortRef.current = null;
+    setPhase("idle");
+    setReport(null);
+    setPro(null);
+    setClientError(null);
+  }, []);
+  const { confirming, payNote, clearRestoration, markUnlocked } = useRestoreAudit(
+    showAudit,
+    clearReport,
+  );
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const niche = new FormData(event.currentTarget).get("niche");
-    if (typeof niche === "string") {
+    const problem = validateUrl(url);
+    const isNiche = typeof niche === "string";
+    setClientError(problem ? { field: isNiche ? "niche" : "main", key: problem } : null);
+    if (problem) {
+      event.currentTarget.querySelector<HTMLInputElement>("input[type=url]")?.focus();
+      return;
+    }
+    if (isNiche) {
       trackNiche("cta_audit_clicked", niche);
-      if (!validateUrl(url)) document.getElementById("audit-title")?.scrollIntoView();
-      else event.currentTarget.querySelector<HTMLInputElement>("input[type=url]")?.focus();
+      document.getElementById("audit-title")?.scrollIntoView();
       void runAudit(url, false, niche);
     } else void runAudit(url, false, attribution);
   }
@@ -74,9 +95,7 @@ export function useAuditScreen() {
 
   async function runAudit(value: string, isExample = false, niche?: string) {
     if (predictAbortRef.current || confirming) return;
-    const problem = validateUrl(value);
-    setClientError(problem);
-    if (problem) return;
+    setClientError(null);
     clearRestoration();
     metrics.start(niche);
     const trimmedUrl = value.trim();
@@ -85,7 +104,7 @@ export function useAuditScreen() {
     if (cached && cached.expires > Date.now()) {
       metrics.ready(cached.report, true);
       showAudit(cached.report, null);
-      scheduleFocus(() => resultRef.current, 50);
+      scheduleFocus(() => resultRef.current, RESULT_FOCUS_MS);
       return;
     }
     const controller = new AbortController();
@@ -95,20 +114,13 @@ export function useAuditScreen() {
     setReport(null);
     setPro(null);
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL}api/v1/predict`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          accept: "application/x-ndjson, application/json",
-        },
-        body: JSON.stringify({
-          url: trimmedUrl,
-          lang: locale,
-          ...(niche ? { niche, utm_content: niche + "_niche_example" } : {}),
-        }),
-        signal: controller.signal,
-      });
-      const payload = await readPrediction(response, analysis.advance);
+      const payload = await requestPrediction(
+        trimmedUrl,
+        locale,
+        niche,
+        controller.signal,
+        analysis.advance,
+      );
       if (controller.signal.aborted) return;
       if (payload.public_report) {
         await analysis.finish();
@@ -121,7 +133,7 @@ export function useAuditScreen() {
         }
         metrics.ready(payload);
         showAudit(payload, null);
-        scheduleFocus(() => resultRef.current, 50);
+        scheduleFocus(() => resultRef.current, RESULT_FOCUS_MS);
       } else {
         setReport(payload);
         setPhase("idle");
@@ -145,12 +157,9 @@ export function useAuditScreen() {
 
   const reset = useCallback(() => {
     clearRestoration();
-    setPhase("idle");
-    setReport(null);
-    setPro(null);
-    setClientError(null);
-    scheduleFocus(() => inputRef.current, 30);
-  }, [clearRestoration, scheduleFocus]);
+    clearReport();
+    scheduleFocus(() => inputRef.current, INPUT_FOCUS_MS);
+  }, [clearReport, clearRestoration, scheduleFocus]);
 
   const errorCode = !report?.public_report ? report?.error?.code : undefined;
   const errorKey =
@@ -172,6 +181,7 @@ export function useAuditScreen() {
         current?.report_id === auditId ? { ...current, download_url: downloadUrl } : current,
       );
       setPro(unlockedPro);
+      markUnlocked(auditId);
       void navigate({
         to: "/",
         search: (search) => ({
@@ -186,7 +196,7 @@ export function useAuditScreen() {
         resetScroll: false,
       });
     },
-    [navigate],
+    [markUnlocked, navigate],
   );
 
   return {
@@ -201,7 +211,8 @@ export function useAuditScreen() {
     payNote,
     analysis,
     serverError: errorCode ? t(errorKey) : null,
-    clientError: clientError ? t(clientError) : null,
+    clientError: clientError?.field === "main" ? t(clientError.key) : null,
+    nicheError: clientError?.field === "niche" ? t(clientError.key) : null,
     inputRef,
     resultRef,
     onSubmit,

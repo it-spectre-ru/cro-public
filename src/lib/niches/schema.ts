@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { nicheSlugs } from "./nicheSlugs.ts";
+import { nicheSlugs } from "./constants.ts";
 const text = z.string().trim().min(1);
 const percent = z.number().positive().max(100);
 const image = z.string().regex(/^\/images\/audits\/[a-z-]+\.webp$/);

@@ -52,19 +52,26 @@ function toRestoredReport(audit: AuditStatus): PredictResponse {
   };
 }
 
-export function useRestoreAudit(onRestore: RestoreAudit) {
+export function useRestoreAudit(onRestore: RestoreAudit, clearReport: () => void) {
   const { t } = useTranslation("audit");
   const [confirming, setConfirming] = useState(false);
-  const [payNote, setPayNote] = useState<"paymentPending" | "paymentCancelled" | "savedReportUnavailable" | null>(null);
+  const [payNote, setPayNote] = useState<
+    "paymentPending" | "paymentCancelled" | "savedReportUnavailable" | null
+  >(null);
 
   const pending = useRef<AbortController | null>(null);
   const navigate = useNavigate({ from: "/" });
-  const hasAuditParams = useSearch({
-    from: "/",
-    select: (s) => s.audit_id !== undefined || s.payment !== undefined || s.order_id !== undefined,
-  });
+  const auditId = useSearch({ from: "/", select: (s) => s.audit_id });
+  const orderId = useSearch({ from: "/", select: (s) => s.order_id });
+  const payment = useSearch({ from: "/", select: (s) => s.payment });
+  const hasAuditParams = auditId !== undefined || orderId !== undefined || payment !== undefined;
+  const unlocked = useRef<string | null>(null);
+  const markUnlocked = useCallback((id: string) => {
+    unlocked.current = id;
+  }, []);
 
   const clearRestoration = useCallback(() => {
+    unlocked.current = null;
     pending.current?.abort();
     pending.current = null;
     setConfirming(false);
@@ -84,45 +91,43 @@ export function useRestoreAudit(onRestore: RestoreAudit) {
     }
   }, [hasAuditParams, navigate]);
 
-  const restoreAuditFromUrl = useCallback(
-    async (signal: AbortSignal) => {
-      const params = new URLSearchParams(window.location.search);
-      const auditId = params.get("audit_id");
-      const payment = params.get("payment");
-      if (!auditId) return;
+  const syncReport = useCallback(() => {
+    const previous = pending.current;
+    pending.current = null;
+    const keepUnlocked = auditId === unlocked.current && !orderId && !payment;
+    unlocked.current = null;
+    setConfirming(false);
+    setPayNote(null);
+    if (!auditId) {
+      if (previous) clearReport();
+      return;
+    }
+    const controller = new AbortController();
+    pending.current = controller;
+    if (!keepUnlocked) {
+      clearReport();
       if (payment === "cancel") {
         setPayNote("paymentCancelled");
-        return;
-      }
-
-      const waitForPayment = payment === "success";
-      if (waitForPayment) {
-        setConfirming(true);
-        setPayNote(null);
-      }
-
-      const audit = await findSavedAudit(auditId, params.get("order_id"), waitForPayment, signal);
-      if (signal.aborted) return;
-
-      if (audit) {
-        onRestore(toRestoredReport(audit), audit.is_paid ? audit.pro_report : null);
       } else {
-        setPayNote(waitForPayment ? "paymentPending" : "savedReportUnavailable");
+        const waitForPayment = payment === "success";
+        setConfirming(waitForPayment);
+        void findSavedAudit(auditId, orderId ?? null, waitForPayment, controller.signal).then(
+          (audit) => {
+            if (controller.signal.aborted) return;
+            if (audit) {
+              onRestore(toRestoredReport(audit), audit.is_paid ? audit.pro_report : null);
+            } else {
+              setPayNote(waitForPayment ? "paymentPending" : "savedReportUnavailable");
+            }
+            setConfirming(false);
+          },
+        );
       }
-      if (waitForPayment) setConfirming(false);
-    },
-    [onRestore],
-  );
+    }
+    return () => controller.abort();
+  }, [auditId, orderId, payment, clearReport, onRestore]);
 
-  useEffect(
-    function restoreAuditOnMount() {
-      const controller = new AbortController();
-      pending.current = controller;
-      void restoreAuditFromUrl(controller.signal);
-      return () => controller.abort();
-    },
-    [restoreAuditFromUrl],
-  );
+  useEffect(() => syncReport(), [syncReport]);
 
-  return { confirming, clearRestoration, payNote: payNote ? t(payNote) : null };
+  return { confirming, clearRestoration, markUnlocked, payNote: payNote ? t(payNote) : null };
 }

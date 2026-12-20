@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { catalogSchema } from "../src/features/audit/nicheSchema.ts";
+import { catalogSchema } from "../src/lib/niches/schema.ts";
 
 for (const locale of ["", ".en"]) {
   const data = JSON.parse(readFileSync(`public/data/niche-audits-v2${locale}.json`, "utf8"));
