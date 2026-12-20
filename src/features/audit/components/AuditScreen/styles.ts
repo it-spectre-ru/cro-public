@@ -1,3 +1,4 @@
+import { Progress as ReUIProgress } from "@/ui/reui";
 import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
 import { mix, rgba } from "polished";
@@ -289,20 +290,13 @@ export const ProgressHeading = styled.div`
   }
 `;
 
-export const ProgressTrack = styled.div`
+export const ProgressTrack = styled(ReUIProgress)`
   height: 8px;
-  overflow: hidden;
   border-radius: ${({ theme }) => theme.radius.pill}px;
   background: ${({ theme }) => theme.color.accentSoft};
-  & > span {
-    display: block;
-    height: 100%;
-    border-radius: ${({ theme }) => theme.radius.pill}px;
+  & [data-slot="progress-indicator"] {
+    border-radius: inherit;
     background: ${({ theme }) => theme.color.accent};
-    transition: width 180ms ease-out;
-    @media (prefers-reduced-motion: reduce) {
-      transition: none;
-    }
   }
 `;
 

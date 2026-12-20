@@ -84,7 +84,7 @@ export function AuditReport({
   return (
     <ReportSection ref={resultRef} tabIndex={-1} aria-labelledby="audit-host">
       <Toolbar>
-        <Button type="button" data-variant="text" onClick={onReset}>
+        <Button type="button" variant="ghost" onClick={onReset}>
           <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
         </Button>
         <Category lang={viewModel.contentLocale}>{viewModel.categoryLabel}</Category>
@@ -194,7 +194,7 @@ export function AuditReport({
                   </DownloadButton>
                   <DownloadButton
                     data-block
-                    data-variant="secondary"
+                    variant="secondary"
                     href={downloadUrl + "&format=html"}
                     download
                   >
@@ -203,7 +203,7 @@ export function AuditReport({
                 </>
               )}
               {pdf.error && <Status role="alert">{pdf.error}</Status>}
-              <Button type="button" data-block data-variant="secondary" onClick={printProPlan}>
+              <Button type="button" data-block variant="secondary" onClick={printProPlan}>
                 {t("print")}
               </Button>
             </ProActions>
@@ -222,7 +222,7 @@ export function AuditReport({
               <PaymentPanel>
                 <Row>
                   <h3>{t("checkoutTitle")}</h3>
-                  <Button type="button" data-variant="text" onClick={closeOrder}>
+                  <Button type="button" variant="ghost" onClick={closeOrder}>
                     {t("close")}
                   </Button>
                 </Row>
@@ -234,7 +234,7 @@ export function AuditReport({
                         <OptionButton
                           key={variant.network + "-" + variant.token + "-" + index}
                           type="button"
-                          data-variant="secondary"
+                          variant="secondary"
                           aria-pressed={selectedVariantIdx === index}
                           onClick={() => setSelectedVariantIdx(index)}
                         >
@@ -251,7 +251,7 @@ export function AuditReport({
                           </code>
                           <Button
                             type="button"
-                            data-variant="text"
+                            variant="ghost"
                             onClick={() => void handleCopy(activeVariant.amount, "amount")}
                           >
                             {copiedField === "amount" ? t("copied") : t("copy")}
@@ -264,7 +264,7 @@ export function AuditReport({
                           <code>{activeVariant.address}</code>
                           <Button
                             type="button"
-                            data-variant="text"
+                            variant="ghost"
                             onClick={() => void handleCopy(activeVariant.address, "address")}
                           >
                             {copiedField === "address" ? t("copied") : t("copy")}
@@ -301,7 +301,7 @@ export function AuditReport({
                 </DownloadButton>
                 <DownloadButton
                   data-block
-                  data-variant="secondary"
+                  variant="secondary"
                   href={downloadUrl + "&format=html"}
                   download
                 >

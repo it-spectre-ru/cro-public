@@ -49,7 +49,7 @@ export function SaveReport({ auditId, locale, options }: Props) {
       <Actions>
         {save.link && (
           <ChannelLink
-            data-variant="secondary"
+            variant="secondary"
             href={save.telegram}
             rel="noreferrer"
             target="_blank"
@@ -59,14 +59,14 @@ export function SaveReport({ auditId, locale, options }: Props) {
           </ChannelLink>
         )}
         {!options.email && save.mailto && (
-          <ChannelLink data-variant="secondary" href={save.mailto}>
+          <ChannelLink variant="secondary" href={save.mailto}>
             <Mail size={16} aria-hidden="true" />
             {t("openMail")}
           </ChannelLink>
         )}
         <Button
           type="button"
-          data-variant="secondary"
+          variant="secondary"
           onClick={save.copyLink}
           disabled={!save.link}
         >

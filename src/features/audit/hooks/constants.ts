@@ -1,7 +1,7 @@
 export const STATUS_STEPS = {
-  1: { percent: 0, key: "progressScan" },
-  2: { percent: 33, key: "progressReview" },
-  3: { percent: 67, key: "progressEstimate" },
+  1: { percent: 0, limit: 33, halfTime: 3200, key: "progressScan" },
+  2: { percent: 33, limit: 67, halfTime: 5500, key: "progressReview" },
+  3: { percent: 67, limit: 99, halfTime: 7500, key: "progressEstimate" },
   done: { percent: 100, key: "progressDone" },
 } as const;
 
@@ -18,4 +18,8 @@ export const EMAIL_TIMEOUT_MS = 12000;
 export const PDF_REVOKE_MS = 60000;
 export const VIEW_THRESHOLD = 0.3;
 export const MIN_SWIPE_PX = 32;
-export const METRICS_ENABLED = import.meta.env.VITE_AUDIT_METRICS === "true";
+export const PROGRESS_TICK_MS = 16;
+export const PROGRESS_CATCH_UP_MS = 850;
+export const PROGRESS_FINISH_MS = 260;
+export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+export const METRICS_ENABLED = import.meta.env?.VITE_AUDIT_METRICS === "true";

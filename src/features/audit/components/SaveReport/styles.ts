@@ -1,5 +1,5 @@
 import styled from "@emotion/styled";
-import { Button, Panel } from "@/ui";
+import { ButtonLink, Panel } from "@/ui";
 
 export const SavePanel = styled(Panel)`
   display: grid;
@@ -61,4 +61,4 @@ export const Actions = styled.div`
   gap: ${({ theme }) => theme.space.sm}px;
 `;
 
-export const ChannelLink = Button.withComponent("a");
+export const ChannelLink = ButtonLink;

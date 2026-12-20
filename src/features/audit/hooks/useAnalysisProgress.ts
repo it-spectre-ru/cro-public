@@ -6,7 +6,7 @@ import { ANALYSIS_FINISH_DELAY_MS, STATUS_STEPS } from "./constants";
 export function useAnalysisProgress() {
   const { t } = useTranslation("audit");
   const [step, setStep] = useState<StepIndex | "done">(1);
-  const { percent, key } = STATUS_STEPS[step];
+  const { key } = STATUS_STEPS[step];
 
   function start() {
     setStep(1);
@@ -21,5 +21,5 @@ export function useAnalysisProgress() {
     return new Promise<void>((resolve) => window.setTimeout(resolve, ANALYSIS_FINISH_DELAY_MS));
   }
 
-  return { percent, label: t(key), start, advance, finish };
+  return { step, label: t(key), start, advance, finish };
 }

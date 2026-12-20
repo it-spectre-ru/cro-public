@@ -9,3 +9,4 @@ export { useNicheSelection } from "./useNicheSelection";
 export { useAuditComparison } from "./useAuditComparison";
 export { useStickyAudit } from "./useStickyAudit";
 export { useImageStatus } from "./useImageStatus";
+export { useProgressBar } from "./useProgressBar";

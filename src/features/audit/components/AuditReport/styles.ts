@@ -1,6 +1,6 @@
 import styled from "@emotion/styled";
 import { rgba } from "polished";
-import { Badge, Button, Field, Panel, iconWell, sectionTitle } from "@/ui";
+import { Badge, Button, ButtonLink, Field, Panel, iconWell, sectionTitle } from "@/ui";
 
 export const ReportSection = styled.section`
   display: grid;
@@ -248,7 +248,7 @@ export const ProActions = styled.div`
   }
 `;
 
-export const DownloadButton = Button.withComponent("a");
+export const DownloadButton = ButtonLink;
 
 export const ProItem = styled.div`
   display: grid;

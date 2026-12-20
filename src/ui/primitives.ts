@@ -1,3 +1,4 @@
+import * as ReUI from "./reui";
 import styled from "@emotion/styled";
 import { css, type Theme } from "@emotion/react";
 
@@ -17,7 +18,7 @@ export const Panel = styled.div`
   box-shadow: ${({ theme }) => theme.shadow.panel};
 `;
 
-export const Button = styled.button`
+export const Button = styled(ReUI.Button)`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -56,7 +57,7 @@ export const Button = styled.button`
       background: ${({ theme }) => theme.color.accentSoft};
     }
   }
-  &[data-variant="text"] {
+  &[data-variant="ghost"] {
     color: ${({ theme }) => theme.color.accent};
     background: transparent;
     box-shadow: none;
@@ -80,7 +81,7 @@ export const Button = styled.button`
   }
 `;
 
-export const Field = styled.input`
+export const Field = styled(ReUI.Input)`
   width: 100%;
   min-width: 0;
   min-height: 50px;
@@ -100,7 +101,7 @@ export const Field = styled.input`
   }
 `;
 
-export const Badge = styled.span`
+export const Badge = styled(ReUI.Badge)`
   display: inline-flex;
   align-items: center;
   width: fit-content;

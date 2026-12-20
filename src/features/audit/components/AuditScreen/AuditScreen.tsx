@@ -5,7 +5,7 @@ import { AlertCircle, ArrowRight, ArrowUpLeft, Link2 } from "lucide-react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { APP_NAME } from "@/constants";
 import { Status } from "@/ui";
-import { useAuditScreen, useVortex } from "@features/audit/hooks";
+import { useAuditScreen, useProgressBar, useVortex } from "@features/audit/hooks";
 import { AuditPreview } from "../AuditPreview";
 import { AuditReport } from "../AuditReport";
 import { examples } from "./constants";
@@ -32,6 +32,21 @@ import {
   SubmitNote,
   UrlField,
 } from "./styles";
+
+function AnalysisProgress({ step, label }: Pick<ReturnType<typeof useAuditScreen>["analysis"], "step" | "label">) {
+  const { t } = useTranslation("audit");
+  const { track, percent } = useProgressBar(step);
+
+  return (
+    <Progress>
+      <ProgressHeading>
+        <span role="status">{label}</span>
+        <strong aria-hidden="true">{percent}%</strong>
+      </ProgressHeading>
+      <ProgressTrack ref={track} value={percent} aria-label={t("progress")} />
+    </Progress>
+  );
+}
 
 function Vortex() {
   const ref = useVortex();
@@ -93,21 +108,7 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
             {confirming ? (
               <Message role="status">{t("confirmingPayment")}</Message>
             ) : phase === "loading" ? (
-              <Progress>
-                <ProgressHeading>
-                  <span role="status">{analysis.label}</span>
-                  <strong aria-hidden="true">{analysis.percent}%</strong>
-                </ProgressHeading>
-                <ProgressTrack
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={analysis.percent}
-                  aria-label={t("progress")}
-                >
-                  <span style={{ width: analysis.percent + "%" }} />
-                </ProgressTrack>
-              </Progress>
+              <AnalysisProgress step={analysis.step} label={analysis.label} />
             ) : (
               <FormFields>
                 <FieldLabel htmlFor="page-url">{t("urlLabel")}</FieldLabel>
