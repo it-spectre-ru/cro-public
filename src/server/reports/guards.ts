@@ -39,7 +39,7 @@ export function sameAction(a: string, b: string) {
 export function checkVocabulary(terms: string[], text: string) {
   for (const term of terms) {
     const literal = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const suffix = term === "SAL" || term === "SQL" ? "(?![\\p{L}\\p{N}])" : "";
+    const suffix = ["SAL", "SQL", "демо", "demo"].includes(term) ? "(?![\\p{L}\\p{N}])" : "";
     if (new RegExp("(?<![\\p{L}\\p{N}])" + literal + suffix, "iu").test(text))
       throw Error("Forbidden terminology: " + term);
   }

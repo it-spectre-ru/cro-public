@@ -131,6 +131,7 @@
   },
   "checkoutAction": "Checkout",
   "planTracking": "Tracking checks to help you measure the impact of changes on inquiries.",
+  "assessmentOnly": "Only the page assessment is available. No experiment plan or PDF was generated. Reloading will clear this result.",
   "readinessHint": "This score is based on the page review. Measuring actual conversion requires visit and conversion data.",
   "validationPlan": "What to change and how to measure results",
   "paymentMethod": "Pay with cryptocurrency via PST.NET. Choose a network and token on the next step. Your report opens once the transfer is confirmed.",

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { assess, VisionSchema } from "../reports/assessment.ts";
 import {
+  assessmentOnly,
   generationSchema,
   ReportCopySchema,
   type ReportCopy,
@@ -506,16 +507,33 @@ export async function structuredForecast(
   screens: Screen[],
   signals: string[],
   trace?: AuditTrace,
-): Promise<ModelForecast> {
-  const request = (
+): Promise<ModelForecast | ReturnType<typeof assessmentOnly>> {
+  let mode: "json_schema" | "json_object" = "json_schema";
+  const request = async (
     user: string,
     images: Screen[],
     step: NonNullable<Parameters<typeof callModel>[5]>,
   ) => {
-    const run = () => callModel(user, "json_schema", 0.1, locale, images, step);
-    return trace ? trace.measure("llm", run) : run();
+    const send = () => {
+      const instructions =
+        mode === "json_schema"
+          ? step
+          : {
+              ...step,
+              system:
+                step.system +
+                "\nВерни JSON по схеме: " +
+                JSON.stringify(z.toJSONSchema(step.schema, { target: "draft-7" })),
+            };
+      const run = () => callModel(user, mode, 0.1, locale, images, instructions);
+      return trace ? trace.measure("llm", run) : run();
+    };
+    const result = await send();
+    if (!result.schemaUnsupported) return result;
+    mode = "json_object";
+    return send();
   };
-  const review = (errors: string[], code: LlmError["code"] = "LLM_RESPONSE_INVALID"): never => {
+  const logReview = (errors: string[]) => {
     console.error(
       JSON.stringify({
         event: "report_manual_review",
@@ -525,6 +543,9 @@ export async function structuredForecast(
         errors,
       }),
     );
+  };
+  const review = (errors: string[], code: LlmError["code"] = "LLM_RESPONSE_INVALID"): never => {
+    logReview(errors);
     throw new LlmError(code, "Report requires manual review");
   };
   if (
@@ -542,21 +563,31 @@ export async function structuredForecast(
 
     devices: screens.map((s) => ({ device: s.device, ...s.observationData })),
   };
-  const facts = await request(JSON.stringify(payload), screens, {
-    name: "VisionFacts",
-    system: visionPrompt,
-    schema: VisionSchema,
-    maxTokens: 1600,
-  });
   let a;
-  try {
-    const end = trace?.start("benchmarks");
-    a = assess(f, screens, JSON.parse(facts.text), signals, locale);
-    end?.(true);
-  } catch {
-    return review(["Invalid visual evidence"]);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const facts = await request(JSON.stringify(payload), screens, {
+        name: "VisionFacts",
+        system: visionPrompt,
+        schema: VisionSchema,
+        maxTokens: attempt ? 2600 : 1600,
+      });
+      const end = trace?.start("benchmarks");
+      a = assess(f, screens, JSON.parse(facts.text), signals, locale);
+      end?.(true);
+      break;
+    } catch (error) {
+      if (error instanceof LlmError && error.code !== "LLM_RESPONSE_INVALID") throw error;
+      if (!(
+        error instanceof SyntaxError ||
+        error instanceof z.ZodError ||
+        error instanceof LlmError
+      ))
+        throw error;
+    }
   }
-  if (!a.verifiedIssues.length) return review(["No verified issue for experiments"]);
+  if (!a) return review(["Invalid visual evidence"]);
+  if (!a.verifiedIssues.length) return assessmentOnly(a);
   const context = copyContext(a);
   let previous: ReportCopy | undefined;
   const system = copyPrompt(locale, f.language);
@@ -616,5 +647,6 @@ export async function structuredForecast(
         issues.join(", ");
     }
   }
-  return review(errors);
+  logReview(errors);
+  return assessmentOnly(a);
 }

@@ -7,6 +7,7 @@ export const models = [
   "b2b_saas",
   "b2b_services",
   "local_services",
+  "general",
 ] as const;
 export type Model = (typeof models)[number];
 export type Geo = "RU_CIS" | "GLOBAL";
@@ -80,6 +81,13 @@ const profiles = {
       "product activation",
       "free trial",
     ],
+  },
+  general: {
+    ru: ["Визит", "Взаимодействие со страницей", "Целевое действие"],
+    en: ["Visit", "Page interaction", "Target action"],
+    actions: [],
+    english: [],
+    forbidden: [],
   },
   local_services: {
     ru: ["Визит", "Звонок, запись или сообщение", "Визит на точку", "Оплата"],

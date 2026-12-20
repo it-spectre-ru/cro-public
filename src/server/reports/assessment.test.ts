@@ -222,8 +222,8 @@ test("Vision receives both screenshots, copy sees a locked snapshot, a bad CTA g
   assert.deepEqual(properties.experiments.items.properties.issue.enum, audit.verifiedIssues);
   assert.equal(JSON.parse(requests[1].messages[1].content).business_model, "custom_production");
   assert.equal(result.public_report.readiness_score, audit.score);
-  assert.deepEqual(result.gated.extended?.snapshot, makeSnapshot(audit, copy));
-  assert.equal(result.gated.extended?.snapshot?.generatedCopy.experiments.length, 4);
+  assert.deepEqual(result.gated?.extended?.snapshot, makeSnapshot(audit, copy));
+  assert.equal(result.gated?.extended?.snapshot?.generatedCopy.experiments.length, 4);
 });
 test("GLOBAL uses only applicable ad networks and requires advanced evidence for 20", () => {
   const site = {
@@ -318,7 +318,7 @@ test("Art-Fresco snapshot validates evidence, CTA, geography, consent and funnel
     !signalNames("https://other.com/g/collect", "https://test.com").includes("Server-side / CAPI"),
   );
 });
-test("two invalid copies block automatic delivery and mark manual review", async (t) => {
+test("two invalid copies retain only the assessment and mark manual review", async (t) => {
   const old = process.env.XAI_API_KEY;
   process.env.XAI_API_KEY = "fixture";
   t.after(() => {
@@ -332,7 +332,11 @@ test("two invalid copies block automatic delivery and mark manual review", async
       choices: [{ message: { content: JSON.stringify(calls++ === 0 ? vision : {}) } }],
     }),
   );
-  await assert.rejects(structuredForecast(f, "ru", screens, []), /manual review/);
+  const result = await structuredForecast(f, "ru", screens, []);
+  assert.equal(result.gated, null);
+  assert.equal(result.public_report.readiness_score, audit.score);
+  assert.equal(result.public_report.zones.length, 4);
+  assert.equal(result.public_report.paywall_hook, "");
   assert.equal(calls, 3);
   assert.equal(JSON.parse(log.mock.calls[0].arguments[0]).status, "pending_review");
 });
@@ -511,7 +515,7 @@ test("store benefits support trust experiments without generic keywords", async 
   const result = await structuredForecast(site, "ru", captures, []);
   assert.equal(calls, 2);
   assert.equal(
-    result.gated.extended?.snapshot?.generatedCopy.experiments[1].hypothesis,
+    result.gated?.extended?.snapshot?.generatedCopy.experiments[1].hypothesis,
     draft.experiments[1].hypothesis,
   );
   const a = assess(site, captures, storeVision, [], "ru");
@@ -552,4 +556,94 @@ test("a missing capture is distinguished from rejected copy before requesting AI
     code: "CAPTURE_INCOMPLETE",
   });
   assert.equal(request.mock.callCount(), 0);
+});
+
+for (const stage of ["VisionFacts", "ReportCopySchema"]) {
+  test("schema rejection falls back to validated JSON for " + stage, async (t) => {
+    const old = process.env.XAI_API_KEY;
+    process.env.XAI_API_KEY = "fixture";
+    t.after(() => {
+      if (old === undefined) delete process.env.XAI_API_KEY;
+      else process.env.XAI_API_KEY = old;
+    });
+    t.mock.method(console, "error", () => {});
+    const modes: string[] = [];
+    t.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
+      const { response_format: format, messages } = JSON.parse(String(init.body));
+      modes.push(format.type);
+      if (format.json_schema?.name === stage)
+        return new Response("Unsupported response_format json_schema", { status: 400 });
+      const visual = Array.isArray(messages[1].content);
+      if (format.type === "json_object")
+        assert.match(messages[0].content, visual ? /h1Visible/ : /hypothesis/);
+      return Response.json({
+        choices: [{ message: { content: JSON.stringify(visual ? vision : copy) } }],
+      });
+    });
+    const result = await structuredForecast(f, "ru", screens, []);
+    assert.deepEqual(modes, [
+      "json_schema",
+      stage === "VisionFacts" ? "json_object" : "json_schema",
+      "json_object",
+    ]);
+    assert.deepEqual(result.gated?.extended?.snapshot, makeSnapshot(audit, copy));
+  });
+}
+
+test("a perfect assessment needs no invented experiments after vision retry", async (t) => {
+  const old = process.env.XAI_API_KEY;
+  process.env.XAI_API_KEY = "fixture";
+  t.after(() => {
+    if (old === undefined) delete process.env.XAI_API_KEY;
+    else process.env.XAI_API_KEY = old;
+  });
+  const captures = structuredClone(screens);
+  for (const screen of captures) {
+    screen.lcpMs = 1800;
+    screen.observationData!.coverage = 0;
+    screen.observationData!.signals = ["Яндекс.Метрика", "Яндекс.Директ", "Calltouch / Roistat"];
+  }
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            content: calls++ ? JSON.stringify({ ...vision, mobile: vision.desktop }) : "{",
+          },
+        },
+      ],
+    }),
+  );
+  const result = await structuredForecast(f, "ru", captures, []);
+  assert.equal(calls, 2);
+  assert.equal(result.public_report.readiness_score, 100);
+  assert.equal(result.gated, null);
+});
+
+test("general profile supports job board actions without store or SaaS requirements", () => {
+  const site = { ...f, language: "en", final_url: "https://jobspresso.co/" };
+  const page = assess(site, screens, { ...vision, businessModel: "general" }, [], "ru");
+  const draft = structuredClone(copy);
+  draft.category = "Сайт вакансий";
+  draft.goal = "Найти вакансию";
+  draft.variants = [
+    {
+      headline: "Remote roles",
+      subtitle: "Explore roles by location",
+      cta: "Find remote jobs",
+      evidence: "Remote jobs",
+    },
+    {
+      headline: "Get matching roles",
+      subtitle: "Set a job alert for remote jobs",
+      cta: "Set a job alert",
+      evidence: "Add a Job Alert",
+    },
+  ];
+  assert.deepEqual(availableActions(page), []);
+  assert.equal(
+    makeSnapshot(page, validateCopy(page, draft)).classification.businessModel,
+    "general",
+  );
 });

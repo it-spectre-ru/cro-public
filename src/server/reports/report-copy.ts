@@ -164,7 +164,7 @@ export function funnelMetric(a: Assessment, id: CriterionId) {
   return metric(a.stages, id);
 }
 
-export function buildForecast(a: Assessment, copy: ReportCopy, screens: Screen[]) {
+function publicAssessment(a: Assessment, category: string) {
   const ru = a.locale === "ru";
   const names = ru
     ? {
@@ -207,7 +207,7 @@ export function buildForecast(a: Assessment, copy: ReportCopy, screens: Screen[]
   const summary = a.summary;
   const public_report: PublicReport = {
     locale: a.locale,
-    category_label: copy.category,
+    category_label: category,
     summary,
     readiness_score: a.score,
     band: a.score >= 80 ? "high" : a.score >= 60 ? "medium" : "low",
@@ -216,6 +216,24 @@ export function buildForecast(a: Assessment, copy: ReportCopy, screens: Screen[]
       ? "Какие изменения проверить в первую очередь?"
       : "Which changes should you test first?",
   };
+  return { public_report, names };
+}
+
+export function assessmentOnly(a: Assessment) {
+  const { public_report } = publicAssessment(
+    a,
+    a.locale === "ru" ? "Диагностика страницы" : "Page assessment",
+  );
+  return {
+    public_report: { ...public_report, paywall_hook: "" },
+    gated: null,
+    internal_reasoning: [],
+  };
+}
+
+export function buildForecast(a: Assessment, copy: ReportCopy, screens: Screen[]) {
+  const { public_report, names } = publicAssessment(a, copy.category);
+  const ru = a.locale === "ru";
   const reviewed = screens.map((s) => {
     const d = a.devices.find((x) => x.device === s.device)!;
     return { ...s, observation: d.action + " · " + d.trust, focus: -1 };
@@ -235,7 +253,7 @@ export function buildForecast(a: Assessment, copy: ReportCopy, screens: Screen[]
     brief: {
       goal: copy.goal,
       metric: a.stages.join(" → "),
-      finding: summary,
+      finding: public_report.summary,
       blocks,
       segment: a.businessModel === "ecommerce" ? getSegment(copy.segment) : undefined,
     },

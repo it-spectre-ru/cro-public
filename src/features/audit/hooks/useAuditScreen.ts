@@ -160,7 +160,7 @@ export function useAuditScreen() {
       if (payload.public_report) {
         await analysis.finish();
         if (controller.signal.aborted) return;
-        if (cacheKey) {
+        if (cacheKey && payload.report_id) {
           examples.current.set(cacheKey, {
             report: payload,
             expires: Date.now() + EXAMPLE_CACHE_MS,
