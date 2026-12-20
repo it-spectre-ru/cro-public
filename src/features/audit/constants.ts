@@ -13,7 +13,8 @@ export const HOST_BRACKET_START_RE = /^\[/;
 export const HOST_BRACKET_END_RE = /\]$/;
 export const SENTENCE_SPLIT_RE = /(?<=[.!?])\s+/;
 export const JARGON_SENTENCE_RE = /\b(TTFB|LCP|HTML|CSS|DOM|CLS|INP|FCP)\b|\d+\s*мс/i;
-export const UNMEASURED_TECH_RE = /не сним|не измерен|не наблюд|штраф не став|замер не провод|not (?:measured|observed)|no speed measurements/i;
+export const UNMEASURED_TECH_RE =
+  /не сним|не измерен|не наблюд|штраф не став|замер не провод|not (?:measured|observed)|no speed measurements/i;
 export const MUTED_ZONE_RE = /не измерен|не наблюд|нейтрал/;
 export const LOW_ZONE_RE = /слаб|критич/;
 export const MID_ZONE_RE = /риск|вниман/;
@@ -52,7 +53,9 @@ export const vortex = {
   flows: 6,
   circle: Math.PI * 2,
   frameMs: 1000 / 30,
-  core: "rgba(41,78,219,0.48)",
-  halo: "rgba(77,194,206,0.24)",
-  edge: "rgba(77,194,206,0)",
+  core: "#030406",
+  radius: 19,
+  rim: "#ffffff",
+  halo: "rgba(23,27,38,0.22)",
+  edge: "rgba(23,27,38,0)",
 } as const;

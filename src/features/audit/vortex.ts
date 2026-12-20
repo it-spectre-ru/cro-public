@@ -45,16 +45,17 @@ export function createVortex(ctx: CanvasRenderingContext2D) {
     const h = ctx.canvas.clientHeight;
     if (!w || !h) return;
     const [dx, dy, twist, tilt, a, b, c, d, e, f] = drift.map((next) => next(dt));
-    const scale = Math.min(1, w / 460);
+    const scale = Math.min(1, w / 310);
     ctx.clearRect(0, 0, w, h);
     ctx.save();
-    ctx.translate(w * 0.7 + dx * 9 * scale, h * 0.5 + dy * 8 * scale);
+    ctx.translate(w * 0.5 + dx * 5 * scale, h * 0.5 + dy * 4 * scale);
     ctx.scale(scale, scale);
-    ctx.rotate(-0.38 + tilt * 0.16);
-    ctx.scale(1, 0.72 + e * 0.07);
+    ctx.rotate(-0.28 + tilt * 0.08);
+    ctx.save();
+    ctx.scale(1, (h / w < 0.6 ? 0.46 : 0.68) + e * 0.035);
     const shade = ctx.createRadialGradient(0, 0, 5, 0, 0, 136);
     shade.addColorStop(0, vortex.core);
-    shade.addColorStop(0.13, vortex.core);
+    shade.addColorStop(0.09, vortex.core);
     shade.addColorStop(0.32, vortex.halo);
     shade.addColorStop(1, vortex.edge);
     ctx.fillStyle = shade;
@@ -63,8 +64,8 @@ export function createVortex(ctx: CanvasRenderingContext2D) {
     ctx.lineWidth = 1.15 / Math.sqrt(scale);
     for (let i = 0; i <= rings; i++) {
       const t = i / rings;
-      const r = 13 * Math.pow(23, t);
-      const depth = 1 - Math.exp(-(r - 13) / 50);
+      const r = vortex.radius * Math.pow(10, t);
+      const depth = 1 - Math.exp(-(r - vortex.radius) / 58);
       for (let j = 0; j < spokes; j++) {
         const angle = (circle * j) / spokes;
         const u = angle * 2 + t * 5;
@@ -77,14 +78,14 @@ export function createVortex(ctx: CanvasRenderingContext2D) {
         const perspective = 1 + y / 950;
         const point = mesh[i][j];
         point.x = x * perspective;
-        point.y = (y - depth * 30) * perspective;
+        point.y = (y - depth * 18) * perspective;
       }
     }
 
     for (let i = 0; i <= rings; i++) {
       const row = mesh[i];
       const strength = Math.min(1, i / 5) * (1 - i / (rings + 2));
-      ctx.globalAlpha = 0.1 + strength * 0.52;
+      ctx.globalAlpha = 0.06 + strength * 0.5;
       ctx.beginPath();
       for (let j = 0; j < spokes; j++) {
         const p = row[j];
@@ -121,6 +122,19 @@ export function createVortex(ctx: CanvasRenderingContext2D) {
       ctx.globalAlpha = opacity;
       dot(x, y, 2.1 / Math.sqrt(scale));
     });
+    ctx.restore();
+
+    const horizon = vortex.radius;
+    const glow = ctx.createRadialGradient(0, 0, horizon, 0, 0, horizon * 2.8);
+    glow.addColorStop(0, vortex.core);
+    glow.addColorStop(0.35, vortex.halo);
+    glow.addColorStop(1, vortex.edge);
+    ctx.fillStyle = glow;
+    dot(0, 0, horizon * 2.8);
+    ctx.fillStyle = vortex.rim;
+    dot(-0.45, -0.85, horizon + 1.15);
+    ctx.fillStyle = vortex.core;
+    dot(0, 0, horizon);
     ctx.restore();
   };
 }

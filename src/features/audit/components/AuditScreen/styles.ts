@@ -40,7 +40,7 @@ export const Intro = styled.section`
   position: relative;
   isolation: isolate;
   text-align: center;
-  padding-top: 40px;
+  padding-top: 84px;
   @media (min-width: 768px) {
     padding-top: 64px;
   }
@@ -73,6 +73,7 @@ export const Lead = styled.p`
   line-height: 24px;
   color: ${(p) => p.theme.color.muted};
   @media (min-width: 768px) {
+    max-width: min(65vw, 560px);
     font-size: 18px;
     line-height: 28px;
     margin-top: 16px;
@@ -83,17 +84,21 @@ export const ScanGraphic = styled.canvas`
   position: absolute;
   z-index: -1;
   pointer-events: none;
-  width: clamp(112px, 30vw, 200px);
-  aspect-ratio: 4 / 3;
-  height: auto;
-  right: calc(-1 * var(--gutter));
-  top: 36px;
-  transform: translateY(-50%);
-  color: ${(p) => p.theme.color.accent};
-  mask-image: radial-gradient(ellipse 30% 48% at 70% 50%, black 12%, transparent 100%);
+  color: ${(p) => p.theme.color.ink};
+  width: 168px;
+  height: 80px;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  mask-image: radial-gradient(ellipse closest-side, black 24%, transparent 100%);
   @media (min-width: 768px) {
-    width: min(32vw, 444px);
-    top: 110px;
+    width: clamp(156px, 30vw - 76px, 288px);
+    height: auto;
+    aspect-ratio: 6 / 5;
+    top: calc(50% + 10px);
+    left: auto;
+    right: calc(-1 * var(--gutter));
+    transform: translateY(-50%);
   }
 `;
 
