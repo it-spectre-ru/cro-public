@@ -1,16 +1,46 @@
 import styled from "@emotion/styled";
-import { rgba } from "polished";
+import { keyframes } from "@emotion/react";
 import { Badge, Button, ButtonLink, Field, Panel, iconWell, sectionTitle } from "@/ui";
 
+const enter = keyframes`from {opacity:0; transform:translateY(8px)}`;
+const expand = keyframes`from {height:0;} to {height:var(--radix-accordion-content-height);}`;
+const grow = keyframes`from {transform:translateX(-100%)}`;
+
 export const ReportSection = styled.section`
+  max-width: 1040px;
+  margin: 16px auto;
   display: grid;
-  gap: ${({ theme }) => theme.space.lg}px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  > * {
+    min-width: 0;
+  }
+  h1 {
+    font-size: clamp(28px, 4vw, 36px);
+    line-height: 1.22;
+    letter-spacing: -0.035em;
+    font-weight: 750;
+    overflow-wrap: anywhere;
+  }
+  @media screen and (prefers-reduced-motion: no-preference) {
+    > section,
+    > h1 {
+      animation: ${enter} 280ms ease-out backwards;
+    }
+    > section:nth-of-type(2) {
+      animation-delay: 80ms;
+    }
+    > section:nth-of-type(n + 3) {
+      animation-delay: 160ms;
+    }
+  }
   &:focus {
     outline: none;
   }
 `;
 
 export const Toolbar = styled.div`
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -21,68 +51,63 @@ export const Toolbar = styled.div`
   }
 `;
 
-export const Summary = styled.section`
-  overflow: hidden;
-  border-radius: ${({ theme }) => theme.radius.xl}px;
-  background: ${({ theme }) => theme.color.night};
-  box-shadow: ${({ theme }) => theme.shadow.panel};
-  color: ${({ theme }) => theme.color.onNight};
-  & > img {
-    width: 100%;
-    height: clamp(112px, 42vw, 190px);
-    object-fit: cover;
-    object-position: top;
-    border-bottom: 1px solid ${({ theme }) => rgba(theme.color.nightMuted, 0.3)};
+export const Summary = styled(Panel.withComponent("section"))`
+  display: grid;
+  gap: 24px;
+  align-items: center;
+  @media (min-width: 768px) {
+    grid-template-columns: 2fr 3fr;
+    padding: 32px;
+    gap: 40px;
   }
 `;
-
 export const SummaryBody = styled.div`
-  display: grid;
-  gap: ${({ theme }) => theme.space.md}px;
-  padding: 20px clamp(16px, 5vw, 24px);
-  & > h1 {
-    font-size: ${({ theme }) => theme.font.control}px;
-    line-height: 1.4;
-    font-weight: 800;
-    overflow-wrap: anywhere;
+  h2 {
+    font-size: 14px;
+    font-weight: 650;
+    color: ${(p) => p.theme.color.muted};
   }
-  & > p {
-    font-size: ${({ theme }) => theme.font.body}px;
+  p {
+    margin-top: 8px;
     line-height: 1.55;
-    color: ${({ theme }) => theme.color.nightMuted};
+    font-size: clamp(16px, 2vw, 18px);
+    overflow-wrap: anywhere;
+    max-width: 65ch;
   }
 `;
-
 export const Metrics = styled.dl`
-  display: grid;
-  gap: ${({ theme }) => theme.space.sm}px;
-  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
-  & > div {
-    min-width: 0;
-    padding: 10px 9px;
-    background: ${({ theme }) => theme.color.nightRaised};
-    border-radius: ${({ theme }) => theme.radius.md}px;
+  dt {
+    font-size: 14px;
+    font-weight: 650;
+    color: ${(p) => p.theme.color.muted};
   }
-  & dt {
-    color: ${({ theme }) => theme.color.nightMuted};
-    font-size: ${({ theme }) => theme.font.caption}px;
-    overflow-wrap: anywhere;
-  }
-  & dd {
-    margin-top: ${({ theme }) => theme.space.xs}px;
-    font-size: clamp(14px, 3.8vw, 20px);
+  dd {
+    font-size: clamp(44px, 6vw, 56px);
     font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 1.1;
+    margin: 8px 0 16px;
     font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
   }
-  & [data-band="low"] {
-    color: ${({ theme }) => theme.tone.low.onNight};
+  small {
+    font-size: 20px;
+    letter-spacing: normal;
+    color: ${(p) => p.theme.color.muted};
+    font-weight: 500;
   }
-  & [data-band="medium"] {
-    color: ${({ theme }) => theme.tone.mid.onNight};
+  [data-slot="progress"] {
+    height: 8px;
+    border-radius: 8px;
+    background: ${(p) => p.theme.color.accentSoft};
   }
-  & [data-band="high"] {
-    color: ${({ theme }) => theme.tone.high.onNight};
+  [data-slot="progress-indicator"] {
+    background: ${(p) => p.theme.color.accent};
+    border-radius: 8px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="progress-indicator"] {
+      animation: ${grow} 450ms ease-out;
+    }
   }
 `;
 
@@ -91,25 +116,80 @@ export const SectionTitle = styled.h2`
 `;
 export const Group = styled.section`
   display: grid;
-  gap: ${({ theme }) => theme.space.sm}px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+`;
+export const Diagnosis = styled.div`
+  display: grid;
+  gap: 24px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  img {
+    width: 100%;
+    border-radius: 16px;
+    box-shadow: ${(p) => p.theme.shadow.panel};
+  }
+  @media (min-width: 900px) {
+    &[data-preview="true"] {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+  }
 `;
 export const ZoneList = styled(Panel)`
-  padding-block: 0;
-`;
-export const Zone = styled.article`
-  display: grid;
-  gap: ${({ theme }) => theme.space.xs}px;
-  padding-block: ${({ theme }) => theme.space.md}px;
-  & + article {
-    border-top: 1px solid ${({ theme }) => theme.color.line};
+  padding-block: 4px;
+  [data-slot="accordion-item"] + [data-slot="accordion-item"] {
+    border-top: 1px solid ${(p) => p.theme.color.line};
   }
-  & p {
-    color: ${({ theme }) => theme.color.muted};
-    font-size: ${({ theme }) => theme.font.body}px;
+  button {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+    align-items: center;
+    text-align: left;
+    min-height: 64px;
+    padding: 12px 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  button > span:first-child {
+    margin-right: auto;
+    overflow-wrap: anywhere;
+  }
+  button > span:nth-child(2) {
+    max-width: 45%;
+    overflow-wrap: anywhere;
+    flex-shrink: 1;
+  }
+  button svg {
+    flex: none;
+    color: ${(p) => p.theme.color.muted};
+  }
+  button[data-state="open"] svg {
+    transform: rotate(180deg);
+  }
+  [data-slot="accordion-content"] {
+    overflow: hidden;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button svg {
+      transition: transform 200ms;
+    }
+    [data-slot="accordion-content"][data-state="open"] {
+      animation: ${expand} 200ms ease-out;
+    }
+    [data-slot="accordion-content"][data-state="closed"] {
+      animation: ${expand} 200ms ease-in reverse;
+    }
+  }
+  p {
+    color: ${(p) => p.theme.color.muted};
     line-height: 1.55;
+    font-size: 15px;
+    max-width: 65ch;
+    padding-bottom: 20px;
   }
 `;
-
 export const Row = styled.div`
   display: flex;
   align-items: center;
@@ -124,7 +204,8 @@ export const Row = styled.div`
 export const TrafficPanel = styled(Panel)`
   display: grid;
   gap: ${({ theme }) => theme.space.lg}px;
-  padding: 16px clamp(12px, 4vw, 20px) 20px;
+  padding: clamp(16px, 3vw, 32px);
+  grid-template-columns: minmax(0, 1fr);
 `;
 export const TrafficTitle = styled.div`
   display: flex;
@@ -285,7 +366,7 @@ export const BottomBar = styled.div`
   align-items: center;
   margin-inline: auto;
   width: calc(100% - ${({ theme }) => theme.layout.gutter * 2}px);
-  max-width: ${({ theme }) => theme.layout.maxWidth - theme.layout.gutter * 2}px;
+  max-width: 760px;
   padding: 10px 12px;
   border-radius: ${({ theme }) => theme.radius.lg}px;
   border: 1px solid ${({ theme }) => theme.color.line};
@@ -305,11 +386,40 @@ export const BottomBar = styled.div`
     line-height: 1.1;
     font-weight: 800;
   }
+  @media (min-width: 768px) {
+    position: static;
+    width: auto;
+    padding: 0;
+    margin: 0;
+    box-shadow: none;
+    border: none;
+    background: transparent;
+    backdrop-filter: none;
+    gap: 16px;
+    & > div > strong {
+      font-size: 16px;
+    }
+  }
+  @media (max-width: 359px) {
+    width: calc(100% - 24px);
+    & > div > strong {
+      font-size: 17px;
+    }
+    button,
+    a {
+      font-size: 14px;
+      padding-inline: 8px;
+    }
+  }
   @media print {
     display: none;
   }
 `;
 
 export const Category = styled(Badge)`
+  @media (min-width: 768px) {
+    margin-right: auto;
+    max-width: 38%;
+  }
   max-width: 66%;
 `;

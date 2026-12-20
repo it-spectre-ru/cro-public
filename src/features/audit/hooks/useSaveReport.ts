@@ -9,6 +9,7 @@ export function useSaveReport(auditId: string, locale: Locale, options: ReportDe
   const [reminder, setReminder] = useState(false);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [copyAttempt, setCopyAttempt] = useState(0);
   const [copyState, setCopyState] = useState<"copied" | "manual" | null>(null);
   const base =
     options.publicUrl ??
@@ -65,6 +66,7 @@ export function useSaveReport(auditId: string, locale: Locale, options: ReportDe
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(link);
+      setCopyAttempt((current) => current + 1);
       setCopyState("copied");
     } catch {
       setCopyState("manual");
@@ -80,6 +82,7 @@ export function useSaveReport(auditId: string, locale: Locale, options: ReportDe
     sendEmail,
     pending,
     feedback,
+    copyAttempt,
     copyState,
     copyLink,
   };

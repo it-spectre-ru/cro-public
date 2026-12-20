@@ -11,10 +11,10 @@ export const focusRing = ({ theme }: { theme: Theme }) => css`
 
 export const Panel = styled.div`
   min-width: 0;
-  border: 1px solid ${({ theme }) => theme.color.line};
+  border: 0;
   border-radius: ${({ theme }) => theme.radius.lg}px;
   background: ${({ theme }) => theme.color.surface};
-  padding: ${({ theme }) => theme.space.lg}px;
+  padding: clamp(20px, 3vw, 24px);
   box-shadow: ${({ theme }) => theme.shadow.panel};
 `;
 
@@ -30,20 +30,20 @@ export const Button = styled(ReUI.Button)`
   padding: 9px 14px;
   background: ${({ theme }) => theme.color.accent};
   color: ${({ theme }) => theme.color.surface};
-  font-size: ${({ theme }) => theme.font.body}px;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 700;
   line-height: 1.35;
   text-align: center;
   cursor: pointer;
   transition:
-    background-color 160ms ease,
-    transform 160ms ease;
+    background-color 120ms ease,
+    transform 100ms ease;
   ${focusRing};
   &:hover:not(:disabled) {
     background: ${({ theme }) => theme.color.accentHover};
   }
   &:active:not(:disabled) {
-    transform: translateY(1px);
+    transform: scale(0.98);
   }
   &:disabled {
     cursor: default;
@@ -78,6 +78,9 @@ export const Button = styled(ReUI.Button)`
   }
   @media (prefers-reduced-motion: reduce) {
     transition: none;
+    &:active:not(:disabled) {
+      transform: none;
+    }
   }
 `;
 
@@ -93,11 +96,25 @@ export const Field = styled(ReUI.Input)`
   font-size: ${({ theme }) => theme.font.control}px;
   line-height: 1.35;
   ${focusRing};
+  border-color: #d8dfeb;
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      border-color 150ms,
+      box-shadow 150ms;
+  }
+  &:hover {
+    border-color: #b6c2d9;
+  }
+  &:focus {
+    outline: none;
+    border-color: ${({ theme }) => theme.color.accent};
+    box-shadow: 0 0 0 3px rgb(41 78 219 / 14%);
+  }
   &::placeholder {
     color: ${({ theme }) => theme.color.subtle};
   }
   &[aria-invalid="true"] {
-    border-color: ${({ theme }) => theme.tone.low.ink};
+    border-color: #c43d4e;
   }
 `;
 
@@ -148,10 +165,10 @@ export const iconWell = ({ theme }: { theme: Theme }) => css`
 
 export const sectionTitle = ({ theme }: { theme: Theme }) => css`
   color: ${theme.color.ink};
-  font-size: ${theme.font.title}px;
-  font-weight: 800;
+  font-size: clamp(24px, 3vw, 28px);
+  font-weight: 700;
   line-height: 1.22;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.025em;
 `;
 
 const rangeTrack = ({ theme }: { theme: Theme }) => css`

@@ -1,19 +1,19 @@
-import { darken, rgba } from "polished";
+import { rgba } from "polished";
 
-const ink = "#16213c";
+const ink = "#171b26";
 const accent = "#294edb";
 const surface = "#ffffff";
 
 const color = {
-  canvas: "#f0f3f9",
+  canvas: "#f8f9fc",
   surface,
   ink,
-  muted: "#546279",
-  subtle: "#606f87",
-  line: "#dce3ef",
+  muted: "#525d70",
+  subtle: "#626d80",
+  line: "#e6eaf1",
   accent,
-  accentHover: darken(0.06, accent),
-  accentSoft: "#eaf0ff",
+  accentHover: "#2142c4",
+  accentSoft: "#eef3ff",
   focus: "#4567ef",
   glass: rgba(surface, 0.96),
   night: "#172344",
@@ -33,20 +33,20 @@ const tone = {
 
 const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 const radius = { sm: 10, md: 14, lg: 20, xl: 26, pill: 999 };
-const layout = { maxWidth: 520, gutter: 16, touchTarget: 44 };
+const layout = { maxWidth: 1120, gutter: 20, touchTarget: 44 };
 const font = {
   family: '"Manrope Variable", system-ui, sans-serif',
   mono: 'ui-monospace, "SF Mono", Consolas, monospace',
-  caption: 12,
-  body: 14,
+  caption: 13,
+  body: 15,
   control: 16,
-  title: 22,
+  title: 24,
 };
 
 const shadow = {
-  panel: "0 6px 24px " + rgba(ink, 0.045),
-  floating: "0 8px 32px " + rgba(ink, 0.15),
-  button: "0 4px 10px " + rgba(accent, 0.18),
+  panel: "0 1px 3px " + rgba(ink, 0.04) + ", 0 8px 32px " + rgba(ink, 0.05),
+  floating: "0 4px 12px " + rgba(ink, 0.06) + ", 0 16px 48px " + rgba(ink, 0.1),
+  button: "0 2px 6px " + rgba(accent, 0.16),
 };
 
 export const appTheme = { color, tone, space, radius, layout, font, shadow };

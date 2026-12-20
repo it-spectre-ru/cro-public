@@ -1,3 +1,4 @@
+import { Accordion, AccordionItem, Progress } from "@/ui/reui";
 import { ExtendedPlan } from "../ExtendedPlan";
 import { SaveReport } from "../SaveReport";
 import { useTranslation } from "react-i18next";
@@ -5,7 +6,7 @@ import { type RefObject } from "react";
 import { ArrowLeft, ArrowRight, Check, Gauge } from "lucide-react";
 import type { PredictResponse, ProReport, ReportDeliveryOptions } from "@/lib/predict-types";
 import { Badge, Button, Status } from "@/ui";
-import { useAuditPayment, useAuditReport } from "@features/audit/hooks";
+import { useAuditPayment, useAuditReport, useCountUp } from "@features/audit/hooks";
 import { planFeatures } from "./constants";
 import {
   BottomBar,
@@ -31,7 +32,7 @@ import {
   TrafficPanel,
   TrafficTitle,
   TransferDetails,
-  Zone,
+  Diagnosis,
   ZoneList,
 } from "./styles";
 
@@ -43,6 +44,19 @@ type AuditReportProps = {
   pro: ProReport | null;
   onUnlocked: (report: ProReport, auditId: string, downloadUrl: string) => void;
 };
+
+function Readiness({ score }: { score: number }) {
+  const count = useCountUp(score);
+  const { t } = useTranslation("report");
+  return (
+    <>
+      <dd aria-label={score + " / 100"}>
+        <span aria-hidden>{count}</span> <small aria-hidden>/ 100</small>
+      </dd>
+      <Progress value={score} aria-label={t("readiness")} />
+    </>
+  );
+}
 
 export function AuditReport({
   report,
@@ -88,19 +102,48 @@ export function AuditReport({
           <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
         </Button>
         <Category lang={viewModel.contentLocale}>{viewModel.categoryLabel}</Category>
+        {!proView && !pstOrder && (
+          <BottomBar aria-label={t("proAudit")}>
+            <div>
+              {pdf.error ? (
+                <span role="alert">{pdf.error}</span>
+              ) : (
+                <>
+                  {t("proAudit")} <strong>{downloadUrl ? t("freeDownload") : "$19"}</strong>
+                </>
+              )}
+            </div>
+            {downloadUrl ? (
+              <DownloadButton
+                href={downloadUrl}
+                download
+                onClick={pdf.downloadPdf}
+                aria-busy={pdf.pending}
+              >
+                {pdf.pending ? t("downloading") : t("getPlan")}
+              </DownloadButton>
+            ) : (
+              <Button type="button" disabled={paying} onClick={handleCheckout}>
+                {paying ? t("opening") : t("getPlan")}
+              </Button>
+            )}
+          </BottomBar>
+        )}
       </Toolbar>
 
+      <h1 id="audit-host">{viewModel.host}</h1>
       <Summary>
-        {previewImage && <img src={previewImage} alt="" onError={hidePreviewImage} />}
+        <Metrics>
+          <dt>{t("readiness")}</dt>
+          {report.public_report?.readiness_score == null ? (
+            <dd>—</dd>
+          ) : (
+            <Readiness score={report.public_report.readiness_score} />
+          )}
+        </Metrics>
         <SummaryBody>
-          <h1 id="audit-host">{viewModel.host}</h1>
-          <Metrics>
-            <div>
-              <dt>Traffic Readiness Score</dt>
-              <dd data-band={viewModel.band}>{viewModel.score}</dd>
-            </div>
-          </Metrics>
-          <p>{viewModel.verdict}</p>
+          <h2>{t("mainFinding")}</h2>
+          <p lang={viewModel.contentLocale}>{viewModel.verdict}</p>
         </SummaryBody>
       </Summary>
 
@@ -110,19 +153,36 @@ export function AuditReport({
         {report.public_report?.capture_status && (
           <Status>{t(`captureStatus.${report.public_report.capture_status}`)}</Status>
         )}
-        <ZoneList>
-          {viewModel.zones.map(({ id, title, view }) => (
-            <Zone key={id}>
-              <Row>
-                <h3>{title}</h3>
-                <Badge data-tone={view.tone} lang={viewModel.contentLocale}>
-                  {view.label}
-                </Badge>
-              </Row>
-              <p lang={viewModel.contentLocale}>{view.diagnosis}</p>
-            </Zone>
-          ))}
-        </ZoneList>
+        <Diagnosis data-preview={Boolean(previewImage)}>
+          {previewImage && (
+            <img src={previewImage} alt={viewModel.host} onError={hidePreviewImage} />
+          )}
+          <ZoneList>
+            <Accordion
+              type="multiple"
+              defaultValue={viewModel.zones
+                .filter((zone) => zone.view.tone !== "high")
+                .map((zone) => zone.id)}
+            >
+              {viewModel.zones.map(({ id, title, view }) => (
+                <AccordionItem
+                  key={id}
+                  value={id}
+                  heading={
+                    <>
+                      <span>{title}</span>
+                      <Badge data-tone={view.tone} lang={viewModel.contentLocale}>
+                        {view.label}
+                      </Badge>
+                    </>
+                  }
+                >
+                  <p lang={viewModel.contentLocale}>{view.diagnosis}</p>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </ZoneList>
+        </Diagnosis>
       </Group>
 
       {report.report_id && !pro && (
@@ -321,34 +381,6 @@ export function AuditReport({
           </ProPlan>
         )}
       </TrafficPanel>
-
-      {!proView && !pstOrder && (
-        <BottomBar aria-label={t("proAudit")}>
-          <div>
-            {pdf.error ? (
-              <span role="alert">{pdf.error}</span>
-            ) : (
-              <>
-                {t("proAudit")} <strong>{downloadUrl ? t("freeDownload") : "$19"}</strong>
-              </>
-            )}
-          </div>
-          {downloadUrl ? (
-            <DownloadButton
-              href={downloadUrl}
-              download
-              onClick={pdf.downloadPdf}
-              aria-busy={pdf.pending}
-            >
-              {pdf.pending ? t("downloading") : t("getPlan")}
-            </DownloadButton>
-          ) : (
-            <Button type="button" disabled={paying} onClick={handleCheckout}>
-              {paying ? t("opening") : t("getPlan")}
-            </Button>
-          )}
-        </BottomBar>
-      )}
     </ReportSection>
   );
 }

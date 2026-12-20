@@ -48,7 +48,7 @@ export function createVortex(ctx: CanvasRenderingContext2D) {
     const scale = Math.min(1, w / 460);
     ctx.clearRect(0, 0, w, h);
     ctx.save();
-    ctx.translate(w - 84 * scale ** 2 + dx * 11 * scale, h * (0.57 + (1 - scale) * 0.48) + dy * 10);
+    ctx.translate(w - 96 * scale + dx * 11 * scale, h * (0.57 + (1 - scale) * 0.48) + dy * 10);
     ctx.scale(scale, scale);
     ctx.rotate(-0.38 + tilt * 0.16);
     ctx.scale(1, 0.72 + e * 0.07);
@@ -60,7 +60,7 @@ export function createVortex(ctx: CanvasRenderingContext2D) {
     ctx.fillStyle = shade;
     ctx.fillRect(-136, -136, 272, 272);
     ctx.strokeStyle = ctx.fillStyle = color;
-    ctx.lineWidth = 0.85;
+    ctx.lineWidth = 1.65;
     for (let i = 0; i <= rings; i++) {
       const t = i / rings;
       const r = 13 * Math.pow(23, t);

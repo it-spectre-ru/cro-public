@@ -1,8 +1,8 @@
 import { Progress as ReUIProgress } from "@/ui/reui";
 import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
-import { mix, rgba } from "polished";
-import { Button, Field, Panel, focusRing, iconWell } from "@/ui";
+import { rgba } from "polished";
+import { Button, Field, Panel, focusRing, iconWell, sectionTitle } from "@/ui";
 
 const pulse = keyframes`
   50% {
@@ -12,83 +12,151 @@ const pulse = keyframes`
 `;
 
 export const Page = styled.main`
-  width: 100%;
-  max-width: ${({ theme }) => theme.layout.maxWidth}px;
-  min-height: 100svh;
-  margin-inline: auto;
-  padding: 20px ${({ theme }) => theme.layout.gutter}px 36px;
-  color: ${({ theme }) => theme.color.ink};
-  &[data-floating="true"] {
-    padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+  --gutter: 16px;
+  --section: 40px;
+  @media (min-width: 360px) {
+    --gutter: 20px;
   }
-  @media (min-width: 560px) {
-    padding-top: 32px;
+  @media (min-width: 768px) {
+    --gutter: 32px;
+    --section: 56px;
+  }
+  @media (min-width: 1024px) {
+    --gutter: 48px;
+    --section: 72px;
+  }
+  width: min(calc(100% - 2 * var(--gutter)), ${(p) => p.theme.layout.maxWidth}px);
+  min-height: 100svh;
+  margin: auto;
+  padding-bottom: var(--section);
+  @media (max-width: 767px) {
+    &[data-floating="true"] {
+      padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+    }
   }
 `;
 
 export const Brand = styled.header`
+  height: 64px;
   display: flex;
   align-items: center;
-  gap: ${({ theme }) => theme.space.sm}px;
+  gap: 8px;
   letter-spacing: -0.055em;
-  font-size: 26px;
-  line-height: 1;
+  font-size: 24px;
   font-weight: 800;
-  margin-bottom: 20px;
+  @media (min-width: 768px) {
+    height: 72px;
+    font-size: 26px;
+  }
+  nav {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    background: #edf0f6;
+    border-radius: 12px;
+  }
+  nav a {
+    border-radius: 10px;
+    text-decoration: none;
+  }
+  nav a[aria-current="page"] {
+    color: ${(p) => p.theme.color.accent};
+    background: white;
+    box-shadow: 0 1px 4px #17234412;
+  }
 `;
 
 export const Intro = styled.section`
   position: relative;
   isolation: isolate;
-  overflow: hidden;
-  border-radius: ${({ theme }) => theme.radius.xl}px;
-  padding: 26px clamp(19px, 5vw, 29px) 25px;
-  background: ${({ theme }) => theme.color.night};
-  color: ${({ theme }) => theme.color.onNight};
-  box-shadow: ${({ theme }) => theme.shadow.panel};
+  text-align: center;
+  padding-top: 40px;
+  @media (min-width: 768px) {
+    padding-top: 64px;
+  }
 `;
 
 export const Headline = styled.h1`
-  max-width: 11em;
-  font-size: clamp(32px, 8.6vw, 43px);
+  font-size: clamp(34px, 9.25vw, 36px);
   font-weight: 800;
-  line-height: 1.03;
-  letter-spacing: -0.05em;
+  line-height: 1.11;
+  letter-spacing: -0.045em;
   text-wrap: balance;
+  span {
+    color: ${(p) => p.theme.color.accent};
+  }
+  @media (min-width: 768px) {
+    font-size: clamp(44px, 5vw, 56px);
+  }
 `;
 
 export const Lead = styled.p`
-  max-width: min(31ch, 84%);
-  margin-top: ${({ theme }) => theme.space.md}px;
-  color: ${({ theme }) => theme.color.nightMuted};
-  font-size: ${({ theme }) => theme.font.body}px;
-  line-height: 1.58;
+  margin: 12px auto 0;
+  max-width: 560px;
+  text-wrap: balance;
+  font-size: 16px;
+  line-height: 24px;
+  color: ${(p) => p.theme.color.muted};
+  @media (min-width: 768px) {
+    font-size: 18px;
+    line-height: 28px;
+    margin-top: 16px;
+  }
 `;
 
 export const ScanGraphic = styled.canvas`
   position: absolute;
   z-index: -1;
-  inset: 0;
-  width: 100%;
-  height: 100%;
   pointer-events: none;
-  color: ${({ theme }) => theme.color.signal};
-  mask-image: linear-gradient(105deg, transparent 16%, #0002 50%, #000 79%);
-  @media (max-width: 430px) {
-    mask-image: linear-gradient(115deg, transparent 28%, #0002 60%, #000 84%);
+  width: 160px;
+  height: 160px;
+  right: calc(-1 * var(--gutter));
+  top: 0;
+  opacity: 0.1;
+  color: ${(p) => p.theme.color.accent};
+  mask-image: radial-gradient(ellipse at 75% 52%, black 15%, transparent 72%);
+  @media (min-width: 768px) {
+    width: 460px;
+    height: 340px;
+    top: -36px;
   }
 `;
 
 export const Form = styled.form`
-  margin-top: ${({ theme }) => theme.space.xl}px;
+  margin: 24px auto 0;
+  max-width: 640px;
+  @media (min-width: 768px) {
+    margin-top: 32px;
+  }
+  @media (min-width: 1024px) {
+    max-width: 760px;
+  }
 `;
 export const FormFields = styled.div`
   display: grid;
-  gap: ${({ theme }) => theme.space.sm}px;
+  gap: 12px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  [role="alert"] {
+    color: ${(p) => p.theme.tone.low.ink};
+  }
+  @media (min-width: 768px) {
+    grid-template-columns: minmax(0, 1fr) 240px;
+    button {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    [role="alert"] {
+      grid-column: 1/-1;
+    }
+  }
 `;
 export const FieldLabel = styled.label`
-  font-size: ${({ theme }) => theme.font.body}px;
-  font-weight: 800;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 `;
 export const InputWrap = styled.div`
   position: relative;
@@ -96,49 +164,85 @@ export const InputWrap = styled.div`
     position: absolute;
     pointer-events: none;
     top: 50%;
-    left: 13px;
+    left: 18px;
     transform: translateY(-50%);
-    color: ${({ theme }) => theme.color.subtle};
+    color: ${(p) => p.theme.color.subtle};
   }
 `;
 export const UrlField = styled(Field)`
-  padding-left: 41px;
-  background: ${({ theme }) => theme.color.surface};
-  border-color: ${({ theme }) => mix(0.35, theme.color.subtle, theme.color.line)};
+  padding-left: 50px;
+  background: white;
+  box-shadow: 0 3px 8px #17234408;
+  height: 56px;
+  @media (min-width: 768px) {
+    height: 60px;
+    font-size: 17px;
+  }
 `;
 
 export const Submit = styled(Button)`
-  margin-top: ${({ theme }) => theme.space.xs}px;
-  min-height: 50px;
+  min-height: 56px;
   width: 100%;
-  & > svg {
-    flex-shrink: 0;
+  box-shadow: ${(p) => p.theme.shadow.button};
+  @media (min-width: 768px) {
+    min-height: 60px;
   }
 `;
-
-export const SubmitNote = styled.p`
-  color: ${({ theme }) => theme.color.muted};
-  font-size: ${({ theme }) => theme.font.caption}px;
-  text-align: center;
+export const SubmitNote = styled.div`
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0 20px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  line-height: 20px;
+  color: ${(p) => p.theme.color.muted};
+  span,
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  a {
+    min-height: 44px;
+    font-weight: 650;
+    color: ${(p) => p.theme.color.accent};
+  }
+  a:hover {
+    text-decoration: underline;
+  }
 `;
 
 export const Examples = styled.section`
-  margin-top: ${({ theme }) => theme.space.xl}px;
-  & > h2 {
-    font-size: ${({ theme }) => theme.font.body}px;
-    font-weight: 800;
+  margin-top: var(--section);
+  h2 {
+    ${sectionTitle}
   }
-  & > p {
-    margin: ${({ theme }) => theme.space.xs}px 0 ${({ theme }) => theme.space.md}px;
-    color: ${({ theme }) => theme.color.muted};
-    font-size: ${({ theme }) => theme.font.body}px;
-    line-height: 1.5;
+  p {
+    margin: 8px 0 24px;
+    color: ${(p) => p.theme.color.muted};
+  }
+  > a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    gap: 8px;
+    margin: 24px auto 0;
+    color: ${(p) => p.theme.color.accent};
+    font-weight: 700;
+    width: fit-content;
   }
 `;
 
 export const ExampleGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  @media (min-width: 900px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
   @media (max-width: 359px) {
     grid-template-columns: 1fr;
   }
@@ -246,18 +350,6 @@ export const ExampleIcon = styled.span`
     width: 28px;
     height: 28px;
   }
-  &[data-tone="high"] {
-    color: ${({ theme }) => theme.tone.high.ink};
-    background: ${({ theme }) => theme.tone.high.surface};
-  }
-  &[data-tone="mid"] {
-    color: ${({ theme }) => theme.tone.mid.ink};
-    background: ${({ theme }) => theme.tone.mid.surface};
-  }
-  &[data-tone="violet"] {
-    color: ${({ theme }) => theme.tone.violet.ink};
-    background: ${({ theme }) => theme.tone.violet.surface};
-  }
 `;
 
 export const Progress = styled(Panel)`
@@ -301,6 +393,8 @@ export const ProgressTrack = styled(ReUIProgress)`
 `;
 
 export const Message = styled(Panel)`
+  max-width: 760px;
+  margin-inline: auto;
   display: flex;
   align-items: flex-start;
   gap: ${({ theme }) => theme.space.sm}px;

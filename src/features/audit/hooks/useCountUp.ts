@@ -17,7 +17,7 @@ function animateCount(from: number, target: number, showCount: (value: number) =
 }
 
 export function useCountUp(target: number): number {
-  const [shown, setShown] = useState(target);
+  const [shown, setShown] = useState(0);
   const shownRef = useRef(shown);
 
   const showCount = useCallback((value: number) => {

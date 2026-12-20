@@ -1,3 +1,5 @@
+import latin from "@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?inline";
+import cyrillic from "@fontsource-variable/manrope/files/manrope-cyrillic-wght-normal.woff2?inline";
 import { getLocaleInstance, resolveLocale, type Locale } from "@/i18n";
 import { ZONE_TITLE_KEYS } from "@/i18n/report-keys";
 import convertlyLogo from "@/assets/convertly.svg?inline";
@@ -114,17 +116,28 @@ export function reportDocument(locale: Locale, title: string, content: string) {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escapeHtml(APP_NAME)} — ${escapeHtml(title)}</title>
 <style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #18181b; max-width: 780px; margin: 32px auto; padding: 0 20px; line-height: 1.55; }
-  h1 { font-size: 24px; margin-bottom: 4px; }
-  h2 { font-size: 18px; margin-top: 28px; border-bottom: 1px solid #e4e4e7; padding-bottom: 6px; }
-  h3 { font-size: 15px; margin: 0 0 6px; }
-  .meta { overflow-wrap:anywhere; color: #52525b; font-size: 14px; margin-bottom: 20px; }
-  .kpi { background: #f4f4f5; border-radius: 10px; padding: 14px 18px; margin: 16px 0; }
-  .card { border: 1px solid #e4e4e7; border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
-  .lift { color: #0f766e; font-weight: 600; margin-top: 6px; }
-  ul { padding-left: 20px; }
-  li { margin-bottom: 8px; }
-  .sample-actions {display:flex;gap:20px;flex-wrap:wrap;margin:16px 0} a {color:#11685f} h2,h3,h4 {break-after:avoid} .card {break-inside:avoid} @media print { .sample-actions {display:none} body { margin: 0; } }
+  @font-face {font-family:Manrope;font-weight:200 800;src:url("${latin}") format("woff2");font-display:swap;}
+  @font-face {font-family:Manrope;font-weight:200 800;src:url("${cyrillic}") format("woff2");unicode-range:U+0400-052F;font-display:swap;}
+  * {box-sizing:border-box;}
+  body {font:400 16px/1.625 Manrope,system-ui,sans-serif;color:#171b26;background:#f8f9fc;max-width:1000px;margin:32px auto;padding:0 20px;overflow-wrap:anywhere;}
+  h1 {font-size:clamp(28px,4vw,36px);line-height:1.22;letter-spacing:-.035em;margin:40px 0 12px;}
+  h2 {font-size:24px;line-height:32px;letter-spacing:-.025em;margin:40px 0 16px;}
+  h3 {font-size:18px;margin:0 0 8px;}
+  .meta,.kpi {color:#525d70;margin-bottom:24px;max-width:680px;}
+  .kpi,.card,.audit-detail {background:white;border-radius:16px;padding:clamp(16px,3vw,32px);margin-bottom:20px;box-shadow:0 8px 32px #171b260c;}
+  .lift {color:#196454;font-weight:600;margin-top:8px;}
+  p {max-width:680px;}
+  li {margin-bottom:8px;}
+  .sample-actions {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:24px 0 32px;}
+  a {color:#294edb;}
+  .sample-actions a {display:inline-flex;align-items:center;min-height:48px;justify-content:center;text-decoration:none;font-size:15px;font-weight:700;}
+  .sample-actions a:first-child {margin-right:auto;}
+  .sample-actions a[download] {border-radius:14px;padding:10px 16px;background:#eef3ff;}
+  .sample-actions a:nth-child(2) {color:white;background:#294edb;}
+  .sample-actions a:hover {text-decoration:underline;}
+  @media(max-width:600px){.sample-actions a:first-child{width:100%;justify-content:start;}.sample-actions a[download]{flex:1;padding-inline:6px;font-size:14px;}}
+  h2,h3,h4 {break-after:avoid;} .card {break-inside:avoid;}
+  @media print { .sample-actions {display:none;} body {margin:0;padding:0;background:white;} .kpi,.card,.audit-detail{box-shadow:none;padding:0;} }
 </style>
 </head>
 <body>

@@ -15,7 +15,6 @@ function observePreview(element: HTMLElement, markViewed: () => void) {
 export function useAuditComparison(slug: string) {
   const [after, setAfter] = useState(false);
   const [active, setActive] = useState<number>();
-  const [info, setInfo] = useState(false);
   const start = useRef<React.Touch | null>(null);
   const visual = useRef<HTMLDivElement>(null);
   const viewed = useRef(false);
@@ -50,5 +49,5 @@ export function useAuditComparison(slug: string) {
     item?.focus({ preventScroll: true });
     item?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
   }
-  return { visual, after, compare, begin, end, highlight, active, info, setInfo };
+  return { visual, after, compare, begin, end, highlight, active };
 }

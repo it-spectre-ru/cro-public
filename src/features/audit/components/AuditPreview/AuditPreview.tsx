@@ -1,12 +1,20 @@
+import { Tabs, TabsTrigger, TabsContent, TabsList, InfoPopover, Hint } from "@/ui/reui";
+import { nicheIcons } from "./constants";
 import { Component, type ReactNode, type FormEventHandler } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUp, ArrowRight, Info, Check, FlaskConical } from "lucide-react";
 import { resolveLocale } from "@/i18n";
 import { Button, Field, Status } from "@/ui";
-import { useNicheCatalog, useNicheSelection, useAuditComparison, useStickyAudit, useImageStatus } from "@features/audit/hooks";
+import {
+  useNicheCatalog,
+  useNicheSelection,
+  useAuditComparison,
+  useStickyAudit,
+  useImageStatus,
+} from "@features/audit/hooks";
 import { featuredNicheSlugs } from "@/lib/niches/constants";
 import type { Niche } from "@/lib/niches/schema";
-import { Preview, Grid, Review, Metrics, Stage, Sticky, Skeleton } from "./styles";
+import { Preview, Grid, GridPlaceholder, Review, Metrics, Stage, Sticky, Skeleton } from "./styles";
 
 type AuditFields = {
   url: string;
@@ -46,11 +54,11 @@ export function AuditPreview(props: AuditFields) {
           <>
             <noscript>{t("preview.nojs")}</noscript>
             <Skeleton role="status" aria-label={t("preview.loading")}>
-              <Grid>
+              <GridPlaceholder>
                 {featuredNicheSlugs.map((slug) => (
                   <span key={slug} />
                 ))}
-              </Grid>
+              </GridPlaceholder>
               <div />
             </Skeleton>
           </>
@@ -62,75 +70,53 @@ export function AuditPreview(props: AuditFields) {
 
 function Catalog({ items, ...props }: AuditFields & { items: Niche[] }) {
   const { t } = useTranslation("audit");
-  const { grid, choices, activeIndex, selected, select, move, change } = useNicheSelection(items);
+  const { grid, choices, selected, select, move, change } = useNicheSelection(items);
   const { sticky, field, focus } = useStickyAudit(selected.slug);
   return (
     <>
       <p id="niche-title">{t("preview.pick")}</p>
-      <Grid role="tablist" aria-labelledby="niche-title" ref={grid}>
-        {choices.map(({ code, label, slug, icon }, i) => (
-          <button
-            key={slug}
-            id={"niche-" + slug}
-            role="tab"
-            aria-label={code + " " + label}
-            aria-selected={slug === selected.slug}
-            aria-controls="niche-panel"
-            tabIndex={i === Math.max(activeIndex, 0) ? 0 : -1}
-            onClick={() => select(slug)}
-            onKeyDown={(e) => move(e, i)}
-          >
-            <small>{code}</small>
-            <img
-              width={19}
-              height={19}
-              alt=""
-              src={
-                import.meta.env.BASE_URL +
-                "images/emoji/" +
-                icon.codePointAt(0)?.toString(16) +
-                ".svg"
-              }
+      <Tabs value={selected.slug} activationMode="manual" onValueChange={select}>
+        <Grid aria-labelledby="niche-title" ref={grid}>
+          {choices.map(({ label, slug }, i) => {
+            const Icon = nicheIcons[slug];
+            return (
+              <TabsTrigger key={slug} value={slug} onKeyDown={(e) => move(e, i)}>
+                <Icon size={18} aria-hidden />
+                {label}
+              </TabsTrigger>
+            );
+          })}
+        </Grid>
+        <TabsContent value={selected.slug}>
+          <Comparison key={selected.slug} niche={selected} change={change} />
+          <form onSubmit={props.onSubmit} noValidate>
+            <input type="hidden" name="niche" value={selected.slug} />
+            <input type="hidden" name="utm_content" value={selected.slug + "_niche_example"} />
+            <label htmlFor="niche-url">{t("urlLabel")}</label>
+            <Field
+              id="niche-url"
+              name="url"
+              type="url"
+              autoComplete="url"
+              ref={field}
+              placeholder={t("urlPlaceholder")}
+              value={props.url}
+              onChange={(e) => props.changeUrl(e.currentTarget.value)}
+              aria-invalid={Boolean(props.clientError)}
+              aria-describedby={props.clientError ? "niche-error" : undefined}
             />
-            {label}
-          </button>
-        ))}
-      </Grid>
-      <div
-        role={activeIndex < 0 ? "region" : "tabpanel"}
-        id="niche-panel"
-        tabIndex={0}
-        aria-labelledby={activeIndex < 0 ? undefined : "niche-" + selected.slug}
-        aria-label={activeIndex < 0 ? selected.name : undefined}
-      >
-        <Comparison key={selected.slug} niche={selected} change={change} />
-        <form onSubmit={props.onSubmit} noValidate>
-          <input type="hidden" name="niche" value={selected.slug} />
-          <input type="hidden" name="utm_content" value={selected.slug + "_niche_example"} />
-          <label htmlFor="niche-url">{t("urlLabel")}</label>
-          <Field
-            id="niche-url"
-            name="url"
-            type="url"
-            autoComplete="url"
-            ref={field}
-            placeholder={t("urlPlaceholder")}
-            value={props.url}
-            onChange={(e) => props.changeUrl(e.currentTarget.value)}
-            aria-invalid={Boolean(props.clientError)}
-            aria-describedby={props.clientError ? "niche-error" : undefined}
-          />
-          {props.clientError && (
-            <Status role="alert" id="niche-error">
-              {props.clientError}
-            </Status>
-          )}
-          <Button type="submit">
-            {selected.auditExample.ctaText}
-            <ArrowRight size={17} />
-          </Button>
-        </form>
-      </div>
+            {props.clientError && (
+              <Status role="alert" id="niche-error">
+                {props.clientError}
+              </Status>
+            )}
+            <Button type="submit">
+              {selected.auditExample.ctaText}
+              <ArrowRight size={17} />
+            </Button>
+          </form>
+        </TabsContent>
+      </Tabs>
       {sticky && (
         <Sticky>
           <Button type="button" onClick={focus}>
@@ -146,8 +132,7 @@ function Catalog({ items, ...props }: AuditFields & { items: Niche[] }) {
 function Comparison({ niche, change }: { niche: Niche; change: () => void }) {
   const { t, i18n } = useTranslation("audit");
   const { slug, medians: m, auditExample: a } = niche;
-  const { visual, after, compare, begin, end, active, highlight, info, setInfo } =
-    useAuditComparison(slug);
+  const { visual, after, compare, begin, end, active, highlight } = useAuditComparison(slug);
   const pct = new Intl.NumberFormat(i18n.language, { minimumFractionDigits: 1 });
   return (
     <Review>
@@ -163,43 +148,31 @@ function Comparison({ niche, change }: { niche: Niche; change: () => void }) {
       </small>
       <h3 aria-live="polite">{a.siteContext}</h3>
       <Metrics>
-        <div
-          onMouseLeave={() => setInfo(false)}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) setInfo(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setInfo(false);
-          }}
-        >
-          <button
-            onMouseEnter={() => {
-              if (matchMedia("(hover:hover)").matches) setInfo(true);
-            }}
-            onClick={() => setInfo(true)}
-            aria-expanded={info}
-            aria-controls="niche-note"
+        <div>
+          <InfoPopover
+            trigger={
+              <button type="button">
+                {t("preview.median")} <Info size={15} />
+              </button>
+            }
           >
-            {t("preview.median")} <Info size={15} />
-          </button>
-          {info && (
-            <aside id="niche-note">
-              {m.sourceNote}{" "}
-              <a
-                href={
-                  import.meta.env.BASE_URL + m.methodologyUrl.slice(1) + "?lang=" + i18n.language
-                }
-                target="_blank"
-                rel="noopener"
-              >
-                {t("preview.method")}
-              </a>
-            </aside>
-          )}
+            {m.sourceNote}
+            <a
+              href={import.meta.env.BASE_URL + m.methodologyUrl.slice(1) + "?lang=" + i18n.language}
+              target="_blank"
+              rel="noopener"
+            >
+              {t("preview.method")} ↗
+            </a>
+          </InfoPopover>
           <b>{pct.format(m.crMedianPct)}%</b>
         </div>
         <div>
-          {t("preview.top")}
+          <Hint label={t("preview.quartileHint")}>
+            <button type="button">
+              {t("preview.top")} <Info size={15} />
+            </button>
+          </Hint>
           <b>{pct.format(m.crTopQuartilePct)}%</b>
         </div>
         <div>
@@ -207,16 +180,25 @@ function Comparison({ niche, change }: { niche: Niche; change: () => void }) {
           <strong>{m.targetAction}</strong>
         </div>
       </Metrics>
-      <div ref={visual} onTouchStart={begin} onTouchEnd={end}>
-        <div className="switch" role="group" aria-label={t("preview.compare")}>
-          <button aria-pressed={!after} onClick={() => compare(false)}>
-            {t("preview.before")}
-          </button>
-          <button aria-pressed={after} onClick={() => compare(true)}>
-            {t("preview.fixLabel")}
-          </button>
-        </div>
-        <Mockup key={String(after)} example={a} after={after} highlight={highlight} />
+      <div className="visual" ref={visual} onTouchStart={begin} onTouchEnd={end}>
+        <Tabs
+          value={after ? "after" : "before"}
+          onValueChange={(value) => compare(value === "after")}
+        >
+          <TabsList className="switch" aria-label={t("preview.compare")}>
+            <TabsTrigger value="before">{t("preview.before")}</TabsTrigger>
+            <TabsTrigger value="after">{t("preview.fixLabel")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value={after ? "after" : "before"}>
+            <Mockup
+              key={String(after)}
+              example={a}
+              after={after}
+              active={active}
+              highlight={highlight}
+            />
+          </TabsContent>
+        </Tabs>
         <small style={{ visibility: after ? "hidden" : "visible" }}>{t("preview.hint")}</small>
       </div>
       <h4>{t("preview.changes")}</h4>
@@ -255,10 +237,12 @@ function Comparison({ niche, change }: { niche: Niche; change: () => void }) {
 function Mockup({
   example,
   after,
+  active,
   highlight,
 }: {
   example: Niche["auditExample"];
   after: boolean;
+  active?: number;
   highlight: (id: number) => void;
 }) {
   const { t } = useTranslation("audit");
@@ -291,6 +275,7 @@ function Mockup({
             style={{ left: x + "%", top: y + "%" }}
             aria-label={id + " · " + element}
             aria-controls={"issue-" + id}
+            data-active={active === id}
             onClick={() => highlight(id)}
           >
             <span>{id}</span>

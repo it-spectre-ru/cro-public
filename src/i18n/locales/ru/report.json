@@ -1,4 +1,6 @@
 {
+  "readiness": "Готовность к трафику",
+  "mainFinding": "Главный вывод",
   "back": "Назад",
   "estimate": "Оценка CR",
   "potential": "Потенциал",

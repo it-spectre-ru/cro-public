@@ -1,4 +1,6 @@
 {
+  "readiness": "Traffic readiness score",
+  "mainFinding": "Key finding",
   "back": "Back",
   "estimate": "Estimated CR",
   "potential": "Potential",

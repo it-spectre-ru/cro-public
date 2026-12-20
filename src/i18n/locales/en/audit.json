@@ -1,5 +1,7 @@
 {
-  "headline": "Where is your website losing leads?",
+  "headline": "Where is your website",
+  "headlineAccent": "losing leads?",
+  "sampleLink": "View sample report",
   "intro": "See what could be costing you leads on your first screen and which fixes to test.",
   "confirmingPayment": "Confirming payment…",
   "progress": "Analysis progress",
@@ -8,7 +10,7 @@
   "examples": "Choose a site to audit",
   "examplesHint": "Select a card to start the audit immediately.",
   "predictionFailed": "Could not generate a report",
-  "noCardRequired": "No card is required for the audit.",
+  "noCardRequired": "Free, no card required",
   "comparison": {
     "title": "What’s in each report",
     "basic": "Basic report",
@@ -24,14 +26,15 @@
     "open": "View the sample Pro audit"
   },
   "preview": {
-    "title": "Audit example",
+    "quartileHint": "The conversion rate reached or exceeded by a quarter of pages in this example.",
+    "title": "Sample audit by industry",
     "before": "Before",
     "fixLabel": "After",
     "effectLabel": "Effect to test",
-    "pick": "Choose your industry",
+    "pick": "Choose an industry to compare the original page with the proposed changes.",
     "change": "Change industry",
     "median": "Median CR",
-    "top": "Top 25%",
+    "top": "Top 25% threshold",
     "target": "Target action",
     "method": "Methodology",
     "disclosure": "These examples use illustrative values and fictional layouts. Sample size, raw data and observation dates are unavailable. These figures do not predict your results.",

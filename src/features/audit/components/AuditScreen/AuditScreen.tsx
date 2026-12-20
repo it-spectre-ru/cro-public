@@ -1,7 +1,15 @@
 import { ReportComparison } from "../ReportComparison";
 import type { ReportDeliveryOptions, ReportOffer } from "@/lib/predict-types";
 import { useTranslation } from "react-i18next";
-import { AlertCircle, ArrowRight, ArrowUpLeft, Link2 } from "lucide-react";
+import {
+  ShieldCheck,
+  ArrowUpRight,
+  ArrowUp,
+  AlertCircle,
+  ArrowRight,
+  ArrowUpLeft,
+  Link2,
+} from "lucide-react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { APP_NAME } from "@/constants";
 import { Status } from "@/ui";
@@ -33,7 +41,10 @@ import {
   UrlField,
 } from "./styles";
 
-function AnalysisProgress({ step, label }: Pick<ReturnType<typeof useAuditScreen>["analysis"], "step" | "label">) {
+function AnalysisProgress({
+  step,
+  label,
+}: Pick<ReturnType<typeof useAuditScreen>["analysis"], "step" | "label">) {
   const { t } = useTranslation("audit");
   const { track, percent } = useProgressBar(step);
 
@@ -53,8 +64,14 @@ function Vortex() {
   return <ScanGraphic ref={ref} aria-hidden="true" />;
 }
 
-export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery: ReportDeliveryOptions }) {
-  const { t } = useTranslation("audit");
+export function AuditScreen({
+  offer,
+  delivery,
+}: {
+  offer: ReportOffer;
+  delivery: ReportDeliveryOptions;
+}) {
+  const { t, i18n } = useTranslation("audit");
   const {
     url,
     attribution,
@@ -97,7 +114,9 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
         <>
           <Intro aria-labelledby="audit-title">
             <Vortex />
-            <Headline id="audit-title">{t("headline")}</Headline>
+            <Headline id="audit-title">
+              {t("headline")} <span>{t("headlineAccent")}</span>
+            </Headline>
             <Lead>{t("intro")}</Lead>
           </Intro>
 
@@ -113,7 +132,7 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
               <FormFields>
                 <FieldLabel htmlFor="page-url">{t("urlLabel")}</FieldLabel>
                 <InputWrap>
-                  <Link2 size={18} aria-hidden="true" />
+                  <Link2 size={21} aria-hidden="true" />
                   <UrlField
                     ref={inputRef}
                     id="page-url"
@@ -137,7 +156,15 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
                 <Submit type="submit">
                   {t("submit")} <ArrowRight size={17} aria-hidden="true" />
                 </Submit>
-                <SubmitNote>{t("noCardRequired")}</SubmitNote>
+                <SubmitNote>
+                  <span>
+                    <ShieldCheck size={16} aria-hidden />
+                    {t("noCardRequired")}
+                  </span>
+                  <a href={`${import.meta.env.BASE_URL}example-report?lang=${i18n.language}`}>
+                    {t("sampleLink")} <ArrowUpRight size={16} aria-hidden />
+                  </a>
+                </SubmitNote>
               </FormFields>
             )}
           </Form>
@@ -154,8 +181,13 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
 
           {phase === "idle" && !confirming && (
             <>
+              <AuditPreview
+                url={url}
+                changeUrl={changeUrl}
+                onSubmit={onSubmit}
+                clientError={nicheError}
+              />
               <ReportComparison offer={offer} />
-              <AuditPreview url={url} changeUrl={changeUrl} onSubmit={onSubmit} clientError={nicheError} />
               <Examples aria-labelledby="examples-title">
                 <h2 id="examples-title">{t("examples")}</h2>
                 <p id="examples-hint">{t("examplesHint")}</p>
@@ -178,6 +210,10 @@ export function AuditScreen({ offer, delivery }: { offer: ReportOffer; delivery:
                     </ExampleButton>
                   ))}
                 </ExampleGrid>
+                <a href="#page-url">
+                  <ArrowUp size={18} />
+                  {t("submit")}
+                </a>
               </Examples>
             </>
           )}

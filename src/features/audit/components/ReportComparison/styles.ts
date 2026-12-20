@@ -1,58 +1,77 @@
 import styled from "@emotion/styled";
-import { Panel } from "@/ui";
+import { sectionTitle } from "@/ui";
 
-export const Comparison = styled(Panel.withComponent("section"))`
-  display: grid;
-  gap: ${({ theme }) => theme.space.md}px;
-  margin-top: ${({ theme }) => theme.space.lg}px;
-  font-size: ${({ theme }) => theme.font.body}px;
-  line-height: 1.45;
-
-  & h2 {
-    font-size: ${({ theme }) => theme.font.control}px;
-    font-weight: 800;
-    text-wrap: balance;
+export const Comparison = styled.section`
+  margin-top: var(--section);
+  h2 {
+    ${sectionTitle}
   }
-  & dt {
+  dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: clamp(20px, 3vw, 32px);
+    background: white;
+    margin-top: 24px;
+    border-radius: 20px;
+    box-shadow: ${(p) => p.theme.shadow.panel};
+    @media (min-width: 768px) {
+      grid-template-columns: 1fr 1fr;
+      grid-auto-flow: column;
+      grid-template-rows: auto 1fr;
+      column-gap: 40px;
+    }
+  }
+  dt {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    gap: ${({ theme }) => theme.space.xs}px;
-    font-weight: 800;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 17px;
   }
-  & dt span {
-    color: ${({ theme }) => theme.tone.high.ink};
+  dt span {
+    font-size: 13px;
+    color: ${(p) => p.theme.color.accent};
+    background: ${(p) => p.theme.color.accentSoft};
+    border-radius: 20px;
+    padding: 4px 10px;
   }
-  & dd {
-    margin: ${({ theme }) => theme.space.xs}px 0 0;
-    color: ${({ theme }) => theme.color.muted};
+  dd {
+    color: ${(p) => p.theme.color.muted};
+    margin-top: 12px;
+    line-height: 1.6;
   }
-  & dd + dt {
-    margin-top: ${({ theme }) => theme.space.md}px;
-    padding-top: ${({ theme }) => theme.space.md}px;
-    border-top: 1px solid ${({ theme }) => theme.color.line};
+  @media (max-width: 767px) {
+    dd + dt {
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 1px solid ${(p) => p.theme.color.line};
+    }
   }
-  & small {
+  small {
     display: block;
-    margin-top: ${({ theme }) => theme.space.xs}px;
-    font-size: ${({ theme }) => theme.font.caption}px;
+    margin-top: 8px;
+    font-size: 13px;
   }
 `;
 
 export const Example = styled.a`
-  display:grid;
-  gap:4px;
-  &:hover strong {text-decoration:underline;}
-  padding: ${({ theme }) => theme.space.sm}px ${({ theme }) => theme.space.md}px;
-  background: ${({ theme }) => theme.color.accentSoft};
-  border-radius: ${({ theme }) => theme.radius.sm}px;
-  & > span {
-    font-size: ${({ theme }) => theme.font.caption}px;
-    color: ${({ theme }) => theme.color.muted};
-    font-weight: 700;
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 44px;
+  span {
+    color: ${(p) => p.theme.color.muted};
+    font-size: 14px;
   }
-  & strong {
-    color: ${({ theme }) => theme.color.accent};
-    font-weight: 800;
+  strong {
+    color: ${(p) => p.theme.color.accent};
+  }
+  &:hover strong {
+    text-decoration: underline;
   }
 `;

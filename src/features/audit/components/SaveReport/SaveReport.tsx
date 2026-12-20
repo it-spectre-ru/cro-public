@@ -1,3 +1,4 @@
+import { Notice } from "@/ui/reui";
 import { Bookmark, Copy, Mail, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Locale } from "@/i18n";
@@ -43,17 +44,17 @@ export function SaveReport({ auditId, locale, options }: Props) {
           <Button type="submit" disabled={save.pending}>
             {t(save.pending ? "sending" : "sendEmail")}
           </Button>
-          {save.feedback && <Status role="status">{t(save.feedback)}</Status>}
+          {save.feedback &&
+            (save.feedback === "sent" || save.feedback === "sentReminder" ? (
+              <Notice>{t(save.feedback)}</Notice>
+            ) : (
+              <Status role="status">{t(save.feedback)}</Status>
+            ))}
         </EmailForm>
       )}
       <Actions>
         {save.link && (
-          <ChannelLink
-            variant="secondary"
-            href={save.telegram}
-            rel="noreferrer"
-            target="_blank"
-          >
+          <ChannelLink variant="secondary" href={save.telegram} rel="noreferrer" target="_blank">
             <Send size={16} aria-hidden="true" />
             {t(options.telegramBot ? "telegramBot" : "telegramShare")}
           </ChannelLink>
@@ -64,18 +65,13 @@ export function SaveReport({ auditId, locale, options }: Props) {
             {t("openMail")}
           </ChannelLink>
         )}
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={save.copyLink}
-          disabled={!save.link}
-        >
+        <Button type="button" variant="secondary" onClick={save.copyLink} disabled={!save.link}>
           <Copy size={16} aria-hidden="true" />
           {t("copy")}
         </Button>
       </Actions>
       {options.telegramBot && <Status>{t("telegramStart")}</Status>}
-      {save.copyState === "copied" && <Status role="status">{t("copied")}</Status>}
+      {save.copyState === "copied" && <Notice key={save.copyAttempt}>{t("copied")}</Notice>}
       {save.copyState === "manual" && <Field value={save.link} readOnly aria-label={t("url")} />}
     </SavePanel>
   );

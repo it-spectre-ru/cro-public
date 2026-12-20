@@ -7,16 +7,16 @@ import type { Niche } from "@/lib/niches/schema";
 export function useNicheSelection(items: Niche[]) {
   const navigate = useNavigate({ from: "/" });
   const query = useSearch({ from: "/", select: (s) => s.niche });
-  const choices = featuredNicheSlugs.map((slug, index) => {
+  const choices = featuredNicheSlugs.map((slug) => {
     const niche = items.find((item) => item.slug === slug)!;
     return {
       ...niche,
-      code: String(index + 1).padStart(2, "0"),
       label: slug === "media-and-entertainment" ? "Media" : niche.name,
     };
   });
   const selected = items.find((n) => n.slug === query) ?? choices[0];
-  const activeIndex = choices.findIndex((item) => item.slug === selected.slug);
+  if (!choices.some((item) => item.slug === selected.slug))
+    choices.push({ ...selected, label: selected.name });
 
   const grid = useRef<HTMLDivElement>(null);
   function select(slug: string) {
@@ -30,24 +30,19 @@ export function useNicheSelection(items: Niche[]) {
     });
   }
   function move(event: KeyboardEvent<HTMLButtonElement>, i: number) {
-    const offsets: Record<string, number> = {
-      ArrowLeft: -1,
-      ArrowRight: 1,
-      ArrowDown: 2,
-      ArrowUp: -2,
-      Home: -i,
-      End: choices.length - 1 - i,
-    };
-    if (!Object.hasOwn(offsets, event.key)) return;
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (window.matchMedia("(min-width: 900px)").matches) return;
     event.preventDefault();
-    const index = (i + offsets[event.key] + choices.length) % choices.length;
-    grid.current?.querySelectorAll("button")[index].focus();
+    const offset = event.key === "ArrowDown" ? 2 : -2;
+    grid.current
+      ?.querySelectorAll("button")
+      [(i + offset + choices.length) % choices.length]?.focus();
   }
   function change() {
     grid.current
-      ?.querySelector<HTMLButtonElement>("[tabindex='0']")
+      ?.querySelector<HTMLButtonElement>("[aria-selected=true]")
       ?.focus({ preventScroll: true });
     grid.current?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
   }
-  return { grid, choices, activeIndex, selected, select, move, change };
+  return { grid, choices, selected, select, move, change };
 }
