@@ -126,7 +126,7 @@ export function AuditReport({
               </DownloadButton>
             ) : (
               <Button type="button" disabled={paying} onClick={handleCheckout}>
-                {paying ? t("opening") : t("getPlan")}
+                {paying ? t("opening") : t("checkoutAction")}
               </Button>
             )}
           </BottomBar>
@@ -148,6 +148,7 @@ export function AuditReport({
           <p lang={viewModel.contentLocale}>{viewModel.verdict}</p>
         </SummaryBody>
       </Summary>
+      <Status>{t("readinessHint")}</Status>
 
       <Group aria-labelledby="diagnosis">
         {locale !== viewModel.contentLocale && <Status>{t("originalLanguage")}</Status>}
@@ -201,9 +202,7 @@ export function AuditReport({
           <TrafficIcon>
             <Gauge size={20} aria-hidden="true" />
           </TrafficIcon>
-          <SectionTitle id="traffic-title">
-            {locale === "ru" ? "План проверки" : "Validation plan"}
-          </SectionTitle>
+          <SectionTitle id="traffic-title">{t("validationPlan")}</SectionTitle>
         </TrafficTitle>
 
         {proView ? (

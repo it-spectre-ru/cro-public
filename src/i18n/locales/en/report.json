@@ -37,7 +37,7 @@
   "deposit": "Deposit address ({{network}})",
   "noPaymentVariants": "Invoice {{id}} created ({{amount}} {{currency}}). PST.NET returned no payment options.",
   "proAudit": "Pro audit",
-  "payback": "Pays for itself with your first new customer.",
+  "payback": "Share the plan with your contractor to discuss the scope and cost of changes.",
   "planCopy": "Two headline, subheading and button combinations tailored to your offer.",
   "planTraffic": "Three fixes ranked by impact and effort, each with a verification step.",
   "planMobile": "Desktop and mobile screenshots and performance comparison when browser capture is available.",
@@ -128,5 +128,9 @@
     "deliveryError": "We couldn’t send the email. Try again in a minute or copy the link.",
     "deliveryLimited": "You’ve reached the send limit. Copy the link to save your report.",
     "reportMissing": "This report is no longer available. Run a new audit."
-  }
+  },
+  "checkoutAction": "Checkout",
+  "planTracking": "Tracking checks to help you measure the impact of changes on inquiries.",
+  "readinessHint": "This score is based on the page review. Measuring actual conversion requires visit and conversion data.",
+  "validationPlan": "What to change and how to measure results"
 }
