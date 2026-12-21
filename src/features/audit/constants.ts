@@ -46,16 +46,3 @@ export const READER_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\s{2,}/g, " "],
   [/\s+([,.;])/g, "$1"],
 ];
-
-export const vortex = {
-  spokes: 32,
-  rings: 18,
-  flows: 6,
-  circle: Math.PI * 2,
-  frameMs: 1000 / 30,
-  core: "#030406",
-  radius: 19,
-  rim: "#ffffff",
-  halo: "rgba(23,27,38,0.22)",
-  edge: "rgba(23,27,38,0)",
-} as const;

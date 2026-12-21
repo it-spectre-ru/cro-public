@@ -15,7 +15,16 @@
   "confirmingPayment": "Confirming payment…",
   "progress": "Analysis progress",
   "urlLabel": "Page URL",
-  "submit": "Check my site for free",
+  "submit": "Stop losing leads",
+  "flow": {
+    "new": "New enquiry",
+    "form": "Enquiry",
+    "call": "Callback request",
+    "phone": "Call",
+    "quote": "Quote request",
+    "shortQuote": "Quote",
+    "lead": "Lead · 14:20"
+  },
   "examples": "Choose a site to audit",
   "examplesHint": "Select a card to start the audit immediately.",
   "predictionFailed": "Could not generate a report",

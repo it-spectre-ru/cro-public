@@ -1,3 +1,4 @@
+import { BlackHoleHero } from "../BlackHoleHero";
 import { ReportComparison } from "../ReportComparison";
 import type { ReportDeliveryOptions, ReportOffer } from "@/lib/predict-types";
 import { useTranslation } from "react-i18next";
@@ -14,7 +15,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { ClearAddress } from "../ClearAddress";
 
 import { Button, Status } from "@/ui";
-import { useAuditScreen, useProgressBar, useVortex } from "@features/audit/hooks";
+import { useAuditScreen, useProgressBar, useLeadFlow } from "@features/audit/hooks";
 import { AuditPreview } from "../AuditPreview";
 import { AuditReport } from "../AuditReport";
 import { examples } from "./constants";
@@ -36,7 +37,7 @@ import {
   Progress,
   ProgressHeading,
   ProgressTrack,
-  ScanGraphic,
+  Hero,
   Submit,
   SubmitNote,
   UrlField,
@@ -62,11 +63,6 @@ function AnalysisProgress({
       </Button>
     </Progress>
   );
-}
-
-function Vortex() {
-  const ref = useVortex();
-  return <ScanGraphic ref={ref} aria-hidden="true" />;
 }
 
 export function AuditScreen({
@@ -109,6 +105,7 @@ export function AuditScreen({
     reset,
     unlockReport,
   } = useAuditScreen();
+  const flow = useLeadFlow(phase === "loading" || phase === "done" || restoring);
 
   return (
     <Page data-floating={phase === "done" && !pro}>
@@ -132,72 +129,80 @@ export function AuditScreen({
         />
       ) : (
         <>
-          <Intro aria-labelledby="audit-title">
-            <Vortex />
-            <Headline id="audit-title">
-              {headline} <span>{headlineAccent}</span>
-            </Headline>
-            <Lead>{intro}</Lead>
-          </Intro>
+          <Hero>
+            <BlackHoleHero leads={flow.leads} isPausedByCTA={flow.paused} enableClickBurst />
+            <div>
+              <Intro aria-labelledby="audit-title">
+                <Headline id="audit-title">
+                  {headline} <span>{headlineAccent}</span>
+                </Headline>
+                <Lead>{intro}</Lead>
+              </Intro>
 
-          {payNote && <Message role="status">{payNote}</Message>}
+              {payNote && <Message role="status">{payNote}</Message>}
 
-          <Form onSubmit={onSubmit} noValidate>
-            {attribution && <input type="hidden" name="niche_slug" value={attribution} />}
-            {phase === "loading" ? (
-              <AnalysisProgress cancel={cancelAudit} step={analysis.step} label={analysis.label} />
-            ) : (
-              <>
-                {selectedNiche && (
-                  <a
-                    className="mb-1 inline-flex min-h-11 flex-wrap items-center gap-x-1 text-sm"
-                    href="#niche-title"
-                  >
-                    {t("nicheLabel")} · <strong>{selectedNiche.name}</strong> ·{" "}
-                    <span className="underline">{t("preview.change")}</span>
-                  </a>
+              <Form onSubmit={onSubmit} noValidate>
+                {attribution && <input type="hidden" name="niche_slug" value={attribution} />}
+                {phase === "loading" ? (
+                  <AnalysisProgress
+                    cancel={cancelAudit}
+                    step={analysis.step}
+                    label={analysis.label}
+                  />
+                ) : (
+                  <>
+                    {selectedNiche && (
+                      <a
+                        className="mb-1 inline-flex min-h-11 flex-wrap items-center gap-x-1 text-sm"
+                        href="#niche-title"
+                      >
+                        {t("nicheLabel")} · <strong>{selectedNiche.name}</strong> ·{" "}
+                        <span className="underline">{t("preview.change")}</span>
+                      </a>
+                    )}
+                    <FormFields>
+                      <FieldLabel htmlFor="page-url">{t("urlLabel")}</FieldLabel>
+                      <InputWrap>
+                        <Link2 size={21} aria-hidden="true" />
+                        <UrlField
+                          ref={inputRef}
+                          id="page-url"
+                          name="url"
+                          type="url"
+                          inputMode="url"
+                          autoComplete="url"
+                          spellCheck={false}
+                          placeholder={t("urlPlaceholder")}
+                          value={url}
+                          aria-invalid={Boolean(clientError)}
+                          aria-describedby={clientError ? "url-error" : undefined}
+                          onChange={(event) => changeUrl(event.currentTarget.value)}
+                        />
+                        {url && <ClearAddress onClear={clearUrl} />}
+                      </InputWrap>
+                      {clientError && (
+                        <Status role="alert" id="url-error">
+                          {clientError}
+                        </Status>
+                      )}
+                      <Submit type="submit" {...flow.events}>
+                        {t("submit")} <ArrowRight size={17} aria-hidden="true" />
+                      </Submit>
+                      <SubmitNote>
+                        <span>
+                          <ShieldCheck size={16} aria-hidden />
+                          {t("noCardRequired")}
+                        </span>
+                        <a href={sampleLink}>
+                          {t("sampleLink")} <ArrowUpRight size={16} aria-hidden />
+                        </a>
+                      </SubmitNote>
+                    </FormFields>
+                  </>
                 )}
-                <FormFields>
-                  <FieldLabel htmlFor="page-url">{t("urlLabel")}</FieldLabel>
-                  <InputWrap>
-                    <Link2 size={21} aria-hidden="true" />
-                    <UrlField
-                      ref={inputRef}
-                      id="page-url"
-                      name="url"
-                      type="url"
-                      inputMode="url"
-                      autoComplete="url"
-                      spellCheck={false}
-                      placeholder={t("urlPlaceholder")}
-                      value={url}
-                      aria-invalid={Boolean(clientError)}
-                      aria-describedby={clientError ? "url-error" : undefined}
-                      onChange={(event) => changeUrl(event.currentTarget.value)}
-                    />
-                    {url && <ClearAddress onClear={clearUrl} />}
-                  </InputWrap>
-                  {clientError && (
-                    <Status role="alert" id="url-error">
-                      {clientError}
-                    </Status>
-                  )}
-                  <Submit type="submit">
-                    {t("submit")} <ArrowRight size={17} aria-hidden="true" />
-                  </Submit>
-                  <SubmitNote>
-                    <span>
-                      <ShieldCheck size={16} aria-hidden />
-                      {t("noCardRequired")}
-                    </span>
-                    <a href={sampleLink}>
-                      {t("sampleLink")} <ArrowUpRight size={16} aria-hidden />
-                    </a>
-                  </SubmitNote>
-                </FormFields>
-              </>
-            )}
-          </Form>
+              </Form>
+            </div>
+          </Hero>
 
           {serverError && (
             <Message role="alert">

@@ -1,0 +1,1 @@
+export { mountScene } from "./scene";
